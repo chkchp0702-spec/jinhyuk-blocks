@@ -669,6 +669,22 @@ body.eco .act.atk.full,body.eco .act.atk.full::before{animation:none}
  -webkit-mask:radial-gradient(circle,transparent 16%,#000 30%,rgba(0,0,0,.6) 48%,transparent 64%);mask:radial-gradient(circle,transparent 16%,#000 30%,rgba(0,0,0,.6) 48%,transparent 64%);opacity:.95;animation:sicSpin 9s linear infinite}
 .act.skl.hasic .sic::after{content:"";position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;z-index:-1;pointer-events:none;border:2px solid rgba(255,255,255,.75);border-left-color:transparent;border-right-color:transparent;box-shadow:0 0 6px var(--c1);animation:sicSpin 4s linear infinite reverse}
 @keyframes sicSpin{to{transform:rotate(360deg)}}
+/* v194 기술 등급 금속 테두리(동·은·금·전설) + 별 */
+.act.skl .skring{position:absolute;inset:-1px;border-radius:50%;pointer-events:none;z-index:1;
+ background:conic-gradient(from 210deg,var(--t1),var(--t2) 18%,var(--t3) 30%,var(--t1) 50%,var(--t2) 68%,var(--t3) 80%,var(--t1));
+ -webkit-mask:radial-gradient(circle closest-side,transparent 82%,#000 84%,#000 99%,transparent 100%);mask:radial-gradient(circle closest-side,transparent 82%,#000 84%,#000 99%,transparent 100%)}
+.act.skl .skstar{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:4;pointer-events:none;text-decoration:none;font-size:9px;line-height:11px;padding:0 4px;border-radius:6px;letter-spacing:-1px;white-space:nowrap;color:var(--tc,#fff);background:linear-gradient(#3a2410,#140a02);border:1px solid var(--t3,#888);text-shadow:0 0 3px var(--t3,#fff)}
+@media (max-height:640px){ .act.skl .skstar{font-size:8px;line-height:10px;bottom:-5px} }
+.act.skl.skt1,.act.skl.skt2,.act.skl.skt3,.act.skl.skt4{border-color:transparent}
+.act.skl.skt1{--t1:#7a4520;--t2:#e8a868;--t3:#a86434;--tc:#f3c08a}
+.act.skl.skt2{--t1:#7d8794;--t2:#ffffff;--t3:#b8c4d2;--tc:#eef4ff}
+.act.skl.skt3{--t1:#9a6410;--t2:#fff2b0;--t3:#e8b030;--tc:#ffe07a}
+.act.skl.skt4{--t1:#e8a020;--t2:#fff6c8;--t3:#ff7ad0;--tc:#ffe9a0}
+.act.skl.skt3{box-shadow:0 6px 0 rgba(0,0,0,.45),0 10px 20px rgba(0,0,0,.4),0 0 9px rgba(255,200,60,.55),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -6px 10px rgba(0,0,0,.25)}
+.act.skl.skt4{box-shadow:0 6px 0 rgba(0,0,0,.45),0 10px 20px rgba(0,0,0,.4),0 0 12px rgba(255,140,220,.6),0 0 4px rgba(255,230,140,.9),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -6px 10px rgba(0,0,0,.25)}
+.act.skl.skt4 .skring{background:conic-gradient(from 0deg,#ffd84a,#fff6c8,#ff8ad8,#8ad8ff,#b8ff8a,#ffd84a)}
+body:not(.eco) .act.skl.skt4 .skring{animation:sicSpin 6s linear infinite}
+.act.skl.lock .skring{filter:grayscale(1) brightness(.7)} .act.skl.cool .skring{filter:saturate(.5) brightness(.8)}
 .act.skl.cool .sic::before,.act.skl.cool .sic::after{opacity:.2;animation-play-state:paused}
 .act.skl.lock .sic::before,.act.skl.lock .sic::after{display:none}
 .act.skl.fire .sic{animation:sicPop .5s cubic-bezier(.3,1.6,.5,1)}

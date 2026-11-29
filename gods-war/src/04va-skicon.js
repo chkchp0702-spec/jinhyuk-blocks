@@ -15,7 +15,10 @@ const SKICON=(()=>{
   function sync(){ try{ if(typeof G==="undefined"||!G||typeof RM!=="function") return; const R=RM(); if(!R||!R.skills) return;
       for(let i=0;i<6;i++){ const b=document.getElementById("bSkill"+i); if(!b) continue; let si=i; try{ si=skSlot(i); }catch(e){} const S=R.skills[si]; const key=(S&&S.n)||"";
         if(last[i]===key&&b.querySelector(".sic")) continue; last[i]=key; let ic=b.querySelector(".sic"); if(!ic){ ic=document.createElement("i"); ic.className="sic"; const sp=b.querySelector("span"); b.insertBefore(ic,sp||null); b.classList.add("hasic"); }
-        ic.textContent=icon(S); } }catch(e){} }
+        ic.textContent=icon(S); tier(b,S); } }catch(e){} }
+  /* v194 기술 등급 테두리: 배우는 계급(rank)이 높을수록 동 → 은 → 금 → 전설(무지개 금) 금속 테두리 + 아래 별 표시. 궁극기는 전설. DOM 만(그리기 0) */
+  function tier(b,S){ const t=!S?0:(S.type==="ult"||S.rank>=6)?4:S.rank>=4?3:S.rank>=2?2:1; b.classList.remove("skt1","skt2","skt3","skt4"); if(t) b.classList.add("skt"+t);
+    let r=b.querySelector(".skring"); if(!r){ r=document.createElement("em"); r.className="skring"; b.appendChild(r); } let st=b.querySelector(".skstar"); if(!st){ st=document.createElement("u"); st.className="skstar"; b.appendChild(st); } st.textContent=t?["","★","★★","★★★","♛"][t]:""; }
   setInterval(sync,500); return {sync,icon};
 })();
 </script>
