@@ -131,6 +131,14 @@ body:has(#title) #joy{display:none}
 #hurtdir{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0}
 #hurtdir.on{animation:hdir .7s ease-out}
 @keyframes hdir{0%{opacity:1}25%{opacity:.85}100%{opacity:0}}
+/* v193 맞은 방향 활 고리 */
+#hurtarc{position:fixed;z-index:3;pointer-events:none;opacity:0;transform:rotate(var(--a))}
+#hurtarc i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -32deg,rgba(255,40,30,0) 0deg,rgba(255,60,40,.95) 22deg,rgba(255,230,200,1) 32deg,rgba(255,60,40,.95) 42deg,rgba(255,40,30,0) 64deg,rgba(255,40,30,0) 360deg);
+ -webkit-mask:radial-gradient(circle closest-side,transparent 78%,#000 83%,#000 93%,transparent 99%);mask:radial-gradient(circle closest-side,transparent 78%,#000 83%,#000 93%,transparent 99%);filter:drop-shadow(0 0 6px rgba(255,30,20,.9))}
+#hurtarc b{position:absolute;left:50%;top:-3%;width:22px;height:16px;margin-left:-11px;background:linear-gradient(#fff2e0,#ff3a2a 60%,#a80c0c);clip-path:polygon(50% 0,100% 100%,50% 70%,0 100%);filter:drop-shadow(0 0 4px #ff2010)}
+#hurtarc.on{animation:harc .75s ease-out forwards} #hurtarc.on b{animation:harcB .75s ease-out}
+@keyframes harc{0%{opacity:1;transform:rotate(var(--a)) scale(.86)}18%{opacity:1;transform:rotate(var(--a)) scale(1.04)}100%{opacity:0;transform:rotate(var(--a)) scale(1.12)}}
+@keyframes harcB{0%{transform:translateY(8px)}30%{transform:translateY(-6px)}100%{transform:translateY(-10px)}}
 #lowhp{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(120,0,0,0) 48%,rgba(150,0,10,.55) 82%,rgba(90,0,0,.85) 100%);transition:opacity .4s}
 body.lowhp #lowhp{opacity:.45;animation:hbeat 1.05s infinite}
 body.lowhp2 #lowhp{animation-duration:.72s}
