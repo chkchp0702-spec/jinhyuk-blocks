@@ -27,12 +27,12 @@ function grassPush(dt){ const a=GRASSP.a.value, b=GRASSP.b.value; if(typeof star
     im.count=n; im.receiveShadow=HIGH()&&!ECO(); im.castShadow=false; im.frustumCulled=false; scene.add(im);
     /* v34 배터리: 모든 풀·꽃을 늘 다 그리던 것(세계 전체 약 23만 삼각형)을 → 내 앞 가까운 것만 골라 그림 */
     const all=im.instanceMatrix.array.slice(0,n*16); const xz=new Float32Array(n*2); for(let i=0;i<n;i++){ xz[i*2]=all[i*16+12]; xz[i*2+1]=all[i*16+14]; }
-    im.userData.veg={all,xz,n,vis:visR||80}; VEG.push(im); im.count=0; }
+    im.userData.veg={all,xz,n,vis:visR||80}; VEG.push(im); im.count=0; im.visible=false; im.userData.cullR=-1; /* v204: 절약 모드 먼 곳 숨기기(cullFar)가 풀 묶음을 세상 한가운데 작은 물체로 잘못 보고 통째로 숨기던 것 → 풀은 vegCull 이 알아서 고름 */ }
   const VEG=[]; const VEGS={x:1e9,z:1e9,zoom:0,t:0};
   function vegCull(force){ const zf=Math.max(1,ZOOM*.85); const far=(ECO()?1:1.35)*zf; const back=10+14*ZOOM;
     for(const im of VEG){ const V=im.userData.veg; const R=V.vis*far, R2=R*R; let k=0; const A=im.instanceMatrix.array;
       for(let i=0;i<V.n;i++){ const dx=V.xz[i*2]-P.x, dz=V.xz[i*2+1]-P.z; if(dz>back) continue; if(dx*dx+dz*dz>R2) continue; if(Math.abs(dx)>14+(back-dz)*1.2) continue; A.set(V.all.subarray(i*16,i*16+16),k*16); k++; }
-      im.count=k; im.instanceMatrix.needsUpdate=true; } VEGS.x=P.x; VEGS.z=P.z; VEGS.zoom=ZOOM; }
+      im.count=k; im.visible=k>0; im.instanceMatrix.needsUpdate=true; } VEGS.x=P.x; VEGS.z=P.z; VEGS.zoom=ZOOM; }
   window.vegTick=function(dt){ grassPush(dt); VEGS.t-=dt; if(VEGS.t>0) return; VEGS.t=.25; if(Math.hypot(P.x-VEGS.x,P.z-VEGS.z)>5||Math.abs(ZOOM-VEGS.zoom)>.15) vegCull(); };
   window.vegCount=function(){ let a=0,b=0; for(const im of VEG){ a+=im.count; b+=im.userData.veg.n; } return [a,b]; };
   const blade=new THREE.ConeGeometry(.14,1.1,4); blade.translate(0,.55,0);
@@ -53,6 +53,21 @@ function grassPush(dt){ const a=GRASSP.a.value, b=GRASSP.b.value; if(typeof star
   field(new THREE.SphereGeometry(.3,6,5),mat({color:0xff6fa0,emissive:0xff3080,emissiveIntensity:.35,roughness:.7}),Math.round(N*.18),2,.3,.5,1.1,70); // 인도 꽃
   field(blade,sway(mat({color:0x7fa85a,roughness:1})),N,3,0,.8,1.5,85);          // 올림푸스 풀
   field(new THREE.SphereGeometry(.28,6,5),mat({color:0xffffff,emissive:0xcfe8ff,emissiveIntensity:.3,roughness:.7}),Math.round(N*.18),3,.3,.5,1.1,70); // 흰 꽃
+  /* v204 들판 작은 돌무더기·꽃 덤불: 조각을 한 덩어리(정점 색)로 합쳐 세계마다 InstancedMesh 하나씩 — 땅이 덜 휑해 보이게 */
+  const lump=(parts)=>{ const P=[],Nn=[],C=[]; const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), cc=new THREE.Color();
+    parts.forEach(p=>{ const g=p.g.index?p.g.toNonIndexed():p.g.clone(); e.set(p.r[0],p.r[1],p.r[2]); q.setFromEuler(e); m4.compose(new THREE.Vector3(p.p[0],p.p[1],p.p[2]),q,new THREE.Vector3(p.s[0],p.s[1],p.s[2])); g.applyMatrix4(m4); g.computeVertexNormals();
+      const a=g.attributes.position.array; P.push(...a); Nn.push(...g.attributes.normal.array); cc.set(p.c); for(let i=0;i<a.length/3;i++){ const k=.9+((i*7919)%13)/13*.18; C.push(cc.r*k,cc.g*k,cc.b*k); } });
+    const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(Nn,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(C,3)); return g; };
+  const IC=new THREE.IcosahedronGeometry(1,0), DO=new THREE.DodecahedronGeometry(1,0), OC=new THREE.OctahedronGeometry(1,0);
+  const pebbles=lump([{g:DO,p:[0,.12,0],r:[.3,.5,.2],s:[.42,.3,.36],c:0xffffff},{g:IC,p:[.5,.06,.22],r:[.2,1.2,.4],s:[.24,.17,.22],c:0xdedede},{g:IC,p:[-.36,.05,.34],r:[.6,.3,.1],s:[.18,.13,.2],c:0xeeeeee},{g:DO,p:[.18,.04,-.44],r:[.1,2.,.3],s:[.15,.1,.14],c:0xd0d0d0},{g:IC,p:[-.5,.03,-.16],r:[0,.8,.5],s:[.1,.08,.1],c:0xe4e4e4}]);
+  const bush=(f1,f2,lf)=>lump([{g:IC,p:[0,.32,0],r:[0,.4,0],s:[.62,.46,.58],c:lf},{g:IC,p:[.44,.2,.18],r:[0,1.,0],s:[.36,.28,.34],c:lf},{g:IC,p:[-.38,.18,-.2],r:[0,2.,0],s:[.34,.26,.3],c:lf},
+    {g:OC,p:[.18,.78,.2],r:[0,.3,0],s:[.18,.15,.18],c:f1},{g:OC,p:[-.26,.72,.1],r:[0,.9,0],s:[.17,.14,.17],c:f2},{g:OC,p:[.02,.74,-.3],r:[0,.2,0],s:[.18,.15,.18],c:f1},{g:OC,p:[.56,.42,.2],r:[0,.5,0],s:[.16,.13,.16],c:f2},{g:OC,p:[-.46,.4,-.26],r:[0,.6,0],s:[.16,.13,.16],c:f1},{g:OC,p:[.3,.56,-.12],r:[0,.6,0],s:[.15,.12,.15],c:f2}]);
+  const NP=HIGH()?1000:(ECO()?460:640), NB=HIGH()?760:(ECO()?320:460);
+  [[0,0x9a8f7c],[1,0x7f8ea6],[2,0xa0705a],[3,0xd8d4cc]].forEach(([ri,c])=>field(pebbles,mat({color:c,vertexColors:true,roughness:1}),NP,ri,-.02,.7,1.6,60,6));   // 돌무더기(세계 색)
+  field(bush(0xff8fc0,0xfff07a,0x4f9a3a),mat({vertexColors:true,roughness:.9}),NB,0,0,.8,1.3,65,4);   // 에덴 분홍·노랑 꽃 덤불
+  field(bush(0xff9a3c,0xff4fa0,0x6a8a2e),mat({vertexColors:true,roughness:.9}),NB,2,0,.8,1.3,65,4);   // 인도 주황·자홍 꽃 덤불
+  field(bush(0xffffff,0xb48cff,0x5a8a4a),mat({vertexColors:true,roughness:.9}),NB,3,0,.8,1.3,65,4);   // 올림푸스 흰·보라 꽃 덤불
+  field(bush(0xbfe6ff,0xffffff,0x3f6a5a),mat({vertexColors:true,roughness:.9}),Math.round(NB*.6),1,0,.7,1.1,65,4); // 아스가르드 서리 덤불
 })();
 
 /* ---- v37 배터리: 절약 모드 발밑 동그란 그림자(진짜 그림자 맵 대신) ---- */
