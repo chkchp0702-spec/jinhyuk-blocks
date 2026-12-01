@@ -316,6 +316,23 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @keyframes rgLn{0%,8%{transform:scaleX(0)}35%,100%{transform:scaleX(1)}}
 @keyframes rgNm{0%{letter-spacing:14px;opacity:0}22%{letter-spacing:3px;opacity:1}100%{letter-spacing:4px}}
 #rgban.low{top:63%}
+/* v201: 지역 이름 배너는 화면 위쪽(캐릭터 머리·이름표 위)으로, 조금 작고 빨리 — 가로 화면 */
+@media (orientation:landscape){#rgban{top:calc(max(6px,env(safe-area-inset-top)) + 62px);transform:translate(-50%,0);padding:3px 54px 5px}
+  #rgban .nm,#rgban .ln{font-size:clamp(20px,3.6vw,30px)} #rgban small{font-size:clamp(10px,1.7vw,13px);margin-top:1px}
+  #rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:2.2s} #rgban.on{animation-name:rgInT}}
+@keyframes rgInT{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+/* v201: 점령 중 표시 — 가운데 큰 글씨 대신 화면 위 가운데 작은 금테 진행 띠 */
+#capbar{position:fixed;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 4px);transform:translate(-50%,-8px);z-index:7;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;
+  width:min(40vw,300px);padding:4px 10px 6px;border-radius:12px;text-align:center;color:#fff;font-size:13px;letter-spacing:.3px;
+  background:linear-gradient(180deg,rgba(40,24,70,.88),rgba(16,10,34,.88));border:2px solid #d9a63a;box-shadow:0 0 0 1px #3a2208 inset,0 2px 8px rgba(0,0,0,.45),0 0 10px rgba(255,190,80,.25);text-shadow:0 1px 0 #1b1030}
+#capbar.on{opacity:1;transform:translate(-50%,0)} #capbar.war{top:calc(max(6px,env(safe-area-inset-top)) + 52px)}
+#capbar .t{display:flex;justify-content:space-between;gap:8px;white-space:nowrap} #capbar .t b{color:#ffe08a;font-weight:400}
+#capbar .tr{position:relative;height:9px;margin-top:3px;border-radius:5px;background:#120a22;box-shadow:0 1px 2px rgba(0,0,0,.6) inset;overflow:hidden}
+#capbar .f{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(180deg,var(--cc2,#fff3b0),var(--cc,#ffb020) 55%,var(--cc3,#b56a10));border-radius:5px}
+#capbar .f::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;background:#fff;opacity:.85;border-radius:3px;box-shadow:0 0 6px #fff}
+#capbar small{display:block;font-size:11px;color:#ffb3a0;margin-top:2px;white-space:nowrap} #capbar small:empty{display:none}
+#capbar.done{animation:capDone .6s ease-out} @keyframes capDone{0%{box-shadow:0 0 0 1px #3a2208 inset,0 0 26px #ffd86a}100%{}}
+@media (orientation:portrait){#capbar{width:min(70vw,300px);top:calc(max(6px,env(safe-area-inset-top)) + 120px)}}
 @media (orientation:portrait){#rgban{top:30%;padding:6px 40px 8px}#rgban .ln{width:14%}}
 @media (prefers-reduced-motion: reduce){#rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:.01s;animation-delay:2.6s}}
 @media (prefers-reduced-motion: reduce){#toast.tb{animation:none;transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}#toast.tb::before{animation:none;opacity:1}}
@@ -928,7 +945,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v200";
+const VER="v201";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -3261,7 +3278,7 @@ function tickTerritory(dt){ const rg=regionAt(P.x,P.z); $("region").innerHTML=rg
   if(d<8&&W.o[rg.id]!==G.realm){ let blocked=false; for(const id in PEERS){ const o=PEERS[id]; if(o.realm===W.o[rg.id]&&!o.dead&&Math.hypot(o.x-g.position.x,o.z-g.position.z)<16) blocked=true; }
     /* v101 요청: 지키고 있어도 점령 가능(대신 절반 속도) */
     if(P.capRg!==rg.id){ P.capRg=rg.id; P.capProg=0; } P.capProg+=dt/(blocked?24:12); g.userData.orb.scale.setScalar(1.3+Math.sin(performance.now()/120)*.3);
-    toast(`${rg.n} 점령 중… ${Math.round(P.capProg*100)}%`,blocked?"상대가 지키고 있어서 느려요 — 쫓아내면 빨라져요":null,.3);
+    if(typeof capBar==="function") capBar(rg,P.capProg,blocked); else toast(`${rg.n} 점령 중… ${Math.round(P.capProg*100)}%`,blocked?"상대가 지키고 있어서 느려요 — 쫓아내면 빨라져요":null,.3);
     if(P.capProg>=1){ W.o[rg.id]=G.realm; W.ts[rg.id]=Date.now(); G.capt++; saveWorld(); paintTerritory(); net.send({t:"cap",o:W.o,ts:W.ts}); net.pushWorld(); toast(`${rg.n}을(를) ${RM().n} 영토로!`,`영토 ${terrBonus()}곳 · 공격 +${terrBonus()*3}%`,3); jingle([523,659,784,1046]); fxRing(g.position.x,g.position.z,RM().c1,16,1.2); G.gold+=60; gainXp(80+G.lv*10); questEvent("cap",rg); P.capProg=0; P.capRg=-1; saveGame(); } }
   else { P.capProg=0; P.capRg=-1; g.userData.orb.scale.setScalar(1.3); } }
 
@@ -13414,6 +13431,26 @@ const WPNIGHT=(()=>{
 })();
 </script>
 <script>
+/* ================= v201: 점령 중 진행 띠 (모습만) =================
+   예전엔 「○○ 점령 중… 42%」가 화면 가운데 큰 글씨로 1%마다 다시 튀어나와 캐릭터를 가렸음.
+   이제 화면 위 가운데 작은 금테 띠: 지역 이름 · 퍼센트 · 내 세계 색으로 차오르는 막대(끝에 하얀 반짝).
+   점령 속도·규칙은 그대로(04-game.js tickTerritory 가 부르기만 함). 그리기 호출 0, 글씨는 바뀔 때만 고침. */
+let capBar=null;
+(function(){ let el=null, nm, pc, sm, f, last=-1, lastTxt="", lastSm=null, seen=0, on=false, lastRealm=-1;
+  function make(){ el=document.createElement("div"); el.id="capbar"; el.innerHTML='<div class="t"><span class="n"></span><b class="p"></b></div><div class="tr"><i class="f"></i></div><small></small>';
+    document.body.appendChild(el); nm=el.querySelector(".n"); pc=el.querySelector(".p"); sm=el.querySelector("small"); f=el.querySelector(".f"); }
+  capBar=function(rg,prog,blocked){ if(!el) make(); seen=.25;
+    if(!on){ on=true; el.classList.remove("done"); el.classList.toggle("war",!!($("warbar")&&!$("warbar").hidden)); el.classList.add("on"); }
+    if(lastRealm!==G.realm){ lastRealm=G.realm; const R=REALMS[G.realm]||{}; el.style.setProperty("--cc",R.c1||"#ffb020"); el.style.setProperty("--cc2",R.c2||"#fff3b0"); el.style.setProperty("--cc3",R.a||"#b56a10"); }
+    const t="⚑ "+rg.n+" 점령 중"; if(t!==lastTxt){ lastTxt=t; nm.textContent=t; }
+    const p=Math.min(100,Math.round(prog*100)); if(p!==last){ last=p; pc.textContent=p+"%"; }
+    f.style.transform="scaleX("+Math.min(1,Math.max(0,prog)).toFixed(3)+")";
+    const s=blocked?"상대가 지키고 있어서 느려요 — 쫓아내면 빨라져요":""; if(s!==lastSm){ lastSm=s; sm.textContent=s; } };
+  XTICK.push(dt=>{ if(!on) return; seen-=dt; if(seen>0) return; on=false; // 점령이 끝났거나 멈춤 → 띠 사라짐
+    if(last>=99){ el.classList.add("done"); f.style.transform="scaleX(1)"; setTimeout(()=>{ if(!on) el.classList.remove("on"); },500); } else el.classList.remove("on"); last=-1; });
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -13734,17 +13771,18 @@ function sklReady(b,i){ if(!b||P.dead) return; b.classList.remove("ready"); void
 /* v80 지역 이름 배너(모습만) */
 function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,sub,1.6); return; }
   try{ el.querySelector(".nm").textContent=name; el.querySelector("small").textContent=sub||""; el.classList.remove("on"); const lv=$("lvup"), lvOn=!!(lv&&lv.style.display!=="none"&&getComputedStyle(lv).display!=="none"), tOn=typeof toastT!=="undefined"&&toastT>0, dn=$("toast").classList.contains("lvdn");
-    if(lvOn&&tOn&&dn) return;   // 위·아래 다 차 있으면 왼쪽 위 지역 칸만으로 충분
-    el.classList.toggle("low",(tOn&&!dn)||lvOn); void el.offsetWidth;
+    /* v201: 큰 글씨(축하·안내)가 떠 있으면 캐릭터 위에 겹치지 않게 — 끝날 때까지 잠깐 기다렸다(최대 2.4초) 보여주고, 그래도 바쁘면 왼쪽 위 지역 칸만으로 충분 */
+    if(lvOn||(tOn&&!dn)){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
+    el._w0=0; el.classList.remove("low"); void el.offsetWidth;
     const w=el.querySelector(".nm").getBoundingClientRect().width; el.style.setProperty("--hw",Math.round(w/2+14)+"px");
     el.querySelectorAll(".ln").forEach(l=>l.style.filter=realm>=0?"":"hue-rotate(220deg)");
-    el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2900);
+    el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2300);
     tone(523,.35,"sine",0,.05); tone(784,.5,"sine",.12,.04); }catch(e){ toast(name,sub,1.6); } }
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="ea443dc6";
+(function(){ var CUR="fe8e902a";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);

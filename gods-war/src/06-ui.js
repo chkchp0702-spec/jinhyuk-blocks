@@ -232,11 +232,12 @@ function sklReady(b,i){ if(!b||P.dead) return; b.classList.remove("ready"); void
 /* v80 지역 이름 배너(모습만) */
 function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,sub,1.6); return; }
   try{ el.querySelector(".nm").textContent=name; el.querySelector("small").textContent=sub||""; el.classList.remove("on"); const lv=$("lvup"), lvOn=!!(lv&&lv.style.display!=="none"&&getComputedStyle(lv).display!=="none"), tOn=typeof toastT!=="undefined"&&toastT>0, dn=$("toast").classList.contains("lvdn");
-    if(lvOn&&tOn&&dn) return;   // 위·아래 다 차 있으면 왼쪽 위 지역 칸만으로 충분
-    el.classList.toggle("low",(tOn&&!dn)||lvOn); void el.offsetWidth;
+    /* v201: 큰 글씨(축하·안내)가 떠 있으면 캐릭터 위에 겹치지 않게 — 끝날 때까지 잠깐 기다렸다(최대 2.4초) 보여주고, 그래도 바쁘면 왼쪽 위 지역 칸만으로 충분 */
+    if(lvOn||(tOn&&!dn)){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
+    el._w0=0; el.classList.remove("low"); void el.offsetWidth;
     const w=el.querySelector(".nm").getBoundingClientRect().width; el.style.setProperty("--hw",Math.round(w/2+14)+"px");
     el.querySelectorAll(".ln").forEach(l=>l.style.filter=realm>=0?"":"hue-rotate(220deg)");
-    el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2900);
+    el.classList.add("on"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("on"),2300);
     tone(523,.35,"sine",0,.05); tone(784,.5,"sine",.12,.04); }catch(e){ toast(name,sub,1.6); } }
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});

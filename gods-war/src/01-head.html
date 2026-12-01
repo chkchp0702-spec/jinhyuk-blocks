@@ -316,6 +316,23 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @keyframes rgLn{0%,8%{transform:scaleX(0)}35%,100%{transform:scaleX(1)}}
 @keyframes rgNm{0%{letter-spacing:14px;opacity:0}22%{letter-spacing:3px;opacity:1}100%{letter-spacing:4px}}
 #rgban.low{top:63%}
+/* v201: 지역 이름 배너는 화면 위쪽(캐릭터 머리·이름표 위)으로, 조금 작고 빨리 — 가로 화면 */
+@media (orientation:landscape){#rgban{top:calc(max(6px,env(safe-area-inset-top)) + 62px);transform:translate(-50%,0);padding:3px 54px 5px}
+  #rgban .nm,#rgban .ln{font-size:clamp(20px,3.6vw,30px)} #rgban small{font-size:clamp(10px,1.7vw,13px);margin-top:1px}
+  #rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:2.2s} #rgban.on{animation-name:rgInT}}
+@keyframes rgInT{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+/* v201: 점령 중 표시 — 가운데 큰 글씨 대신 화면 위 가운데 작은 금테 진행 띠 */
+#capbar{position:fixed;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 4px);transform:translate(-50%,-8px);z-index:7;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;
+  width:min(40vw,300px);padding:4px 10px 6px;border-radius:12px;text-align:center;color:#fff;font-size:13px;letter-spacing:.3px;
+  background:linear-gradient(180deg,rgba(40,24,70,.88),rgba(16,10,34,.88));border:2px solid #d9a63a;box-shadow:0 0 0 1px #3a2208 inset,0 2px 8px rgba(0,0,0,.45),0 0 10px rgba(255,190,80,.25);text-shadow:0 1px 0 #1b1030}
+#capbar.on{opacity:1;transform:translate(-50%,0)} #capbar.war{top:calc(max(6px,env(safe-area-inset-top)) + 52px)}
+#capbar .t{display:flex;justify-content:space-between;gap:8px;white-space:nowrap} #capbar .t b{color:#ffe08a;font-weight:400}
+#capbar .tr{position:relative;height:9px;margin-top:3px;border-radius:5px;background:#120a22;box-shadow:0 1px 2px rgba(0,0,0,.6) inset;overflow:hidden}
+#capbar .f{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(180deg,var(--cc2,#fff3b0),var(--cc,#ffb020) 55%,var(--cc3,#b56a10));border-radius:5px}
+#capbar .f::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;background:#fff;opacity:.85;border-radius:3px;box-shadow:0 0 6px #fff}
+#capbar small{display:block;font-size:11px;color:#ffb3a0;margin-top:2px;white-space:nowrap} #capbar small:empty{display:none}
+#capbar.done{animation:capDone .6s ease-out} @keyframes capDone{0%{box-shadow:0 0 0 1px #3a2208 inset,0 0 26px #ffd86a}100%{}}
+@media (orientation:portrait){#capbar{width:min(70vw,300px);top:calc(max(6px,env(safe-area-inset-top)) + 120px)}}
 @media (orientation:portrait){#rgban{top:30%;padding:6px 40px 8px}#rgban .ln{width:14%}}
 @media (prefers-reduced-motion: reduce){#rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:.01s;animation-delay:2.6s}}
 @media (prefers-reduced-motion: reduce){#toast.tb{animation:none;transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}#toast.tb::before{animation:none;opacity:1}}
