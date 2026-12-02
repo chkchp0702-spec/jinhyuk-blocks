@@ -237,7 +237,7 @@ function tree(x,z,R){ const g=new THREE.Group(); const kind=R.prop;
 function deco(x,z,R){ const g=new THREE.Group(); const k=R.prop;
   if(k==="tree-gold"){ const h=rnd(5,9); g.add(cyl(.45,.7,h,M.white,0,h/2,0,10)); g.add(sph(.8,glowMat(0xfff0b0,.7),0,h+.6,0)); }
   else if(k==="pine"){ const r=new THREE.Mesh(GEO.box,M.rock); r.scale.set(rnd(2,4),rnd(1,2.5),rnd(2,3)); r.position.y=.6; r.rotation.set(rnd(0,.4),rnd(0,3),rnd(0,.4)); g.add(r); for(let j=0;j<3;j++){ const i=new THREE.Mesh(GEO.cone,M.ice); i.scale.set(rnd(.6,1.2),rnd(2,4.5),rnd(.6,1.2)); i.position.set(rnd(-1,1),1.5,rnd(-1,1)); i.rotation.z=rnd(-.3,.3); g.add(i); } }
-  else if(k==="temple"){ const w=new THREE.Mesh(new THREE.CircleGeometry(rnd(4,7),28),M.water); w.rotation.x=-Math.PI/2; w.position.y=.06; g.add(w); for(let j=0;j<5;j++){ const l=sph(.5,M.lotus,rnd(-3,3),.25,rnd(-3,3)); l.scale.y*=.4; g.add(l); g.add(sph(.2,M.gold,l.position.x,.45,l.position.z)); } }
+  else if(k==="temple"){ const w=new THREE.Mesh(new THREE.CircleGeometry(rnd(4,7),28),M.water); w.rotation.x=-Math.PI/2; w.position.y=.2; /* v208: .06 이면 물이 땅(거친 지형 면) 아래 묻혀 연못이 반쯤 안 보였음 */ g.add(w); for(let j=0;j<5;j++){ const l=sph(.5,M.lotus,rnd(-3,3),.25,rnd(-3,3)); l.scale.y*=.4; g.add(l); g.add(sph(.2,M.gold,l.position.x,.45,l.position.z)); } }
   else { const b=sph(rnd(.9,1.4),M.laurel,0,.7,0); b.scale.y*=.8; g.add(b); g.add(sph(.6,M.laurel,.9,.5,.4)); g.add(sph(.5,M.laurel,-.8,.5,-.3)); if(Math.random()<.5){ const st=box(1.2,1.6,1.2,M.marble,2.5,.8,0); g.add(st); g.add(sph(.4,M.marble,2.5,1.9,0)); } }
   g.position.set(x,0,z); return shadowify(g); }
 /* 수도 도시: 집·시장·분수 */

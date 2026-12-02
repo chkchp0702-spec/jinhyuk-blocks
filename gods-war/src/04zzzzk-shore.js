@@ -5,7 +5,7 @@
    ② 몇 초마다 얇은 물막이 땅 위로 쓱 밀려 올라왔다가 천천히 빠지고(하늘빛 윤기),
    ③ 밀려온 물 끝에 하얀 거품 줄이 구불구불 따라감.
    모든 물가를 묶어 그리기 호출 1개(PointLight 없음). 분수·우물·높은 받침 위 물·네모 강은 건너뜀. 모습만 — 낚시·물 규칙 그대로. */
-const SHORE=(()=>{ let mesh=null, sig="", t=99;
+const SHORE=(()=>{ let mesh=null, sig="", t=99, last=[];
   const U=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{}]); U.time=TIME; U.day=WATER.uniforms.day; U.shallow=WATER.uniforms.shallow;
   const MAT=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,side:THREE.DoubleSide,
     vertexShader:`attribute float s; attribute float sd; varying float vS; varying float vSd; varying vec2 vP;
@@ -48,8 +48,8 @@ const SHORE=(()=>{ let mesh=null, sig="", t=99;
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("s",new THREE.Float32BufferAttribute(s,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(sd,1)); g.setIndex(idx); g.computeBoundingSphere();
     mesh=new THREE.Mesh(g,MAT); mesh.renderOrder=-1; scene.add(mesh); }
   XTICK.push(dt=>{ t+=dt; if(t<4) return; t=0;
-    const L=(typeof DG!=="undefined"&&DG.on)?[]:scan(); const k=L.length+":"+L.map(p=>p[0].toFixed(0)+","+p[2].toFixed(0)).join(";");
+    const L=(typeof DG!=="undefined"&&DG.on)?[]:scan(); last=L; const k=L.length+":"+L.map(p=>p[0].toFixed(0)+","+p[2].toFixed(0)).join(";");
     if(k!==sig){ sig=k; build(L); } });
-  return {get mesh(){ return mesh; }, rebuild(){ t=99; sig=""; }};
+  return {get mesh(){ return mesh; }, lakes(){ return last; }, rebuild(){ t=99; sig=""; }};
 })();
 </script>
