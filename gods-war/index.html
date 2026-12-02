@@ -900,6 +900,18 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
   background:linear-gradient(90deg,transparent 30%,#fff8 50%,transparent 70%),linear-gradient(0deg,transparent 30%,#fff8 50%,transparent 70%)}
 /* v206 메뉴 창(가방·상점 등) 바탕에 마법 책 종이 질감 — 고운 종이 알갱이 + 결(섬유) 무늬 + 위쪽 금빛 은은한 빛·아래 그늘. CSS 바탕만(그리기 호출 0, 애니메이션 없음) */
 .card{background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g><path d='M1.2 27V16A14.8 14.8 0 0 1 16 1.2H27' fill='none' stroke='%23ffcf4a' stroke-width='2' stroke-linecap='round'/><path d='M5.6 1.6L9.6 5.6 5.6 9.6 1.6 5.6Z' fill='%23fff1b8' stroke='%23b8860b' stroke-width='.6'/><circle cx='30' cy='1.2' r='1.5' fill='%23ffdf7a'/><circle cx='1.2' cy='30' r='1.5' fill='%23ffdf7a'/></g></svg>"),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g transform='translate(32,0) scale(-1,1)'><path d='M1.2 27V16A14.8 14.8 0 0 1 16 1.2H27' fill='none' stroke='%23ffcf4a' stroke-width='2' stroke-linecap='round'/><path d='M5.6 1.6L9.6 5.6 5.6 9.6 1.6 5.6Z' fill='%23fff1b8' stroke='%23b8860b' stroke-width='.6'/><circle cx='30' cy='1.2' r='1.5' fill='%23ffdf7a'/><circle cx='1.2' cy='30' r='1.5' fill='%23ffdf7a'/></g></svg>"),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g transform='translate(0,32) scale(1,-1)'><path d='M1.2 27V16A14.8 14.8 0 0 1 16 1.2H27' fill='none' stroke='%23ffcf4a' stroke-width='2' stroke-linecap='round'/><path d='M5.6 1.6L9.6 5.6 5.6 9.6 1.6 5.6Z' fill='%23fff1b8' stroke='%23b8860b' stroke-width='.6'/><circle cx='30' cy='1.2' r='1.5' fill='%23ffdf7a'/><circle cx='1.2' cy='30' r='1.5' fill='%23ffdf7a'/></g></svg>"),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g transform='translate(32,32) scale(-1,-1)'><path d='M1.2 27V16A14.8 14.8 0 0 1 16 1.2H27' fill='none' stroke='%23ffcf4a' stroke-width='2' stroke-linecap='round'/><path d='M5.6 1.6L9.6 5.6 5.6 9.6 1.6 5.6Z' fill='%23fff1b8' stroke='%23b8860b' stroke-width='.6'/><circle cx='30' cy='1.2' r='1.5' fill='%23ffdf7a'/><circle cx='1.2' cy='30' r='1.5' fill='%23ffdf7a'/></g></svg>"),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .7  0 0 0 .09 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.013636 .090909' numOctaves='3' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 1  0 0 0 .13 -.03'/></filter><rect width='220' height='220' filter='url(%23f)'/></svg>"),radial-gradient(120% 60% at 50% 0%,rgba(255,214,120,.13),transparent 60%),radial-gradient(140% 90% at 50% 120%,rgba(0,0,0,.35),transparent 60%),linear-gradient(180deg,rgba(52,38,92,.96),rgba(22,15,46,.98));background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat,no-repeat,no-repeat,no-repeat;background-position:left 4px top 4px,right 4px top 4px,left 4px bottom 4px,right 4px bottom 4px,0 0,0 0,0 0,0 0,0 0;background-size:32px 32px,32px 32px,32px 32px,32px 32px,160px 160px,220px 220px,100% 100%,100% 100%,auto;background-attachment:scroll,scroll,scroll,scroll,local,local,scroll,scroll,scroll;box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 0 26px rgba(120,80,200,.25) inset,0 14px 40px rgba(0,0,0,.7),0 0 30px rgba(255,207,74,.12)}
+/* v207 보스 단계 포효 글씨 + 화면 가장자리 붉은 쿵쿵 */
+#hurtdir.bph{animation:bphE 1.3s ease-out}
+@keyframes bphE{0%{opacity:0}8%{opacity:1}30%{opacity:.35}45%{opacity:.9}100%{opacity:0}}
+#bossRoar{position:fixed;z-index:6;pointer-events:none;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;opacity:0}
+#bossRoar b{display:block;font-size:44px;font-weight:900;letter-spacing:1px;line-height:1.15;filter:drop-shadow(0 3px 0 #3a0000) drop-shadow(0 0 1px #3a0000) drop-shadow(0 0 8px rgba(255,50,0,.85))}
+#bossRoar.p2 b{font-size:50px;filter:drop-shadow(0 3px 0 #2a0000) drop-shadow(0 0 1px #2a0000) drop-shadow(0 0 12px rgba(255,90,0,1))}
+#bossRoar b span{display:inline-block;color:#ffe9a0;background:linear-gradient(180deg,#fffbe8 0%,#ffe27a 38%,#ff8a1e 66%,#d0200c 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#bossRoar.on{animation:brIn 1.6s ease-out forwards}
+#bossRoar.on b span{animation:brShk .5s ease-out calc(var(--i)*30ms) 2}
+@keyframes brIn{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}10%{opacity:1;transform:translate(-50%,-50%) scale(.92)}18%{transform:translate(-50%,-50%) scale(1.06)}26%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-62%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(1.04)}}
+@keyframes brShk{0%{transform:translate(0,0) rotate(0)}20%{transform:translate(-2px,-3px) rotate(-6deg)}40%{transform:translate(2px,2px) rotate(5deg)}60%{transform:translate(-1px,1px) rotate(-3deg)}100%{transform:translate(0,0) rotate(0)}}
+@media (max-height:420px){ #bossRoar b{font-size:38px} #bossRoar.p2 b{font-size:43px} }
 </style>
 </head>
 <body>
@@ -957,7 +969,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v206";
+const VER="v207";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -2855,6 +2867,32 @@ const BOSSBAR={ cur:null, ph:0, ico:{wolf:"🐺",naga:"🐍",snake:"🐍",apep:"
   } };
 </script>
 
+<script>
+/* v207: 보스 단계(페이즈) 바뀌는 순간 연출 — 보스 머리 위에서 「크아아앙!」 포효 글씨가 흔들리며 터지고,
+   화면 가장자리가 붉게 두 번 쿵쿵, 보스 발밑에 붉은 충격파 + 카메라 흔들림 + 낮은 울음 소리.
+   BOSSBAR.update 를 감싸 단계가 올라갈 때만 한 번(모습만 — 보스 능력·체력 그대로). 3D 는 기존 SFX 몇 장, 글씨는 DOM 1개(애니메이션 1회). */
+const BPHASE=(()=>{ let el=null; const _v=new THREE.Vector3();
+  const TXT=[null,["크아아앙!!","화가 났다!"],["크오오오오!!!","마지막 힘!"]];
+  function roar(m,ph){ const T=TXT[ph]; if(!T) return;
+    if(!el){ el=document.createElement("div"); el.id="bossRoar"; document.body.appendChild(el); }
+    let x=innerWidth/2, y=innerHeight*.42;
+    try{ const hy=(m.mesh?m.mesh.position.y:hAt(m.x,m.z))+((m.mesh&&m.mesh.userData.h)||4)*(m.scale||1)+.8; _v.set(m.x,hy,m.z).project(camera);
+      if(_v.z<1){ x=(_v.x*.5+.5)*innerWidth; y=(-_v.y*.5+.5)*innerHeight; } }catch(e){}
+    x=clamp(x,150,innerWidth-150); y=clamp(y,innerHeight*.3,innerHeight*.62);
+    el.innerHTML="<b>"+[...T[0]].map((c,i)=>`<span style="--i:${i}">${c}</span>`).join("")+"</b>";
+    el.className="p"+ph; el.style.left=x+"px"; el.style.top=y+"px"; void el.offsetWidth; el.classList.add("on"); }
+  function edge(ph){ const h=document.getElementById("hurtdir"); if(!h) return;
+    h.style.background=`radial-gradient(ellipse at 50% 50%,rgba(255,0,0,0) ${ph===2?40:50}%,rgba(220,20,10,.55) 78%,rgba(120,0,0,.9) 100%)`;
+    h.classList.remove("on","bph"); void h.offsetWidth; h.classList.add("bph"); clearTimeout(edge._t); edge._t=setTimeout(()=>h.classList.remove("bph"),1350); }
+  function fire(m,ph){ roar(m,ph); edge(ph);
+    try{ P.shake=Math.max(P.shake||0,ECO()?.6:1.1); }catch(e){}
+    try{ const r=m.titan?14:Math.max(6,(m.scale||1)*4); const c=ph===2?0xff2a10:0xff6a20; SFX.shock(m.x,m.z,c,r,.8); SFX.glow(m.x,(m.mesh?m.mesh.position.y:hAt(m.x,m.z))+2.5,m.z,c,r*.5,.5); if(!ECO()) setTimeout(()=>{ try{ SFX.shock(m.x,m.z,0xffd060,r*.7,.6); }catch(e){} },160); }catch(e){}
+    try{ tone(ph===2?62:78,.7,"sawtooth",.05,.16); tone(ph===2?93:117,.55,"square",.1,.06); }catch(e){} }
+  const u=BOSSBAR.update.bind(BOSSBAR);
+  BOSSBAR.update=function(near){ const prev=this.cur===near?this.ph:null; u(near); if(near&&prev!=null&&this.ph>prev){ try{ fire(near,this.ph); }catch(e){} } };
+  return {fire};
+})();
+</script>
 <script>
 /* v63: 구름 그림자 — 큰 구름 그늘이 땅 위를 천천히 흘러감(그래픽 높음만 · 절약 모드는 단순 무늬, 땅 셰이더 안에서 계산 → 그리기 호출·폴리곤 그대로).
    해가 비추는 빛(직사광)만 가리므로 하늘빛은 남아 자연스럽고, 밤·던전·집 안에선 꺼짐. 흐린 날씨면 구름이 더 많아짐. */
@@ -13911,7 +13949,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="60b5fcda";
+(function(){ var CUR="85faf24c";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
