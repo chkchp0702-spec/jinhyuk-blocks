@@ -974,7 +974,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v217";
+const VER="v218";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1808,7 +1808,7 @@ function onHexReady(){ try{ PLACED.forEach(p=>{ if(p.obj){ scene.remove(p.obj); 
     _p.set(p.x,hAt(p.x,p.z)-.05,p.z); _q.setFromEuler(_e.set(0,p.rot||0,0)); _s.setScalar(h.scale); const root=new THREE.Matrix4().compose(_p,_q,_s);
     src.traverse(o=>{ if(!o.isMesh) return; const key=h.name+"|"+(mi++)+"|"+cx+"|"+cz; let g=groups[key]; if(!g){ g=groups[key]={geo:o.geometry,mat:o.material,mats:[],cx,cz,minx:1e9,maxx:-1e9,minz:1e9,maxz:-1e9,r:0}; } g.mats.push(_m.multiplyMatrices(root,o.matrixWorld).clone());
       const rr=(o.geometry.boundingSphere?o.geometry.boundingSphere.radius:3)*h.scale; g.r=Math.max(g.r,rr); g.minx=Math.min(g.minx,p.x); g.maxx=Math.max(g.maxx,p.x); g.minz=Math.min(g.minz,p.z); g.maxz=Math.max(g.maxz,p.z); }); });
-  for(const k in groups){ const g=groups[k]; const im=new THREE.InstancedMesh(g.geo,(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
+  for(const k in groups){ const g=groups[k]; let _tm=(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):g.mat; if(/^trees_B_/.test(k)&&typeof snowCapMat==="function") _tm=snowCapMat(_tm); const im=new THREE.InstancedMesh(g.geo,/^trees?_/.test(k)?_tm:/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
     im.userData.hx={minx:g.minx-g.r,maxx:g.maxx+g.r,minz:g.minz-g.r,maxz:g.maxz+g.r}; scene.add(im); HEXI.list.push(im); } HEXI.x=1e9; hexTick(1); }catch(e){ console.warn(e); } }
 function hexTick(dt){ HEXI.t-=dt; if(HEXI.t>0||!HEXI.list.length) return; HEXI.t=.3; if(Math.hypot(P.x-HEXI.x,P.z-HEXI.z)<4&&HEXI.zoom===ZOOM) return; HEXI.x=P.x; HEXI.z=P.z; HEXI.zoom=ZOOM;
   let far=170*Math.max(1,ZOOM*.85)+20; if(ECO()&&scene.fog&&scene.fog.far) far=Math.min(far,scene.fog.far+14); /* v108 배터리: 안개가 다 덮은 칸은 안 그림 */ const back=P.z+16+14*ZOOM;
@@ -1833,6 +1833,25 @@ function hexFor(p){ const c=REALM_HEXCOLOR[p.realm]||"yellow";
   if(p.kind==="prop"){ return hexModel(pick(["barrel","crate_A_big","tent","weaponrack","wheelbarrow","sack","bucket_water","target"]),5); }
   if(p.kind==="flag"){ return hexModel("flag_"+c,5); }
   return null; }
+</script>
+<script>
+/* ================= v218 아스가르드 침엽수 가지 위 쌓인 눈 =================
+   trees_B(아스가르드 뾰족 나무)의 위를 보는 면만 하얗게 — 세계 방향 법선으로 계산, 가장자리는 들쭉날쭉.
+   재질 복제만(바람 흔들림 셰이더와 이어 붙임) → 그리기 호출·폴리곤 그대로. */
+const SNOWCAP=new Map();
+function snowCapMat(m){ if(!m||Array.isArray(m)) return m; let c=SNOWCAP.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey?m.customProgramCacheKey():"";
+  c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r);
+    sh.vertexShader="varying vec3 vSnN;\nvarying vec3 vSnP;\n"+sh.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+{ vec4 _n=vec4(objectNormal,0.); vec4 _p=vec4(position,1.);
+#ifdef USE_INSTANCING
+_n=instanceMatrix*_n; _p=instanceMatrix*_p;
+#endif
+vSnN=normalize((modelMatrix*_n).xyz); vSnP=(modelMatrix*_p).xyz; }`);
+    sh.fragmentShader="varying vec3 vSnN;\nvarying vec3 vSnP;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+{ float _j=sin(vSnP.x*2.3+vSnP.z*1.7)*.5+sin(vSnP.y*3.1-vSnP.x*1.3)*.5;
+  float _s=smoothstep(.33+.14*_j,.57+.1*_j,vSnN.y);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.91,.98)*(.9+.1*vSnN.y),_s*.92); }`); };
+  c.customProgramCacheKey=()=>pk+"|snowcap"; SNOWCAP.set(m,c); return c; }
 </script>
 <script>
 /* ================= v18 레벨업·승급 연출: 빛기둥 · 떠오르는 고리 · 솟는 빛가루 · 화면 금빛 · 큰 글씨 ================= */
@@ -14311,7 +14330,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="69359e88";
+(function(){ var CUR="03021ce1";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
