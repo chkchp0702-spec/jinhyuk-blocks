@@ -21,11 +21,43 @@ function dgIn(x){ return x>DGX-150; }
 const _hAt0=hAt; hAt=function(x,z){ return x>DGX-150?0:_hAt0(x,z); };
 function dgMsg(d){ if(!d||!d.i||!d.day) return; const o=DGR[d.i]; if(o&&o.day===d.day&&o.t<=d.t) return; DGR[d.i]=d; }
 function fmtSec(t){ t=Math.round(t); const m=Math.floor(t/60), s=t%60; return m>0?`${m}분 ${s}초`:`${s}초`; }
-let DGTEX=null;
-function dgTex(){ if(DGTEX) return DGTEX; const c=document.createElement("canvas"); c.width=c.height=128; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,128,128);
-  for(let i=0;i<2;i++) for(let j=0;j<2;j++){ const v=225+Math.floor(Math.random()*30); g.fillStyle=`rgb(${v},${v},${v})`; g.fillRect(i*64+2,j*64+2,60,60); }
-  g.strokeStyle="rgba(0,0,0,.35)"; g.lineWidth=3; for(let k=0;k<=128;k+=64){ g.beginPath(); g.moveTo(k,0); g.lineTo(k,128); g.stroke(); g.beginPath(); g.moveTo(0,k); g.lineTo(128,k); g.stroke(); }
-  DGTEX=new THREE.CanvasTexture(c); DGTEX.wrapS=DGTEX.wrapT=THREE.RepeatWrapping; DGTEX.repeat.set((DG_W+8)/6,(DG_D+8)/6); return DGTEX; }
+let DGTEX={}, DGWTEX=null, DGWT={};
+/* v213 그래픽: 미궁 바닥 = 크고 작은 판돌(모서리 빛·그늘, 금, 틈새 이끼) · 벽 = 벽돌 + 아래쪽 이끼·물 얼룩. 캔버스 그림 2장(한 번만), 그리기 호출 그대로 */
+function dgRnd(seed){ let s=seed>>>0; return ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; }; }
+function dgMoss(g,r,x,y,rad,a){ for(let k=0;k<6;k++){ const px=x+(r()-.5)*rad*1.6, py=y+(r()-.5)*rad*1.6, rr=rad*(.35+r()*.6); const gr=g.createRadialGradient(px,py,0,px,py,rr); const gc=60+Math.floor(r()*40); gr.addColorStop(0,`rgba(${gc},${gc+55},${Math.floor(gc*.6)},${a})`); gr.addColorStop(1,`rgba(${gc},${gc+55},${Math.floor(gc*.6)},0)`); g.fillStyle=gr; g.beginPath(); g.arc(px,py,rr,0,7); g.fill(); } }
+function dgTex(ice){ const key=ice?"i":"n"; if(DGTEX[key]) return DGTEX[key]; const S=512, c=document.createElement("canvas"); c.width=c.height=S; const g=c.getContext("2d"); const r=dgRnd(ice?77:4242);
+  g.fillStyle=ice?"#9aa6b0":"#4a4640"; g.fillRect(0,0,S,S);   // 틈(줄눈)
+  const RH=64, stones=[];
+  for(let row=0;row<S/RH;row++){ let x=Math.floor(r()*90); const x0=x; while(x<x0+S){ let w=Math.floor(70+r()*100); if(x+w>x0+S-50) w=x0+S-x; stones.push([x,row*RH,w,RH]); x+=w; } }
+  const wrap=(fn)=>{ for(const ox of [0,-S]) fn(ox); };
+  stones.forEach(([x,y,w,h])=>{ const v=ice?205+r()*35:150+r()*62, warm=ice?0:(r()-.5)*14; const col=`rgb(${Math.round(v+warm)},${Math.round(v)},${Math.round(v-warm)})`; const ins=3+r()*1.5;
+    wrap(ox=>{ const X=x+ox+ins, Y=y+ins, W=w-ins*2, H=h-ins*2; g.fillStyle=col; g.beginPath(); if(g.roundRect) g.roundRect(X,Y,W,H,5); else g.rect(X,Y,W,H); g.fill();
+      // 가장자리: 위·왼쪽 밝게, 아래·오른쪽 어둡게(도드라진 판돌)
+      g.fillStyle="rgba(255,255,255,.16)"; g.fillRect(X+3,Y+1,W-6,3); g.fillRect(X+1,Y+3,3,H-6);
+      g.fillStyle="rgba(0,0,0,.22)"; g.fillRect(X+3,Y+H-4,W-6,3); g.fillRect(X+W-4,Y+3,3,H-6);
+      // 가운데가 살짝 볼록(빛 얼룩)
+      const gr=g.createRadialGradient(X+W*.4,Y+H*.35,2,X+W*.5,Y+H*.5,Math.max(W,H)*.7); gr.addColorStop(0,"rgba(255,255,255,.08)"); gr.addColorStop(1,"rgba(0,0,0,.10)"); g.fillStyle=gr; g.fillRect(X,Y,W,H); });
+    // 자잘한 얼룩 알갱이
+    for(let k=0;k<w*h/260;k++){ const px=x+r()*w, py=y+r()*h, d=r(); g.fillStyle=d<.5?`rgba(0,0,0,${.05+r()*.07})`:`rgba(255,255,255,${.04+r()*.06})`; wrap(ox=>g.fillRect(px+ox,py,1.5+r()*2,1.5+r()*2)); }
+    // 금(갈라짐)
+    if(r()<.35){ let px=x+w*(.2+r()*.6), py=y+6+r()*8; const pts=[[px,py]]; for(let k=0;k<4;k++){ px+=(r()-.5)*22; py+=8+r()*10; pts.push([px,Math.min(py,y+h-6)]); }
+      wrap(ox=>{ g.strokeStyle="rgba(20,18,16,.55)"; g.lineWidth=1.6; g.beginPath(); pts.forEach((q,i)=>i?g.lineTo(q[0]+ox,q[1]):g.moveTo(q[0]+ox,q[1])); g.stroke(); g.strokeStyle="rgba(255,255,255,.12)"; g.lineWidth=1; g.beginPath(); pts.forEach((q,i)=>i?g.lineTo(q[0]+ox+1.2,q[1]+1):g.moveTo(q[0]+ox+1.2,q[1]+1)); g.stroke(); }); } });
+  if(!ice){ // 틈새·모서리 이끼
+    for(let k=0;k<26;k++){ const st=stones[Math.floor(r()*stones.length)]; const cx=st[0]+(r()<.5?0:st[2]), cy=st[1]+(r()<.5?0:st[3]); wrap(ox=>dgMoss(g,r,cx+ox,cy,8+r()*14,.5)); } }
+  else { g.strokeStyle="rgba(255,255,255,.35)"; g.lineWidth=1; for(let k=0;k<40;k++){ const x=r()*S,y=r()*S,l=8+r()*26,a=r()*3.14; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); } }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set((DG_W+8)/18,(DG_D+8)/18); try{ t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); }catch(e){} DGTEX[key]=t; return t; }
+function dgWallTex(len){ if(!DGWTEX){ const Wd=256, H=512, c=document.createElement("canvas"); c.width=Wd; c.height=H; const g=c.getContext("2d"); const r=dgRnd(909);
+    g.fillStyle="#58544c"; g.fillRect(0,0,Wd,H); const BH=H/9;
+    for(let row=0;row<9;row++){ const off=row%2?64:0; for(let x=-128;x<Wd;x+=128){ const X=x+off+3, Y=row*BH+3, W=122, Hh=BH-6, v=150+r()*70; g.fillStyle=`rgb(${v+6},${v},${v-6})`; g.fillRect(X,Y,W,Hh); g.fillRect(X-Wd,Y,W,Hh);
+        g.fillStyle="rgba(255,255,255,.15)"; g.fillRect(X,Y,W,3); g.fillStyle="rgba(0,0,0,.25)"; g.fillRect(X,Y+Hh-3,W,3);
+        for(let k=0;k<50;k++){ g.fillStyle=r()<.5?"rgba(0,0,0,.07)":"rgba(255,255,255,.06)"; const px=X+r()*W, py=Y+r()*Hh; g.fillRect(px,py,2,2); g.fillRect(px-Wd,py,2,2); } } }
+    // 아래쪽: 축축한 그늘 + 이끼, 위에서 흘러내린 물 얼룩
+    const gr=g.createLinearGradient(0,H*.62,0,H); gr.addColorStop(0,"rgba(30,40,20,0)"); gr.addColorStop(1,"rgba(30,40,20,.45)"); g.fillStyle=gr; g.fillRect(0,H*.62,Wd,H*.38);
+    for(let k=0;k<22;k++){ const x=r()*Wd, y=H-r()*r()*H*.32; dgMoss(g,r,x,y,10+r()*16,.6); dgMoss(g,r,x-Wd,y,10+r()*16,.6); dgMoss(g,r,x+Wd,y,10+r()*16,.6); }
+    for(let k=0;k<5;k++){ const x=r()*Wd, y0=r()*H*.2, l=H*(.25+r()*.4); const s=g.createLinearGradient(0,y0,0,y0+l); s.addColorStop(0,"rgba(0,0,0,.18)"); s.addColorStop(1,"rgba(0,0,0,0)"); g.fillStyle=s; g.fillRect(x,y0,4+r()*6,l); }
+    g.fillStyle="rgba(0,0,0,.25)"; g.fillRect(0,0,Wd,6);   // 위 끝 그늘
+    DGWTEX=new THREE.CanvasTexture(c); DGWTEX.wrapS=THREE.RepeatWrapping; DGWTEX.wrapT=THREE.ClampToEdgeWrapping; }
+  const n=Math.max(1,Math.round(len/4.5)); if(DGWT[n]) return DGWT[n]; const t=DGWTEX.clone(); t.needsUpdate=true; t.repeat.set(n,1); DGWT[n]=t; return t; }
 function dgClear3D(){ if(DG.grp){ scene.remove(DG.grp); DG.grp=null; } DG.torches=[]; DG.trap=null; DG.gate=null; DG.plates=null; DG.portal=null; DG.fx.forEach(o=>scene.remove(o.mesh)); DG.fx=[]; (DG.bul||[]).forEach(b=>scene.remove(b.mesh)); DG.bul=[];
   for(let i=mobs.length-1;i>=0;i--){ if(mobs[i].dg) removeMob(mobs[i]); } }
 function dgSpawn(def,lv,boss,x,z,scale){ const st=mobStats(lv,boss); const mesh=(typeof mobGL==="function"&&mobGL(def.n,scale))||makeMob(def.shape,def.c,scale);
@@ -33,9 +65,9 @@ function dgSpawn(def,lv,boss,x,z,scale){ const st=mobStats(lv,boss); const mesh=
   if(boss){ m.hp=m.mhp=Math.round(st.mhp*2.6); m.atk=st.atk; m.shotT=3; m.dgBoss=true; const aura=new THREE.Mesh(new THREE.RingGeometry(1.6,2.4,40),glowMat(0xb08cff,.7)); aura.rotation.x=-Math.PI/2; aura.position.y=.1; mesh.add(aura); m.aura=aura; }
   mesh.position.set(x,0,z); mesh.rotation.y=Math.PI; scene.add(mesh); mobs.push(m); return m; }
 function dgBuild(f){ dgClear3D(); const F=DG.plan.floors[f]; const T=DG_THEME[F.realm]; const g=new THREE.Group(); const cx=DGX, cz=dgZ(f), W=DG_W, D=DG_D, hi=HIGH();
-  const ice=F.k==="ice"; const fm=mat({color:ice?0xd6f0ff:T.floor,map:dgTex(),roughness:ice?.12:.85,metalness:ice?.35:.05}); const fl=box(W+8,1,D+8,fm,cx,-.5,cz); fl.receiveShadow=hi; g.add(fl);
-  const wm=mat({color:T.wall,roughness:.9}), dk=mat({color:new THREE.Color(T.wall).multiplyScalar(.6),roughness:.9});
-  [[2,9,D+4,cx-W/2-1,4.5,cz],[2,9,D+4,cx+W/2+1,4.5,cz],[W+4,9,2,cx,4.5,cz-D/2-1]].forEach(a=>{ const w=box(a[0],a[1],a[2],wm,a[3],a[4],a[5]); w.castShadow=hi; w.receiveShadow=hi; g.add(w); });
+  const ice=F.k==="ice"; const fm=mat({color:ice?0xd6f0ff:T.floor,map:dgTex(ice),roughness:ice?.12:.85,metalness:ice?.35:.05}); const fl=box(W+8,1,D+8,fm,cx,-.5,cz); fl.receiveShadow=hi; g.add(fl);
+  const wcol=new THREE.Color(T.wall).multiplyScalar(1.25), wmS=mat({color:wcol,map:dgWallTex(D+4),roughness:.9}), wmB=mat({color:wcol,map:dgWallTex(W+4),roughness:.9}), dk=mat({color:new THREE.Color(T.wall).multiplyScalar(.6),roughness:.9});
+  [[2,9,D+4,cx-W/2-1,4.5,cz],[2,9,D+4,cx+W/2+1,4.5,cz],[W+4,9,2,cx,4.5,cz-D/2-1]].forEach((a,i)=>{ const w=box(a[0],a[1],a[2],i<2?wmS:wmB,a[3],a[4],a[5]); w.castShadow=hi; w.receiveShadow=hi; g.add(w); });
   g.add(box(W+4,1.2,2,dk,cx,.6,cz+D/2+1));   // 남쪽은 낮게 (카메라가 가리지 않게)
   g.add(box(W+4,.6,.6,mat({color:T.glow,emissive:T.glow,emissiveIntensity:.6}),cx,9.1,cz-D/2));
   const torchM=new THREE.MeshBasicMaterial({color:T.glow});
