@@ -103,7 +103,20 @@ function drawMinimap(ctxIn,size){ const big=!!ctxIn; const ctx=ctxIn||mctx; cons
     ctx.lineWidth=.8*u; ctx.strokeStyle="rgba(255,250,220,.7)"; ctx.beginPath(); ctx.arc(C,C,R-bw+.6*u,Math.PI*1.05,Math.PI*1.95); ctx.stroke();
     for(let k=0;k<16;k++){ if(k%4===0) continue; const a=k/16*6.2832-Math.PI/2, L=(k%2?2:3.4)*u; const c=Math.cos(a), sn=Math.sin(a); ctx.lineWidth=(k%2?.9:1.4)*u; ctx.strokeStyle="rgba(70,40,8,.8)"; ctx.beginPath(); ctx.moveTo(C+c*(br-L/2),C+sn*(br-L/2)); ctx.lineTo(C+c*(br+L/2),C+sn*(br+L/2)); ctx.stroke(); }
     ctx.font=`900 ${7.2*u}px ${MAPFONT}`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineJoin="round";
-    [["동",0],["남",1],["서",2]].forEach(([t,q])=>{ const a=q*Math.PI/2; const x=C+Math.cos(a)*br, y=C+Math.sin(a)*br; ctx.lineWidth=2*u; ctx.strokeStyle="rgba(255,240,190,.9)"; ctx.strokeText(t,x,y+.3*u); ctx.fillStyle="#4a2c06"; ctx.fillText(t,x,y+.3*u); });
+    /* v216: 방위 글자 새김(금속에 판 듯 — 위 그늘·아래 빛) + 대각선 4곳에 세계 색 깎은 보석(면·반짝 별) */
+    [["동",0],["남",1],["서",2]].forEach(([t,q])=>{ const a=q*Math.PI/2; const x=C+Math.cos(a)*br, y=C+Math.sin(a)*br+.3*u; ctx.save(); ctx.translate(x,y);
+      const pg=ctx.createRadialGradient(0,-1*u,0,0,0,6*u); pg.addColorStop(0,"#fff6cf"); pg.addColorStop(.6,"#d9a640"); pg.addColorStop(1,"#7a4e12"); ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(0,0,5.6*u,0,6.2832); ctx.fill(); ctx.lineWidth=.9*u; ctx.strokeStyle="rgba(70,40,8,.9)"; ctx.stroke();
+      ctx.fillStyle="rgba(255,250,225,.95)"; ctx.fillText(t,0,.8*u); ctx.fillStyle="rgba(40,20,0,.55)"; ctx.fillText(t,0,-.5*u); const tg=ctx.createLinearGradient(0,-4*u,0,4*u); tg.addColorStop(0,"#2a1602"); tg.addColorStop(1,"#6b420c"); ctx.fillStyle=tg; ctx.fillText(t,0,0); ctx.restore(); });
+    { const hx=(RM().c1||"#ffd95e"), rgb=[1,3,5].map(i=>parseInt(hx.slice(i,i+2),16)), mix=(k,w)=>"rgb("+rgb.map(v=>Math.round(k>=0?v+(w-v)*k:v*(1+k))).join(",")+")";
+      const tw=(performance.now()/900)|0;
+      for(let q=0;q<4;q++){ const a=Math.PI/4+q*Math.PI/2, x=C+Math.cos(a)*br, y=C+Math.sin(a)*br, r=5*u; ctx.save(); ctx.translate(x,y);
+        ctx.fillStyle="#5a3608"; ctx.beginPath(); for(let k=0;k<8;k++){ const b=k/8*6.2832+Math.PI/8; ctx.lineTo(Math.cos(b)*(r+1.3*u),Math.sin(b)*(r+1.3*u)); } ctx.closePath(); ctx.fill(); ctx.lineWidth=.7*u; ctx.strokeStyle="#ffe7a0"; ctx.stroke();
+        const gg=ctx.createRadialGradient(-r*.35,-r*.4,0,0,0,r*1.1); gg.addColorStop(0,mix(.75,255)); gg.addColorStop(.45,mix(0,0)); gg.addColorStop(1,mix(-.55,0)); ctx.fillStyle=gg; ctx.beginPath(); for(let k=0;k<8;k++){ const b=k/8*6.2832+Math.PI/8; ctx.lineTo(Math.cos(b)*r,Math.sin(b)*r); } ctx.closePath(); ctx.fill();
+        ctx.lineWidth=.55*u; ctx.strokeStyle="rgba(255,255,255,.55)"; ctx.beginPath(); const ir=r*.45; for(let k=0;k<8;k++){ const b=k/8*6.2832+Math.PI/8; ctx.moveTo(Math.cos(b)*ir,Math.sin(b)*ir); ctx.lineTo(Math.cos(b)*r,Math.sin(b)*r); } ctx.stroke();
+        ctx.fillStyle="rgba(255,255,255,.35)"; ctx.beginPath(); for(let k=0;k<8;k++){ const b=k/8*6.2832+Math.PI/8; ctx.lineTo(Math.cos(b)*ir,Math.sin(b)*ir); } ctx.closePath(); ctx.fill();
+        if(tw%4===q){ ctx.fillStyle="#fff"; ctx.beginPath(); const sx=-r*.35, sy=-r*.4, L=r*.95, w=r*.16; ctx.moveTo(sx,sy-L); ctx.lineTo(sx+w,sy-w); ctx.lineTo(sx+L,sy); ctx.lineTo(sx+w,sy+w); ctx.lineTo(sx,sy+L); ctx.lineTo(sx-w,sy+w); ctx.lineTo(sx-L,sy); ctx.lineTo(sx-w,sy-w); ctx.closePath(); ctx.fill(); }
+        else { ctx.fillStyle="rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(-r*.35,-r*.4,r*.2,0,6.2832); ctx.fill(); }
+        ctx.restore(); } }
     const nx=C, ny=C-br; ctx.save(); ctx.translate(nx,ny); ctx.shadowColor="rgba(0,0,0,.4)"; ctx.shadowBlur=2*u; const jg=ctx.createRadialGradient(-1.5*u,-2*u,0,0,0,7*u); jg.addColorStop(0,"#ff9a8a"); jg.addColorStop(.5,"#e53935"); jg.addColorStop(1,"#8e1414"); ctx.fillStyle=jg; ctx.beginPath(); ctx.moveTo(0,-7.2*u); ctx.lineTo(6.2*u,0); ctx.lineTo(0,6.2*u); ctx.lineTo(-6.2*u,0); ctx.closePath(); ctx.fill(); ctx.shadowBlur=0; ctx.lineWidth=1*u; ctx.strokeStyle="#ffe29a"; ctx.stroke();
     ctx.font=`900 ${6.4*u}px ${MAPFONT}`; ctx.fillStyle="#fff"; ctx.fillText("북",0,.2*u); ctx.restore(); }
   else {
