@@ -15,7 +15,11 @@ const SKICON=(()=>{
   function sync(){ try{ if(typeof G==="undefined"||!G||typeof RM!=="function") return; const R=RM(); if(!R||!R.skills) return;
       for(let i=0;i<6;i++){ const b=document.getElementById("bSkill"+i); if(!b) continue; let si=i; try{ si=skSlot(i); }catch(e){} const S=R.skills[si]; const key=(S&&S.n)||"";
         if(last[i]===key&&b.querySelector(".sic")) continue; last[i]=key; let ic=b.querySelector(".sic"); if(!ic){ ic=document.createElement("i"); ic.className="sic"; const sp=b.querySelector("span"); b.insertBefore(ic,sp||null); b.classList.add("hasic"); }
-        ic.textContent=icon(S); tier(b,S); } }catch(e){} }
+        ic.textContent=icon(S); tier(b,S); elem(b,S,ic.textContent); } }catch(e){} }
+  /* v217 기술 속성 빛: 그림(불·얼음·번개·물·빛·자연·바람·어둠)에 맞는 색으로 아이콘 뒤 소용돌이·안쪽 테두리가 은은하게 빛남. DOM·CSS 만(그리기 0) */
+  const EL=[["fire","🔥☀️🌋💥💢☄️"],["ice","❄️"],["bolt","⚡🌩️🔨📯"],["water","🌊🐍"],["holy","⚜️🛡️🌟✨🏹🗡️"],["life","💚🌳🌸⚕️🕊️💖"],["wind","💨👟🌀🐒🐺🐾☸️"],["dark","👁️✋🔱🐘"]];
+  const ELC={fire:"#ff7a2a",ice:"#7ad8ff",bolt:"#ffe14a",water:"#3ac8e0",holy:"#ffd77a",life:"#6ef08a",wind:"#a8ffd8",dark:"#c07aff"};
+  function elem(b,S,ic){ let e="holy"; for(const x of EL) if(x[1].indexOf(ic)>=0){ e=x[0]; break; } if(b.dataset.el===e) return; b.dataset.el=e; b.style.setProperty("--el",ELC[e]); b.classList.add("skel"); if(!b.querySelector(".skeg")){ const g=document.createElement("b"); g.className="skeg"; b.insertBefore(g,b.firstChild); } }
   /* v194 기술 등급 테두리: 배우는 계급(rank)이 높을수록 동 → 은 → 금 → 전설(무지개 금) 금속 테두리 + 아래 별 표시. 궁극기는 전설. DOM 만(그리기 0) */
   function tier(b,S){ const t=!S?0:(S.type==="ult"||S.rank>=6)?4:S.rank>=4?3:S.rank>=2?2:1; b.classList.remove("skt1","skt2","skt3","skt4"); if(t) b.classList.add("skt"+t);
     let r=b.querySelector(".skring"); if(!r){ r=document.createElement("em"); r.className="skring"; b.appendChild(r); } let st=b.querySelector(".skstar"); if(!st){ st=document.createElement("u"); st.className="skstar"; b.appendChild(st); } st.textContent=t?["","★","★★","★★★","♛"][t]:""; }
