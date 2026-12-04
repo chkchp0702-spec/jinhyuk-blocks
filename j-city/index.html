@@ -36,6 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <style>
 #flash.on{opacity:1;transition:none}
 #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none}
+#cross.moved::before,#cross.moved::after{background:#ffe066}
 #cross::before,#cross::after{content:'';position:absolute;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45)}
 #cross::before{left:10px;top:2px;width:2px;height:18px}#cross::after{top:10px;left:2px;height:2px;width:18px}
 body.city #cross{display:none}

@@ -200,11 +200,23 @@
 
   // ---------- 캐기 / 놓기 ----------
   const dir = new THREE.Vector3();
-  function target() { cam.getWorldDirection(dir); return W.raycast(P.eye(), dir, 6); }
+  // 터치한 곳으로 조준 옮기기 (없으면 화면 가운데)
+  let aim = null;
+  const crossEl = $('cross');
+  function setAim(a) {
+    aim = a;
+    if (a) { crossEl.style.left = a.x + 'px'; crossEl.style.top = a.y + 'px'; crossEl.classList.add('moved'); }
+    else { crossEl.style.left = ''; crossEl.style.top = ''; crossEl.classList.remove('moved'); }
+  }
+  function aimDir() {
+    if (aim) dir.set(aim.x / innerWidth * 2 - 1, -(aim.y / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
+    else cam.getWorldDirection(dir);
+    return dir;
+  }
+  function target() { return W.raycast(P.eye(), aimDir(), 6); }
   let fpGhost = null;
   function dig() {
-    cam.getWorldDirection(dir);
-    if (M.playerAttack(P.eye(), dir)) return;
+    if (M.playerAttack(P.eye(), aimDir())) return;
     const t = target(); if (!t) return;
     const b = W.get(t.x, t.y, t.z);
     W.setBlock(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
@@ -240,7 +252,7 @@
   const cvc = { x: 48, z: 48, h: 34 };
   let ghostAt = null, hover = null;
   function toggleCity() {
-    cityView = !cityView; ghostAt = null; armed = null;
+    cityView = !cityView; ghostAt = null; armed = null; setAim(null);
     document.body.classList.toggle('city', cityView);
     $('bCity').textContent = cityView ? '걸어 다니기' : '도시 보기';
     if (cityView) { cvc.x = P.x; cvc.z = P.z; if (document.exitPointerLock) document.exitPointerLock(); }
@@ -324,7 +336,7 @@
     }
     for (const t of e.changedTouches) {
       if (t.clientX < innerWidth * 0.45 && joyId === null) { joyId = t.identifier; joyO = { x: t.clientX, y: t.clientY }; jb.style.left = t.clientX + 'px'; jb.style.top = t.clientY + 'px'; jb.classList.add('on'); }
-      else if (lookId === null) { lookId = t.identifier; lookL = { x: t.clientX, y: t.clientY }; }
+      else if (lookId === null) { lookId = t.identifier; lookL = { x: t.clientX, y: t.clientY, moved: 0, t0: time }; }
     }
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
@@ -346,14 +358,18 @@
         let dx = t.clientX - joyO.x, dy = t.clientY - joyO.y; const d = Math.hypot(dx, dy), m = 55;
         if (d > m) { dx = dx / d * m; dy = dy / d * m; }
         joy.r = dx / m; joy.f = -dy / m; jk.style.transform = `translate(${dx}px,${dy}px)`;
-      } else if (t.identifier === lookId) { turn(t.clientX - lookL.x, t.clientY - lookL.y, TLOOK); lookL = { x: t.clientX, y: t.clientY }; }
+      } else if (t.identifier === lookId) {
+        const dx = t.clientX - lookL.x, dy = t.clientY - lookL.y; lookL.moved += Math.abs(dx) + Math.abs(dy);
+        if (lookL.moved > 12) { if (aim) setAim(null); turn(dx, dy, TLOOK); }
+        lookL.x = t.clientX; lookL.y = t.clientY;
+      }
     }
   }, { passive: false });
   function touchEnd(e) {
     if (cityView) { if (ct && e.touches.length === 0) { if (ct.moved < 10) cityTap(ct.x, ct.y); ct = null; } return; }
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) { joyId = null; joy.f = joy.r = 0; jk.style.transform = ''; jb.classList.remove('on'); }
-      if (t.identifier === lookId) lookId = null;
+      if (t.identifier === lookId) { if (lookL.moved <= 12 && time - lookL.t0 < 0.4) setAim({ x: t.clientX, y: t.clientY }); lookId = null; }
     }
   }
   cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
