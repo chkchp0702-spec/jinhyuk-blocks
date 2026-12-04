@@ -1,30 +1,52 @@
-// 블록 왕국 — 화면, 낮·밤, 조작(PC·모바일), 짓기·철거, 도시 보기, 화면 UI, 저장
+// J-City — 화면, 낮·밤, 조작(PC·모바일), 짓기·철거, 도시 보기, 화면 UI, 저장
 (function (G) {
   const W = G.W, P = G.P, C = G.City, M = G.Mon, DEFS = G.DEFS, B = W.B, INFO = W.INFO;
-  const KEY = 'blockKingdom_v2', DAY = 240, NIGHT = 75;
+  const KEY = 'jcity_v3', OLDKEY = 'blockKingdom_v2', DAY = 240, NIGHT = 75;
   const $ = id => document.getElementById(id);
   let started = false, paused = false, cityView = false, build = null, time = 0;
 
   // ---------- 저장 불러오기 ----------
   const inv = G.inv = new Array(20).fill(0);
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
-  let save = null;
-  try { save = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { save = null; }
+  // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  let who = lsGet('jc-who'), save = null;
   W.generate();
-  if (save) {
-    W.applyEdits(save.e || {});
-    (save.inv || []).forEach((v, i) => { inv[i] = v | 0; });
-    C.coins = save.coins ?? 60; C.food = save.food ?? 20; C.pop = save.pop | 0; C.blds = save.blds || [];
-    C.stage = save.stage | 0; C.day = save.day || 1; C.t = save.t || 0;
-    if (save.p) [P.x, P.y, P.z, P.yaw, P.pitch] = save.p;
-    P.hp = save.hp || P.maxHp;
-  } else { for (const k in START) inv[k] = START[k]; P.spawn(); }
+  const townIdx = w => (w === 'jy' ? 1 : 0);
+  const townCenter = w => { const t = W.TOWNS[townIdx(w)]; return { x: t.x + W.TOWN / 2, z: t.z + W.TOWN / 2 }; };
+  // 예전(96칸 세상) 저장을 내 마을 자리로 옮기기
+  function migrate(o, t) {
+    const e = {};
+    for (const k in (o.e || {})) { const [x, y, z] = k.split(',').map(Number); e[(x + t.x) + ',' + y + ',' + (z + t.z)] = o.e[k]; }
+    const n = Object.assign({}, o, { e, blds: (o.blds || []).map(b => Object.assign({}, b, { x: b.x + t.x, z: b.z + t.z })) });
+    if (o.p) n.p = [o.p[0] + t.x, o.p[1], o.p[2] + t.z, o.p[3], o.p[4]];
+    return n;
+  }
+  function init(w) {
+    who = w; G.home = townCenter(w);
+    try { save = JSON.parse(lsGet(KEY) || 'null'); } catch (e) { save = null; }
+    if (save && save.who && save.who !== w) save = null;
+    if (!save) { let o = null; try { o = JSON.parse(lsGet(OLDKEY) || 'null'); } catch (e) { } if (o) { save = migrate(o, W.TOWNS[townIdx(w)]); G.migrated = true; } }
+    if (save) {
+      W.applyEdits(save.e || {});
+      (save.inv || []).forEach((v, i) => { inv[i] = v | 0; });
+      C.coins = save.coins ?? 60; C.food = save.food ?? 20; C.pop = save.pop | 0; C.blds = save.blds || [];
+      C.stage = save.stage | 0; C.day = save.day || 1; C.t = save.t || 0;
+      if (save.p) [P.x, P.y, P.z, P.yaw, P.pitch] = save.p; else P.spawn();
+      P.hp = save.hp || P.maxHp;
+      G.Net.load(save.net);
+    } else { for (const k in START) inv[k] = START[k]; P.spawn(); }
+    try { localStorage.setItem('jc-who', w); } catch (e) { }
+    G.Net.start(w);
+  }
   const queue = [];
+  G.queueOps = ops => { for (const o of ops) queue.push(o); };
   function flush() { while (queue.length) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); } }
   function doSave() {
     flush();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
+      if (!who) return;
+      localStorage.setItem(KEY, JSON.stringify({ who, net: G.Net.dump(), e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
     } catch (e) { }
   }
   let saveT = null;
@@ -50,7 +72,21 @@
     const s = new THREE.Mesh(g.solid, matS), w = new THREE.Mesh(g.water, matW); w.renderOrder = 2;
     meshes[k] = { s, w }; scene.add(s, w);
   }
-  W.dirty.forEach(rebuild); W.dirty.clear();
+  W.dirty.clear();
+  // 가까운 땅만 그려요 (큰 세상이라 전부 그리면 느려요)
+  function unload(k) { const m = meshes[k]; scene.remove(m.s, m.w); m.s.geometry.dispose(); m.w.geometry.dispose(); delete meshes[k]; }
+  function stream(fx, fz, R, budget) {
+    const cx0 = Math.floor(fx / W.CH), cz0 = Math.floor(fz / W.CH);
+    for (const k in meshes) { const [a, b] = k.split(',').map(Number); if (Math.max(Math.abs(a - cx0), Math.abs(b - cz0)) > R + 1) unload(k); }
+    const want = [];
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const a = cx0 + dx, b = cz0 + dz;
+      if (a < 0 || b < 0 || a >= W.NCX || b >= W.NCZ || meshes[a + ',' + b]) continue;
+      want.push([dx * dx + dz * dz, a + ',' + b]);
+    }
+    want.sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i < Math.min(budget, want.length); i++) rebuild(want[i][1]);
+  }
   // 하늘: 해, 달, 별, 구름
   const sun = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0xfff1a8, fog: false }));
   const moon = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: 0xeef3ff, fog: false }));
@@ -121,7 +157,7 @@
   function fits(type, x0, z0) {
     const d = DEFS[type];
     if (x0 < 1 || z0 < 1 || x0 + d.w > W.SX - 1 || z0 + d.d > W.SZ - 1) return false;
-    for (const b of C.blds) { const e = DEFS[b.t]; if (x0 < b.x + e.w && x0 + d.w > b.x && z0 < b.z + e.d && z0 + d.d > b.z) return false; }
+    for (const b of C.blds.concat(G.Net.allBlds())) { const e = DEFS[b.t]; if (x0 < b.x + e.w && x0 + d.w > b.x && z0 < b.z + e.d && z0 + d.d > b.z) return false; }
     return true;
   }
   const playerIn = (type, x0, z0) => { const d = DEFS[type]; return P.x > x0 - 0.4 && P.x < x0 + d.w + 0.4 && P.z > z0 - 0.4 && P.z < z0 + d.d + 0.4; };
@@ -133,7 +169,7 @@
     if (!canAfford(d)) { G.toast(d.n + ': ' + lack(d)); return; }
     C.coins -= d.cost.c || 0; inv[B.LOG] -= d.cost.w || 0; inv[B.STONE] -= d.cost.s || 0;
     const r = G.Bld.plan(type, x0, z0);
-    queue.push(...r.ops); C.blds.push(r.rec); C.s = C.stats();
+    G.queueOps(r.ops); C.blds.push(r.rec); C.s = C.stats(); G.Net.dirty();
     G.toast(d.n + ' 짓는 중! 뚝딱뚝딱');
     if (cityView && C.blds.length === 1) G.toastOnce('first', '주민이 오면 세금을 내요. 농장과 우물도 지어요!', 99);
     renderBar(); queueSave(); updateHud();
@@ -141,8 +177,8 @@
   let armed = null;
   function demolish(b) {
     const d = DEFS[b.t];
-    queue.push(...G.Bld.unplan(b));
-    C.blds.splice(C.blds.indexOf(b), 1);
+    G.queueOps(G.Bld.unplan(b));
+    C.blds.splice(C.blds.indexOf(b), 1); G.Net.dirty();
     const back = Math.floor((d.cost.c || 0) / 2); C.coins += back;
     C.s = C.stats(); if (C.pop > C.s.home) C.pop = C.s.home; C.syncWalkers();
     G.toast(d.n + ' 철거! 코인 +' + back + ' 돌려받았어요'); armed = null; queueSave();
@@ -211,7 +247,7 @@
     if (M.playerAttack(P.eye(), dir)) return;
     const t = target(); if (!t) return;
     const b = W.get(t.x, t.y, t.z);
-    W.setBlock(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
+    W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
     inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
   function place() {
@@ -224,7 +260,7 @@
     if (inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
     const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
-    W.setBlock(x, y, z, sel); inv[sel]--; renderBar(); queueSave();
+    W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); inv[sel]--; renderBar(); queueSave();
   }
   const held = { dig: 0, place: 0 }, REPEAT = 0.28;
   function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build ? 0 : REPEAT; place(); } }
@@ -263,7 +299,7 @@
       if (ghostAt && Math.abs(ghostAt.x0 - c.x0) <= 1 && Math.abs(ghostAt.z0 - c.z0) <= 1) { tryBuild(build.type, ghostAt.x0, ghostAt.z0); ghostAt = null; }
       else ghostAt = c;
     } else if (build && build.demolish) demolishAction(bldAt(h.x, h.z));
-    else { const b = bldAt(h.x, h.z); if (b) { const d = DEFS[b.t]; G.toast(d.n + ' · ' + d.desc + (b.off ? ' (전기가 없어 멈췄어요)' : '')); } }
+    else { const b = bldAt(h.x, h.z); if (b) { const d = DEFS[b.t]; G.toast(d.n + ' · ' + d.desc + (b.off ? ' (전기가 없어 멈췄어요)' : '')); } else { const pb = G.Net.allBlds().find(b => h.x >= b.x && h.x < b.x + DEFS[b.t].w && h.z >= b.z && h.z < b.z + DEFS[b.t].d); if (pb) G.toast(G.Net.name(pb.who) + '의 ' + DEFS[pb.t].n); } }
   }
 
   // ---------- 입력 ----------
@@ -331,7 +367,7 @@
     md = null;
   });
   cv.addEventListener('wheel', e => {
-    if (cityView) { cvc.h = Math.max(12, Math.min(70, cvc.h + Math.sign(e.deltaY) * 3)); return; }
+    if (cityView) { cvc.h = Math.max(12, Math.min(120, cvc.h + Math.sign(e.deltaY) * 4)); return; }
     const i = barList.indexOf(sel); sel = barList[(i + (e.deltaY > 0 ? 1 : barList.length - 1)) % barList.length]; renderBar();
   }, { passive: true });
 
@@ -355,7 +391,7 @@
       if (!ct) return;
       if (e.touches.length === 2) {
         const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        if (ct.pinch) cvc.h = Math.max(12, Math.min(70, cvc.h * ct.pinch / d)); ct.pinch = d;
+        if (ct.pinch) cvc.h = Math.max(12, Math.min(120, cvc.h * ct.pinch / d)); ct.pinch = d;
       } else {
         const t = e.touches[0], dx = t.clientX - ct.x, dy = t.clientY - ct.y;
         ct.moved += Math.abs(dx) + Math.abs(dy); ct.x = t.clientX; ct.y = t.clientY;
@@ -396,13 +432,25 @@
 
   // ---------- 시작 / 메뉴 / 단계 ----------
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
-  $('go').textContent = save ? '이어하기' : '시작하기';
-  $('go').addEventListener('click', () => {
+  function begin() {
     started = true; paused = false; $('start').hidden = true; $('menu').hidden = true;
     C.s = C.stats(); C.syncWalkers(); renderBar(); updateHud();
-    if (!save) G.toast('먼저 나무를 캐서 통나무를 모으고, [짓기]에서 집을 지어요!');
+    if (G.migrated) G.toast('예전에 만든 마을을 큰 세상의 ' + G.Net.name(who) + ' 마을 자리로 옮겼어요!');
+    else if (!save) G.toast('먼저 나무를 캐서 통나무를 모으고, [짓기]에서 집을 지어요!');
     if (!document.body.classList.contains('touch')) tryLock();
-  });
+  }
+  function showStart() {
+    $('who').hidden = !!who; $('go').hidden = !who;
+    if (who) { const has = !!lsGet(KEY) || !!lsGet(OLDKEY); $('go').textContent = (has ? '이어하기' : '시작하기') + ' · ' + G.Net.name(who); }
+  }
+  showStart();
+  if (who) init(who);
+  $('go').addEventListener('click', begin);
+  document.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { init(b.dataset.who); showStart(); begin(); }));
+  // 마을 오가기
+  function goTown(w) { const c = townCenter(w); P.spawn(c.x, c.z); if (cityView) { cvc.x = c.x; cvc.z = c.z; } paused = false; $('menu').hidden = true; G.toast(G.Net.name(w) + ' 마을에 왔어요!'); }
+  $('goHome').addEventListener('click', () => goTown(who));
+  $('goFriend').addEventListener('click', () => goTown(G.Net.other(who)));
   $('menuBtn').addEventListener('click', e => { e.stopPropagation(); paused = true; $('menu').hidden = false; if (document.exitPointerLock) document.exitPointerLock(); });
   $('resume').addEventListener('click', () => { paused = false; $('menu').hidden = true; if (!document.body.classList.contains('touch') && lockWorks && !cityView) tryLock(); });
   let resetArm = false;
@@ -412,6 +460,10 @@
     queue.length = 0; W.reset(); inv.fill(0); for (const k in START) inv[k] = START[k];
     Object.assign(C, { coins: 60, food: 20, pop: 0, blds: [], stage: 0, happy: 60, day: 1, t: 0 });
     M.endNight(); C.s = C.stats(); C.syncWalkers(); P.spawn(); P.yaw = P.pitch = 0; P.hp = P.maxHp;
+    G.Net.myEd = {}; G.Net.dirty();
+    for (const pb of G.Net.allBlds()) if (DEFS[pb.t]) G.queueOps(G.Bld.plan(pb.t, pb.x, pb.z, pb.y).ops);
+    for (const w in G.Net.peers) for (const k in G.Net.peers[w].ed) { const [x, y, z] = k.split(',').map(Number); queue.push([x, y, z, G.Net.peers[w].ed[k]]); }
+    for (const k in meshes) W.dirty.add(k);
     setBuild(null); renderBar(); doSave(); G.toast('새 세상이 생겼어요!');
   });
   G.onStage = function (st) {
@@ -437,6 +489,8 @@
     $('clock').classList.toggle('night', night);
     const nx = C.STAGES[C.stage + 1];
     $('goal').innerHTML = `<b>${C.STAGES[C.stage].n}</b> ${nx ? '다음 목표: ' + nx.goal : '왕국 완성! 마음껏 꾸며요'}`;
+    $('net').textContent = G.Net.state; $('net').classList.toggle('on', /접속 중/.test(G.Net.state));
+    if (who) $('goFriend').textContent = G.Net.name(G.Net.other(who)) + ' 마을 구경 가기';
     $('hp').innerHTML = Array.from({ length: P.maxHp }, (_, i) => `<i class="${i < P.hp ? 'on' : ''}"></i>`).join('');
     $('bBolt').hidden = !s.skill;
     $('bBolt').textContent = boltCd > 0 ? '번개 ' + Math.ceil(boltCd) : '번개';
@@ -481,7 +535,9 @@
     if (started) C.update(run ? dt : 0, C.t >= DAY, time);
     for (let i = 0; i < 90 && queue.length; i++) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); }
     let n = 0;
-    for (const k of W.dirty) { rebuild(k); W.dirty.delete(k); if (++n >= 3) break; }
+    for (const k of W.dirty) { W.dirty.delete(k); if (meshes[k]) { rebuild(k); if (++n >= 3) break; } }
+    if (who) { const fx = cityView ? cvc.x : P.x, fz = cityView ? cvc.z : P.z; stream(fx, fz, cityView ? Math.min(9, Math.ceil(cvc.h / 14) + 3) : 6, started ? 2 : 6); }
+    G.Net.update(dt);
 
     // 하늘과 빛
     const L = light(C.t);
@@ -491,10 +547,10 @@
     const dusk = Math.max(0, 1 - Math.abs(C.t - (DAY - 8)) / 18) + Math.max(0, 1 - Math.abs(C.t - (DAY + NIGHT - 5)) / 12);
     if (dusk > 0) sky.lerp(SKY_E, Math.min(0.55, dusk * 0.55));
     scene.background.copy(sky); scene.fog.color.copy(sky);
-    scene.fog.near = cityView ? 70 : 30; scene.fog.far = cityView ? 200 : 85;
+    scene.fog.near = cityView ? cvc.h + 40 : 40; scene.fog.far = cityView ? cvc.h * 2.6 + 90 : 100;
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
-    for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 120) c.position.x = -25; }
+    for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x - cam.position.x > 100) c.position.x -= 200; if (c.position.x - cam.position.x < -100) c.position.x += 200; if (c.position.z - cam.position.z > 100) c.position.z -= 200; if (c.position.z - cam.position.z < -100) c.position.z += 200; }
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }

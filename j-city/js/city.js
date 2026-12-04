@@ -68,7 +68,7 @@
     G.scene.add(g);
     const hs = homes(), home = hs[i % Math.max(1, hs.length)];
     let x, z;
-    if (atEdge || !home) { const e = Math.random() * 4 | 0, r = 2 + Math.random() * (W.SX - 4); x = e === 0 ? 1.5 : e === 1 ? W.SX - 1.5 : r; z = e === 2 ? 1.5 : e === 3 ? W.SZ - 1.5 : (e < 2 ? r : 1.5); }
+    if (atEdge || !home) { const h = G.home, a = Math.random() * Math.PI * 2, r = 40; x = Math.max(2, Math.min(W.SX - 2, h.x + Math.cos(a) * r)); z = Math.max(2, Math.min(W.SZ - 2, h.z + Math.sin(a) * r)); }
     else { const d = door(home); x = d.x; z = d.z; }
     const w = { g, legs, home, x, z, tx: x, tz: z, wait: atEdge ? 0 : Math.random() * 4, inside: false, ph: Math.random() * 6 };
     if (home) { const d = door(home); w.tx = d.x; w.tz = d.z; }

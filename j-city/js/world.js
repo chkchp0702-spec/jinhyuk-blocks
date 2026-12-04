@@ -1,7 +1,9 @@
 // 블록 왕국 — 세상(블록 데이터, 지형, 물, 그림자 메시, 레이캐스트)
 window.G = window.G || {};
 (function (G) {
-  const SX = 96, SZ = 96, SY = 32, CH = 16, NCX = SX / CH, NCZ = SZ / CH, SEA = 10;
+  // 아주 큰 세상: 가로 512 × 세로 256. 양쪽 끝에 진혁이 마을(서쪽)과 진율이 마을(동쪽)
+  const SX = 512, SZ = 256, SY = 32, CH = 16, NCX = SX / CH, NCZ = SZ / CH, SEA = 10;
+  const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
   const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19 };
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -48,12 +50,32 @@ window.G = window.G || {};
     const a = hash(xi, 0, zi), b = hash(xi + 1, 0, zi), c = hash(xi, 0, zi + 1), d = hash(xi + 1, 0, zi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
-  function heightAt(x, z) {
+  // 마을 땅은 예전(96칸) 세상과 똑같이 → 예전 저장을 그대로 옮길 수 있어요
+  function oldH(x, z) {
     let h = 7 + vn(x / 22, z / 22) * 11 + vn(x / 7 + 50, z / 7 + 50) * 3;
-    const k = Math.min(1, Math.max(0, (Math.hypot(x - SX / 2, z - SZ / 2) - 12) / 16));
-    return Math.floor(13 + (h - 13) * k);
+    const k = Math.min(1, Math.max(0, (Math.hypot(x - 48, z - 48) - 12) / 16));
+    return 13 + (h - 13) * k;
   }
-  const markAll = () => { for (let i = 0; i < NCX; i++) for (let k = 0; k < NCZ; k++) dirty.add(i + ',' + k); };
+  function wildH(x, z) {
+    const m = Math.max(0, vn(x / 60 + 9, z / 60 + 9) - 0.55) * 34;
+    return 8 + vn(x / 34, z / 34) * 12 + vn(x / 11 + 50, z / 11 + 50) * 4 + m;
+  }
+  function townOf(x, z) {
+    let best = null, bd = 1e9;
+    for (const t of TOWNS) {
+      const dx = Math.max(t.x - x, 0, x - (t.x + TOWN - 1)), dz = Math.max(t.z - z, 0, z - (t.z + TOWN - 1)), d = Math.hypot(dx, dz);
+      if (d < bd) { bd = d; best = t; }
+    }
+    return { t: best, d: bd };
+  }
+  function heightAt(x, z) {
+    const { t, d } = townOf(x, z);
+    const o = oldH(x - t.x, z - t.z);
+    if (d === 0) return Math.floor(o);
+    const k = Math.min(1, d / 22), s = k * k * (3 - 2 * k);
+    return Math.max(2, Math.min(SY - 6, Math.floor(o + (wildH(x, z) - o) * s)));
+  }
+  const markAll = () => { };
 
   function generate() {
     data.fill(0);
@@ -63,10 +85,12 @@ window.G = window.G || {};
       for (let y = h + 1; y <= SEA; y++) data[id(x, y, z)] = B.WATER;
     }
     for (let x = 3; x < SX - 3; x++) for (let z = 3; z < SZ - 3; z++) {
-      if (hash(x, 7, z) > 0.022) continue;
+      const { t, d } = townOf(x, z), lx = x - t.x, lz = z - t.z;
+      if (d === 0) { if (lx < 3 || lz < 3 || lx > TOWN - 4 || lz > TOWN - 4 || hash(lx, 7, lz) > 0.022 || Math.hypot(lx - 48, lz - 48) < 9) continue; }
+      else if (hash(x, 11, z) > (d < 6 ? 0 : 0.03)) continue;
       const h = heightAt(x, z);
-      if (get(x, h, z) !== B.GRASS || Math.hypot(x - SX / 2, z - SZ / 2) < 9) continue;
-      const th = 4 + (hash(x, 9, z) * 2 | 0);
+      if (get(x, h, z) !== B.GRASS || h + 8 >= SY) continue;
+      const th = 4 + (hash(d === 0 ? lx : x, 9, d === 0 ? lz : z) * 2 | 0);
       for (let y = h + 1; y <= h + th; y++) data[id(x, y, z)] = B.LOG;
       const cy = h + th;
       for (let dy = -1; dy <= 2; dy++) {
@@ -187,5 +211,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
 })(window.G);

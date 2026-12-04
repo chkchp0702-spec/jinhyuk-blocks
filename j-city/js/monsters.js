@@ -18,8 +18,9 @@
     const r = Math.random();
     if ((C.stage >= 2 || C.day >= 4) && r < 0.22) t = 'golem'; else if ((C.stage >= 1 || C.day >= 3) && r < 0.5) t = 'bat';
     const T = TYPES[t], g = T.make();
-    const e = Math.random() * 4 | 0, k = 2 + Math.random() * (W.SX - 4);
-    const x = e === 0 ? 1.5 : e === 1 ? W.SX - 1.5 : k, z = e === 2 ? 1.5 : e === 3 ? W.SZ - 1.5 : (e < 2 ? k : 1.5);
+    // 내 마을 둘레 멀리서 나타나요
+    const h = G.home, an = Math.random() * Math.PI * 2, rr = 42 + Math.random() * 14;
+    const x = Math.max(1.5, Math.min(W.SX - 1.5, h.x + Math.cos(an) * rr)), z = Math.max(1.5, Math.min(W.SZ - 1.5, h.z + Math.sin(an) * rr));
     const y = W.topSolid(x | 0, z | 0) + 1 + (T.fly ? 3 : 0);
     g.position.set(x, y, z); G.scene.add(g);
     M.list.push({ t, T, g, x, y, z, hp: T.hp, atk: 0, steals: 0, blockT: 0, side: Math.random() < 0.5 ? 1 : -1, flash: 0, ph: Math.random() * 6 });

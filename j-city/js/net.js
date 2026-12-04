@@ -1,0 +1,139 @@
+// J-City — 함께하기: 진혁이와 진율이가 같은 큰 세상에서 서로의 모습·마을·블록을 봐요
+// 공개 MQTT 중계 서버 4곳에 동시에 붙어서 주고받아요 (신들의 전쟁과 같은 방식)
+(function (G) {
+function MiniMQTT(url,opt){
+  const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
+  const enc=new TextEncoder(), dec=new TextDecoder();
+  function str(s){ const b=enc.encode(s); const o=new Uint8Array(b.length+2); o[0]=b.length>>8; o[1]=b.length&255; o.set(b,2); return o; }
+  function cat(arr){ let n=0; arr.forEach(a=>n+=a.length); const o=new Uint8Array(n); let p=0; arr.forEach(a=>{ o.set(a,p); p+=a.length; }); return o; }
+  function pkt(type,body){ const len=[]; let x=body.length; do{ let d=x%128; x=Math.floor(x/128); if(x>0) d|=128; len.push(d); }while(x>0); return cat([new Uint8Array([type]),new Uint8Array(len),body]); }
+  function send(u8){ try{ if(self.ws&&self.ws.readyState===1) self.ws.send(u8); }catch(e){} }
+  function connect(){ if(self.closed) return; let ws; try{ ws=new WebSocket(url,"mqtt"); }catch(e){ schedule(); return; } ws.binaryType="arraybuffer"; self.ws=ws;
+    const to=setTimeout(()=>{ try{ ws.close(); }catch(e){} },9000);
+    ws.onopen=()=>{ const body=cat([str("MQTT"),new Uint8Array([4,2,0,opt.keepalive||25]),str(opt.clientId)]); send(pkt(0x10,body)); };
+    ws.onmessage=ev=>{ const d=new Uint8Array(ev.data); self.buf=cat([self.buf,d]); parse(); };
+    ws.onclose=()=>{ clearTimeout(to); if(self.ok){ self.ok=false; opt.onclose&&opt.onclose(); } clearInterval(self.pingT); schedule(); };
+    ws.onerror=()=>{};
+    function parse(){ for(;;){ const b=self.buf; if(b.length<2) return; let mul=1,len=0,i=1; for(;;){ if(i>=b.length) return; const d=b[i++]; len+=(d&127)*mul; mul*=128; if(!(d&128)) break; } if(b.length<i+len) return; const type=b[0]>>4, body=b.subarray(i,i+len); self.buf=b.subarray(i+len);
+        if(type===2){ if(body[1]===0){ self.ok=true; clearTimeout(to); self.pingT=setInterval(()=>send(new Uint8Array([0xC0,0])),(opt.keepalive||25)*1000*.6); self.subs.forEach(t=>subscribe(t)); opt.onconnect&&opt.onconnect(); } else { try{ ws.close(); }catch(e){} } }
+        else if(type===3){ const qos=(b[0]>>1)&3; const tl=(body[0]<<8)|body[1]; const topic=dec.decode(body.subarray(2,2+tl)); let p=2+tl; if(qos>0) p+=2; const retain=b[0]&1; opt.onmessage&&opt.onmessage(topic,dec.decode(body.subarray(p)),!!retain); } } }
+  }
+  function schedule(){ if(self.closed) return; clearTimeout(self.retry); self.retry=setTimeout(connect,3000+Math.random()*2000); }
+  function subscribe(t){ if(self.subs.indexOf(t)<0) self.subs.push(t); if(!self.ok) return; const id=self.pid++; send(pkt(0x82,cat([new Uint8Array([id>>8,id&255]),str(t),new Uint8Array([0])]))); }
+  function publish(t,msg,retain){ if(!self.ok) return; send(pkt(0x30|(retain?1:0),cat([str(t),enc.encode(msg)]))); }
+  function close(){ self.closed=true; clearInterval(self.pingT); clearTimeout(self.retry); try{ self.ws&&self.ws.close(); }catch(e){} }
+  connect(); return {subscribe,publish,close,get ok(){ return self.ok; }};
+}
+
+  const W = G.W, P = G.P, C = G.City;
+  const ROOT = 'chk0702/jcity/jc-k7m2q9/';
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081'];
+  const NAMES = { jh: '진혁이', jy: '진율이' }, SHIRT = { jh: 0x2f6fd6, jy: 0xe0508f };
+  const Net = G.Net = { peers: {}, myEd: {}, up: 0, started: false, state: '혼자 하는 중' };
+  let me = null, clients = [], q = Date.now(), edQ = [], profT = 0, posT = 0, edT = 0, profDirty = true;
+
+  Net.name = w => NAMES[w] || w;
+  Net.other = w => (w === 'jh' ? 'jy' : 'jh');
+  // 저장에서 친구 마을 정보 불러오기/내보내기
+  Net.load = s => { if (!s) return; Net.myEd = s.myEd || {}; for (const w in (s.peers || {})) { const p = ensure(w); p.blds = s.peers[w].blds || []; p.ed = s.peers[w].ed || {}; p.pop = s.peers[w].pop || 0; } };
+  Net.dump = () => { const o = {}; for (const w in Net.peers) { const p = Net.peers[w]; o[w] = { blds: p.blds, ed: p.ed, pop: p.pop }; } return { myEd: Net.myEd, peers: o }; };
+  Net.allBlds = () => { const a = []; for (const w in Net.peers) for (const b of Net.peers[w].blds) a.push(Object.assign({ who: w }, b)); return a; };
+
+  function label(text, color) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = color; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 48, 20) : g.rect(8, 8, 240, 48); g.fill();
+    g.font = '34px Jua, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false }));
+    sp.scale.set(2.4, 0.6, 1); sp.position.y = 2.5; sp.renderOrder = 11; return sp;
+  }
+  function avatar(w) {
+    const g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
+    [[0.5, 0.65, 0.3, 0x2c3e50, 0.33], [0.6, 0.65, 0.35, SHIRT[w] || 0x27ae60, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.16, 0.5, 0x3b2414, 1.82]]
+      .forEach(([a, b, d, c, y]) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), L(c)); o.position.y = y; g.add(o); });
+    g.add(label(NAMES[w] || w, w === 'jy' ? '#d64a86' : '#2f6fd6'));
+    g.visible = false; G.scene.add(g); return g;
+  }
+  function ensure(w) {
+    let p = Net.peers[w];
+    if (!p) p = Net.peers[w] = { who: w, blds: [], ed: {}, pop: 0, stage: 0, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, yaw: 0, last: 0, pq: 0, eq: 0, mesh: null, online: false };
+    return p;
+  }
+  const bkey = b => b.t + ':' + b.x + ':' + b.z;
+  function applyProfile(w, d) {
+    const p = ensure(w);
+    if ((d.q || 0) <= p.pq) return; p.pq = d.q || 0;
+    const old = new Map(p.blds.map(b => [bkey(b), b])), neu = new Map((d.blds || []).map(b => [bkey(b), b]));
+    const ops = [];
+    for (const [k, b] of old) if (!neu.has(k) && G.DEFS[b.t]) ops.push(...G.Bld.unplan(b));
+    for (const [k, b] of neu) if (!old.has(k) && G.DEFS[b.t]) { ops.push(...G.Bld.plan(b.t, b.x, b.z, b.y).ops); if (p.online && old.size) G.toastOnce('nb' + k, NAMES[w] + '가 ' + G.DEFS[b.t].n + '을 지었어요!', 1); }
+    for (const k in (d.ed || {})) if (p.ed[k] !== d.ed[k]) { const [x, y, z] = k.split(',').map(Number); ops.push([x, y, z, d.ed[k]]); }
+    p.blds = d.blds || []; p.ed = d.ed || {}; p.pop = d.pop || 0; p.stage = d.st || 0;
+    if (ops.length) G.queueOps(ops);
+    G.netChanged && G.netChanged();
+  }
+  function onMsg(topic, msg) {
+    let d; try { d = JSON.parse(msg); } catch (e) { return; }
+    const parts = topic.slice(ROOT.length).split('/'), kind = parts[0], w = parts[1];
+    if (!w || w === me || !NAMES[w]) return;
+    const p = ensure(w);
+    if (kind === 'p') applyProfile(w, d);
+    else if (kind === 'm') {
+      if ((d.q || 0) <= p.mq) return; p.mq = d.q;
+      if (!p.online) { p.online = true; G.toast(NAMES[w] + '가 들어왔어요! 같이 놀아요'); }
+      p.tx = d.x; p.ty = d.y; p.tz = d.z; p.yaw = d.r; p.last = performance.now();
+      if (!p.mesh) { p.mesh = avatar(w); p.x = d.x; p.y = d.y; p.z = d.z; }
+      p.mesh.visible = true;
+    } else if (kind === 'e') {
+      if ((d.q || 0) <= p.eq) return; p.eq = d.q;
+      const ops = [];
+      for (const [x, y, z, v] of d.e || []) { p.ed[x + ',' + y + ',' + z] = v; ops.push([x, y, z, v]); }
+      G.queueOps(ops);
+    }
+  }
+  function sendAll(topic, obj, retain) { const s = JSON.stringify(obj); clients.forEach(c => { if (c && c.ok) try { c.publish(topic, s, retain); } catch (e) { } }); }
+  function open1(i) {
+    const c = MiniMQTT(BROKERS[i], {
+      clientId: 'jc_' + me + '_' + i + '_' + Math.random().toString(36).slice(2, 7), keepalive: 25,
+      onconnect: () => { Net.up++; c.subscribe(ROOT + 'p/+'); c.subscribe(ROOT + 'm/+'); c.subscribe(ROOT + 'e/+'); profDirty = true; },
+      onclose: () => { Net.up = Math.max(0, Net.up - 1); },
+      onmessage: onMsg
+    });
+    clients[i] = c;
+  }
+  Net.start = function (who) {
+    me = who; if (Net.started) return; Net.started = true;
+    if (!/^https?:/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) { Net.state = '함께하기는 GitHub 주소에서만 돼요'; Net.off = true; return; }
+    BROKERS.forEach((u, i) => open1(i));
+    let hideT = null;
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(hideT);
+      if (document.hidden) hideT = setTimeout(() => { clients.forEach(c => c && c.close()); clients = []; Net.up = 0; }, 30000);
+      else if (!clients.length) BROKERS.forEach((u, i) => open1(i));
+    });
+  };
+  // 내가 블록을 캐거나 놓을 때
+  Net._recv = (t, m) => onMsg(ROOT + t, m);
+  Net.edit = function (x, y, z, v) { Net.myEd[x + ',' + y + ',' + z] = v; edQ.push([x, y, z, v]); profDirty = true; };
+  Net.dirty = () => { profDirty = true; };
+  Net.update = function (dt) {
+    // 친구 움직임 부드럽게
+    const now = performance.now();
+    for (const w in Net.peers) {
+      const p = Net.peers[w]; if (!p.mesh) continue;
+      if (p.online && now - p.last > 15000) { p.online = false; p.mesh.visible = false; G.toast(NAMES[w] + '가 나갔어요'); }
+      const k = Math.min(1, dt * 8); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k;
+      p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.y = p.yaw + Math.PI;
+    }
+    if (!Net.started || Net.off) return;
+    if (!Net.up) { Net.state = '연결하는 중…'; return; }
+    const o = Net.peers[Net.other(me)];
+    Net.state = o && o.online ? NAMES[Net.other(me)] + '와 함께 · 접속 중' : NAMES[Net.other(me)] + ' 기다리는 중';
+    posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOT + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2) }, false); }
+    edT -= dt; if (edT <= 0 && edQ.length) { edT = 0.3; sendAll(ROOT + 'e/' + me, { q: ++q, e: edQ.splice(0, 400) }, false); }
+    profT -= dt;
+    if (profDirty && profT <= 0) {
+      profT = 2.5; profDirty = false;
+      sendAll(ROOT + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage }, true);
+    }
+  };
+})(window.G);

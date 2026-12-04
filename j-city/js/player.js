@@ -14,11 +14,12 @@
           if (W.solid(i, j, k)) return true;
     return false;
   }
-  P.spawn = function () {
-    const c = W.SX / 2;
-    P.x = c + 0.5; P.z = c + 0.5; P.vy = 0;
+  P.spawn = function (cx, cz) {
+    const h = G.home || { x: W.SX / 2, z: W.SZ / 2 };
+    const c = Math.floor(cx ?? h.x), d = Math.floor(cz ?? h.z);
+    P.x = c + 0.5; P.z = d + 0.5; P.vy = 0;
     let y = W.SY - 1;
-    while (y > 0 && !W.solid(c, y, c)) y--;
+    while (y > 0 && !W.solid(c, y, d)) y--;
     P.y = y + 1;
     while (hit(P.x, P.y, P.z) && P.y < W.SY) P.y++;
   };

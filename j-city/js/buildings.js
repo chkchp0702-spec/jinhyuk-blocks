@@ -161,9 +161,9 @@
 
   const center = r => ({ x: r.x + DEFS[r.t].w / 2, z: r.z + DEFS[r.t].d / 2 });
   // 건물 하나를 지을 블록 목록(아래층부터) 만들기
-  function plan(type, x0, z0) {
+  function plan(type, x0, z0, by) {
     const d = DEFS[type], ops = [];
-    const base = W.ground(x0 + (d.w >> 1), z0 + (d.d >> 1)) + 1;
+    const base = by ?? W.ground(x0 + (d.w >> 1), z0 + (d.d >> 1)) + 1;
     for (let x = 0; x < d.w; x++) for (let z = 0; z < d.d; z++) {
       const X = x0 + x, Z = z0 + z;
       for (let y = base - 1; y >= Math.max(0, base - 6); y--) {
