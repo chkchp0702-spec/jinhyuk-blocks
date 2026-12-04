@@ -264,7 +264,24 @@
 
   // ---------- 입력 ----------
   const keys = {}, joy = { f: 0, r: 0 };
-  let jumpBtn = false;
+  let jumpBtn = false, downBtn = false;
+  function toggleFly() {
+    P.fly = !P.fly; P.vy = 0;
+    if (P.fly) { P.setCrouch(false); G.toast('날기 켜짐! [위로]·[아래로]로 오르내려요'); }
+    else G.toast('날기 꺼짐');
+    syncMove();
+  }
+  function toggleCrouch(on) {
+    if (P.fly) return;
+    const want = on ?? !P.crouch;
+    if (!P.setCrouch(want)) { G.toast('위가 막혀서 일어날 수 없어요'); }
+    syncMove();
+  }
+  function syncMove() {
+    $('bFly').classList.toggle('on', P.fly); $('bCrouch').classList.toggle('on', P.crouch);
+    $('bJump').textContent = P.fly ? '위로' : '점프';
+    $('bCrouch').textContent = P.fly ? '아래로' : '숙이기';
+  }
   addEventListener('keydown', e => {
     if (!started) return;
     keys[e.code] = true;
@@ -274,9 +291,11 @@
     if (e.code === 'KeyB') $('shop').hidden ? openShop() : closeShop();
     if (e.code === 'KeyC') toggleCity();
     if (e.code === 'KeyQ') bolt();
+    if (e.code === 'KeyF') toggleFly();
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !P.fly) toggleCrouch(true);
     if (e.code === 'Escape') { if (!$('shop').hidden) closeShop(); else if (build) setBuild(null); }
   });
-  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('keyup', e => { keys[e.code] = false; if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !P.fly && P.crouch) toggleCrouch(false); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; release('dig'); release('place'); });
   const LOOK = 0.0025, TLOOK = 0.006;
   const turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - dy * k)); };
@@ -365,6 +384,8 @@
   bindBtn('bDig', () => press('dig'), () => release('dig'));
   bindBtn('bPlace', () => press('place'), () => release('place'));
   bindBtn('bJump', () => { jumpBtn = true; }, () => { jumpBtn = false; });
+  bindBtn('bCrouch', () => { if (P.fly) downBtn = true; else toggleCrouch(); }, () => { downBtn = false; });
+  $('bFly').addEventListener('click', e => { e.stopPropagation(); toggleFly(); });
   $('bBuild').addEventListener('click', e => { e.stopPropagation(); openShop(); });
   $('bCity').addEventListener('click', e => { e.stopPropagation(); toggleCity(); });
   $('bBolt').addEventListener('click', e => { e.stopPropagation(); bolt(); });
@@ -437,7 +458,7 @@
       if (!cityView) {
         const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.f;
         const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.r;
-        P.update(dt, { f, r, jump: keys.Space || jumpBtn });
+        P.update(dt, { f, r, jump: keys.Space || jumpBtn, down: keys.ShiftLeft || keys.ShiftRight || downBtn });
         for (const a of ['dig', 'place']) if (held[a]) { held[a] -= dt; if (held[a] <= 0) press(a); }
       }
       const wasNight = C.t >= DAY;
@@ -474,7 +495,7 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else { cam.position.set(P.x, P.y + 1.55, P.z); cam.rotation.set(P.pitch, P.yaw, 0); }
+    else { cam.position.set(P.x, P.y + P.eyeH(), P.z); cam.rotation.set(P.pitch, P.yaw, 0); }
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }

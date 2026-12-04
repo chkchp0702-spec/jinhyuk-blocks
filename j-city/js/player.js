@@ -2,11 +2,14 @@
 (function (G) {
   const W = G.W;
   const R = 0.3, H = 1.7, EYE = 1.55, SPEED = 4.8, GRAV = 24, JUMP = 8;
-  const P = G.P = { x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0 };
+  const P = G.P = { x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0, fly: false, crouch: false };
+  const CH_H = 0.9, CH_EYE = 0.75;
+  const hgt = () => P.crouch ? CH_H : H;
 
-  function hit(x, y, z) {
+  function hit(x, y, z, hh) {
+    const HH = hh || hgt();
     for (let i = Math.floor(x - R); i <= Math.floor(x + R - 1e-4); i++)
-      for (let j = Math.floor(y); j <= Math.floor(y + H - 1e-4); j++)
+      for (let j = Math.floor(y); j <= Math.floor(y + HH - 1e-4); j++)
         for (let k = Math.floor(z - R); k <= Math.floor(z + R - 1e-4); k++)
           if (W.solid(i, j, k)) return true;
     return false;
@@ -19,9 +22,16 @@
     P.y = y + 1;
     while (hit(P.x, P.y, P.z) && P.y < W.SY) P.y++;
   };
-  P.eye = () => ({ x: P.x, y: P.y + EYE, z: P.z });
+  P.eyeH = () => P.crouch ? CH_EYE : EYE;
+  P.eye = () => ({ x: P.x, y: P.y + P.eyeH(), z: P.z });
+  // 숙이기: 일어설 자리가 있을 때만 일어나요
+  P.setCrouch = function (on) {
+    if (on) { P.crouch = true; return true; }
+    if (hit(P.x, P.y, P.z, H)) return false;
+    P.crouch = false; return true;
+  };
   P.overlaps = (bx, by, bz) =>
-    bx + 1 > P.x - R && bx < P.x + R && by + 1 > P.y && by < P.y + H && bz + 1 > P.z - R && bz < P.z + R;
+    bx + 1 > P.x - R && bx < P.x + R && by + 1 > P.y && by < P.y + hgt() && bz + 1 > P.z - R && bz < P.z + R;
 
   P.update = function (dt, inp) {
     if (P.hurtT > 0) P.hurtT -= dt;
@@ -30,18 +40,20 @@
     let fx = -s * inp.f + c * inp.r, fz = -c * inp.f - s * inp.r;
     const len = Math.hypot(fx, fz);
     if (len > 1) { fx /= len; fz /= len; }
-    const sp = SPEED * (inWater ? 0.6 : 1);
+    const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1);
     const vx = fx * sp, vz = fz * sp;
 
-    P.vy -= GRAV * dt * (inWater ? 0.35 : 1);
-    if (inWater) { P.vy = Math.max(P.vy, -3); if (inp.jump) P.vy = 4; }
+    if (P.fly) P.vy = (inp.jump ? 6 : 0) - (inp.down ? 6 : 0);
+    else P.vy -= GRAV * dt * (inWater ? 0.35 : 1);
+    if (P.fly) { }
+    else if (inWater) { P.vy = Math.max(P.vy, -3); if (inp.jump) P.vy = 4; }
     else if (inp.jump && P.ground) P.vy = JUMP;
     const ny = P.y + P.vy * dt;
     const wasGround = P.ground;
     P.ground = false;
     if (hit(P.x, ny, P.z)) {
       if (P.vy < 0) { P.ground = true; const t = Math.floor(ny) + 1; if (!hit(P.x, t, P.z)) P.y = t; }
-      else { const t = Math.floor(ny + H) - H - 1e-3; if (!hit(P.x, t, P.z)) P.y = t; }
+      else { const t = Math.floor(ny + hgt()) - hgt() - 1e-3; if (!hit(P.x, t, P.z)) P.y = t; }
       P.vy = 0;
     } else P.y = ny;
 
@@ -50,7 +62,8 @@
     if (hit(nx, P.y, P.z)) blocked = true; else P.x = nx;
     const nz = P.z + vz * dt;
     if (hit(P.x, P.y, nz)) blocked = true; else P.z = nz;
-    if (blocked && (P.ground || wasGround || inWater) && len > 0.2 && !hit(P.x, P.y + 1.1, P.z)) P.vy = inWater ? 6 : JUMP;
+    if (!P.fly && !P.crouch && blocked && (P.ground || wasGround || inWater) && len > 0.2 && !hit(P.x, P.y + 1.1, P.z)) P.vy = inWater ? 6 : JUMP;
+    if (P.y > W.SY + 12) P.y = W.SY + 12;
 
     if (P.y < -10) P.spawn();
   };
