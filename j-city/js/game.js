@@ -93,16 +93,20 @@
 
   // ---------- 블록 줄(핫바) ----------
   document.documentElement.style.setProperty('--atlas', `url(${G.atlasURL})`);
-  const sw = (b, face) => { const t = INFO[b].t[face ?? 1]; return `<i class="sw" style="background-position:-${(t % 16) * 26}px -${Math.floor(t / 16) * 26}px"></i>`; };
-  const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19];
+  // 블록 그림: 칸 번호(--c, --r)만 넘기고 크기는 CSS(--s)가 정해요 → 어떤 크기에서도 정확한 무늬
+  const sw = (b, face) => { const t = INFO[b].t[face ?? 1]; return `<i class="sw" style="--c:${t % 16};--r:${Math.floor(t / 16)}"></i>`; };
+  // 블록 칸 순서는 항상 같아요 (없는 블록은 흐리게)
+  const PLACEABLE = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.LOG, B.LEAF, B.PLANK, B.BRICK, B.COBBLE, B.GLASS, B.WALL, B.ROOF, B.ROAD, B.HAY, B.METAL, B.GOLD, B.FARM, B.CRYSTAL];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = PLACEABLE.filter(i => inv[i] > 0);
-    if (!barList.includes(sel) && barList.length) sel = barList[0];
-    $('bar').innerHTML = barList.length ? barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i)}<b>${inv[i]}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('') : '<span class="emptybar">블록을 캐서 모아요</span>';
-    $('selname').textContent = barList.length ? INFO[sel].name : '빈 가방';
+    barList = PLACEABLE;
+    const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${inv[i] > 999 ? '999+' : inv[i]}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
+    if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
+    $('selname').textContent = INFO[sel].name + ' ' + inv[sel] + '개';
   }
-  $('bar').addEventListener('pointerdown', e => { const s = e.target.closest('.slot'); if (!s) return; e.stopPropagation(); sel = +s.dataset.i; renderBar(); });
+  let barDrag = null;
+  $('bar').addEventListener('pointerdown', e => { barDrag = { x: e.clientX, s: e.target.closest('.slot') }; e.stopPropagation(); });
+  $('bar').addEventListener('pointerup', e => { if (barDrag && barDrag.s && Math.abs(e.clientX - barDrag.x) < 8) { sel = +barDrag.s.dataset.i; renderBar(); const el = barDrag.s; el && el.scrollIntoView && el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } barDrag = null; });
 
   // ---------- 건물 짓기 / 철거 ----------
   const costText = c => [c.c ? '코인 ' + c.c : '', c.w ? '통나무 ' + c.w : '', c.s ? '돌 ' + c.s : ''].filter(Boolean).join(' · ') || '무료';
@@ -217,7 +221,7 @@
       return;
     }
     const t = target(); if (!t) return;
-    if (!barList.length || inv[sel] <= 0) { G.toast('블록이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
+    if (inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
     const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
     W.setBlock(x, y, z, sel); inv[sel]--; renderBar(); queueSave();
@@ -328,7 +332,6 @@
   });
   cv.addEventListener('wheel', e => {
     if (cityView) { cvc.h = Math.max(12, Math.min(70, cvc.h + Math.sign(e.deltaY) * 3)); return; }
-    if (!barList.length) return;
     const i = barList.indexOf(sel); sel = barList[(i + (e.deltaY > 0 ? 1 : barList.length - 1)) % barList.length]; renderBar();
   }, { passive: true });
 
