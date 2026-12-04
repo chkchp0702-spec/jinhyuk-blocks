@@ -1,0 +1,43 @@
+// 블록 왕국 — 픽셀 블록 무늬(텍스처 아틀라스) 직접 그리기
+window.G = window.G || {};
+(function (G) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32;
+  const g = cv.getContext('2d');
+  let s = 1234;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const cl = v => Math.max(0, Math.min(255, v | 0));
+  const rgb = (h, f) => { const k = 1 + (f || 0); return `rgb(${cl(((h >> 16) & 255) * k)},${cl(((h >> 8) & 255) * k)},${cl((h & 255) * k)})`; };
+  function T(i, fn) {
+    const ox = (i % 16) * 16, oy = Math.floor(i / 16) * 16;
+    fn((x, y, c, f) => { g.fillStyle = rgb(c, f); g.fillRect(ox + x, oy + y, 1, 1); });
+  }
+  const each = fn => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) fn(x, y); };
+  const noisy = (p, c, a) => each((x, y) => p(x, y, c, (rnd() - .5) * a));
+
+  T(0, p => { noisy(p, 0x5fb83f, .3); for (let i = 0; i < 20; i++) p(rnd() * 16 | 0, rnd() * 16 | 0, 0x86dc5f, 0); });
+  T(2, p => { noisy(p, 0x8b5a2b, .3); for (let i = 0; i < 14; i++) p(rnd() * 16 | 0, rnd() * 16 | 0, 0x5e3b1b, 0); });
+  T(1, p => { noisy(p, 0x8b5a2b, .3); for (let x = 0; x < 16; x++) { const h = 3 + (rnd() * 3 | 0); for (let y = 0; y < h; y++) p(x, y, 0x5fb83f, (rnd() - .5) * .3); } });
+  T(3, p => { noisy(p, 0x8a8a8f, .22); for (let i = 0; i < 12; i++) { const x = rnd() * 15 | 0, y = rnd() * 15 | 0; p(x, y, 0x66666c, 0); p(x + 1, y, 0x66666c, 0); } });
+  T(4, p => noisy(p, 0xe3cf7f, .12));
+  T(5, p => each((x, y) => p(x, y, 0x6b4423, (x % 4 === 0 ? -.3 : x % 4 === 2 ? .12 : 0) + (rnd() - .5) * .15)));
+  T(6, p => each((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); if (d > 6.5) p(x, y, 0x6b4423, (rnd() - .5) * .2); else p(x, y, (Math.floor(d) % 2) ? 0xa8824c : 0xc8a165, (rnd() - .5) * .1); }));
+  T(7, p => each((x, y) => { const r = rnd(); p(x, y, 0x3f9b3a, r < .15 ? -.45 : r > .85 ? .25 : (r - .5) * .2); }));
+  T(8, p => each((x, y) => { let f = (rnd() - .5) * .1; if (y % 4 === 3) f -= .3; if (x === ((y >> 2) % 2 ? 4 : 11)) f -= .25; p(x, y, 0xc89456, f); }));
+  T(9, p => each((x, y) => { const off = (y >> 2) % 2 ? 4 : 0, m = y % 4 === 3 || (x + off) % 8 === 7; p(x, y, m ? 0xd8d0c0 : 0xb5462f, (rnd() - .5) * (m ? .05 : .2)); }));
+  T(10, p => each((x, y) => { const e = x === 0 || y === 0 || x === 15 || y === 15; const sh = (x + y >= 6 && x + y <= 8) || (x + y >= 11 && x + y <= 12); p(x, y, e ? 0xffffff : 0xbfe6f7, sh ? .15 : 0); }));
+  T(11, p => { noisy(p, 0xf2ede4, .06); for (let x = 0; x < 16; x++) p(x, 15, 0xd9d2c5, 0); });
+  T(12, p => each((x, y) => { let f = (rnd() - .5) * .1; const yy = y % 4; if (yy === 3) f -= .35; else if (yy === 0) f += .12; if ((x + ((y >> 2) % 2) * 2) % 4 === 0 && yy !== 3) f -= .12; p(x, y, 0xc0392b, f); }));
+  T(13, p => { noisy(p, 0x4a4a50, .12); for (let i = 0; i < 8; i++) p(rnd() * 16 | 0, rnd() * 16 | 0, 0x6a6a70, 0); });
+  T(14, p => each((x, y) => { const row = Math.floor(y / 5); const line = y % 5 === 0 || (x + row * 3) % 6 === 0; p(x, y, line ? 0x5a5a5e : 0x8f8f94, line ? 0 : (rnd() - .5) * .25); }));
+  T(15, p => each((x, y) => p(x, y, 0xe0b94a, (x % 3 === 0 ? -.18 : 0) + (y % 8 === 7 ? -.25 : 0) + (rnd() - .5) * .12)));
+  T(16, p => each((x, y) => { let f = (rnd() - .5) * .05 + (y < 8 ? .05 : 0); if (x === 0 || y === 0 || x === 15 || y === 15 || y === 8) f -= .25; if ((x === 2 || x === 13) && (y === 2 || y === 5 || y === 10 || y === 13)) f += .3; p(x, y, 0x9aa3ad, f); }));
+  T(17, p => each((x, y) => { let f = (rnd() - .5) * .1; if (x + y < 8 || (x > 9 && y < 3)) f += .25; if (x === 15 || y === 15) f -= .3; p(x, y, 0xf2c230, f); }));
+  T(18, p => each((x, y) => { const w = Math.sin((x + y * .5) * .8) + Math.sin(y * 1.3); p(x, y, 0x3a7bd5, w > 1.2 ? .25 : (rnd() - .5) * .08); }));
+  T(19, p => each((x, y) => { const r = y % 4; if (r === 0) p(x, y, 0x4a2f17, (rnd() - .5) * .2); else if (r === 1 && x % 3 === 1) p(x, y, 0x58c23a, 0); else if (r === 2 && x % 3 !== 2) p(x, y, 0x58c23a, (rnd() - .3) * .3); else p(x, y, 0x6b4a2b, (rnd() - .5) * .2); }));
+  T(20, p => each((x, y) => { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, 0x9b59d6, d < 4 ? .45 : d < 8 ? .15 : (rnd() - .5) * .2); }));
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  G.atlas = tex;
+  G.atlasURL = cv.toDataURL();
+})(window.G);

@@ -1,0 +1,191 @@
+// 블록 왕국 — 세상(블록 데이터, 지형, 물, 그림자 메시, 레이캐스트)
+window.G = window.G || {};
+(function (G) {
+  const SX = 96, SZ = 96, SY = 32, CH = 16, NCX = SX / CH, NCZ = SZ / CH, SEA = 10;
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19 };
+  // t: [윗면, 옆면, 아랫면] 무늬 번호
+  const INFO = [null,
+    { name: '잔디', t: [0, 1, 2] }, { name: '흙', t: [2, 2, 2] }, { name: '돌', t: [3, 3, 3] }, { name: '모래', t: [4, 4, 4] },
+    { name: '통나무', t: [6, 5, 6] }, { name: '나뭇잎', t: [7, 7, 7] }, { name: '나무판', t: [8, 8, 8] }, { name: '벽돌', t: [9, 9, 9] },
+    { name: '유리', t: [10, 10, 10] }, { name: '흰 벽', t: [11, 11, 11] }, { name: '지붕', t: [12, 12, 12] }, { name: '길', t: [13, 13, 13] },
+    { name: '조약돌', t: [14, 14, 14] }, { name: '건초', t: [15, 15, 15] }, { name: '철판', t: [16, 16, 16] }, { name: '금', t: [17, 17, 17] },
+    { name: '물', t: [18, 18, 18] }, { name: '밭', t: [19, 2, 2] }, { name: '수정', t: [20, 20, 20] }];
+
+  const data = new Uint8Array(SX * SY * SZ);
+  let edits = {};
+  const dirty = new Set();
+  const inB = (x, y, z) => x >= 0 && x < SX && z >= 0 && z < SZ && y >= 0 && y < SY;
+  const id = (x, y, z) => x + z * SX + y * SX * SZ;
+  const get = (x, y, z) => inB(x, y, z) ? data[id(x, y, z)] : 0;
+  function solid(x, y, z) {
+    if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
+    if (y >= SY) return false;
+    const v = data[id(x, y, z)];
+    return v > 0 && v !== B.WATER;
+  }
+  const opaque = (x, y, z) => { const v = get(x, y, z); return v > 0 && v !== B.WATER ? 1 : 0; };
+  const GROUND = new Set([1, 2, 3, 4, 12, 13, 17, 18]);
+  // 주민이 걷는 땅 높이 (건물 지붕이 아닌 바닥)
+  function ground(x, z) {
+    x = Math.max(0, Math.min(SX - 1, x | 0)); z = Math.max(0, Math.min(SZ - 1, z | 0));
+    for (let y = SY - 1; y >= 0; y--) if (GROUND.has(data[id(x, y, z)])) return y;
+    return 0;
+  }
+  // 몬스터가 밟는 가장 높은 블록 (벽에 막힘)
+  function topSolid(x, z) {
+    if (x < 0 || x >= SX || z < 0 || z >= SZ) return 99;
+    for (let y = SY - 1; y >= 0; y--) { const v = data[id(x, y, z)]; if (v && v !== B.LEAF && v !== B.WATER) return y; }
+    return 0;
+  }
+  function hash(x, y, z) {
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function vn(x, z) {
+    const xi = Math.floor(x), zi = Math.floor(z), a0 = x - xi, b0 = z - zi;
+    const u = a0 * a0 * (3 - 2 * a0), v = b0 * b0 * (3 - 2 * b0);
+    const a = hash(xi, 0, zi), b = hash(xi + 1, 0, zi), c = hash(xi, 0, zi + 1), d = hash(xi + 1, 0, zi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function heightAt(x, z) {
+    let h = 7 + vn(x / 22, z / 22) * 11 + vn(x / 7 + 50, z / 7 + 50) * 3;
+    const k = Math.min(1, Math.max(0, (Math.hypot(x - SX / 2, z - SZ / 2) - 12) / 16));
+    return Math.floor(13 + (h - 13) * k);
+  }
+  const markAll = () => { for (let i = 0; i < NCX; i++) for (let k = 0; k < NCZ; k++) dirty.add(i + ',' + k); };
+
+  function generate() {
+    data.fill(0);
+    for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
+      const h = heightAt(x, z), beach = h <= SEA + 1;
+      for (let y = 0; y <= h; y++) data[id(x, y, z)] = y === h ? (beach ? B.SAND : B.GRASS) : y > h - 3 ? (beach ? B.SAND : B.DIRT) : B.STONE;
+      for (let y = h + 1; y <= SEA; y++) data[id(x, y, z)] = B.WATER;
+    }
+    for (let x = 3; x < SX - 3; x++) for (let z = 3; z < SZ - 3; z++) {
+      if (hash(x, 7, z) > 0.022) continue;
+      const h = heightAt(x, z);
+      if (get(x, h, z) !== B.GRASS || Math.hypot(x - SX / 2, z - SZ / 2) < 9) continue;
+      const th = 4 + (hash(x, 9, z) * 2 | 0);
+      for (let y = h + 1; y <= h + th; y++) data[id(x, y, z)] = B.LOG;
+      const cy = h + th;
+      for (let dy = -1; dy <= 2; dy++) {
+        const r = dy <= 0 ? 2 : 1;
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (r === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
+          const X = x + dx, Y = cy + dy, Z = z + dz;
+          if (inB(X, Y, Z) && !get(X, Y, Z)) data[id(X, Y, Z)] = B.LEAF;
+        }
+      }
+    }
+    markAll();
+  }
+  function touch(x, z) {
+    const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
+    dirty.add(cx + ',' + cz);
+    if (x % CH === 0 && cx > 0) dirty.add((cx - 1) + ',' + cz);
+    if (x % CH === CH - 1 && cx < NCX - 1) dirty.add((cx + 1) + ',' + cz);
+    if (z % CH === 0 && cz > 0) dirty.add(cx + ',' + (cz - 1));
+    if (z % CH === CH - 1 && cz < NCZ - 1) dirty.add(cx + ',' + (cz + 1));
+  }
+  function setBlock(x, y, z, v) {
+    if (!inB(x, y, z)) return;
+    if (data[id(x, y, z)] === v) return;
+    data[id(x, y, z)] = v;
+    edits[x + ',' + y + ',' + z] = v;
+    touch(x, z);
+  }
+  function applyEdits(e) {
+    for (const k in e) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (inB(x, y, z)) { data[id(x, y, z)] = e[k]; edits[k] = e[k]; }
+    }
+    markAll();
+  }
+  function reset() { edits = {}; W.edits = edits; generate(); }
+
+  const FACES = [
+    { d: [1, 0, 0], ax: [1, 2], s: 0.82, v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+    { d: [-1, 0, 0], ax: [1, 2], s: 0.82, v: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+    { d: [0, 1, 0], ax: [0, 2], s: 1, v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
+    { d: [0, -1, 0], ax: [0, 2], s: 0.55, v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+    { d: [0, 0, 1], ax: [0, 1], s: 0.7, v: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+    { d: [0, 0, -1], ax: [0, 1], s: 0.7, v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }];
+  const AOL = [0.42, 0.62, 0.8, 1];
+  const UVS = [];
+  for (let i = 0; i < 32; i++) {
+    const c = i % 16, r = Math.floor(i / 16);
+    UVS.push([c / 16 + 0.5 / 256, (c + 1) / 16 - 0.5 / 256, 1 - (r + 1) / 2 + 0.5 / 32, 1 - r / 2 - 0.5 / 32]);
+  }
+  function makeGeo(p, u, c, i) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    geo.setIndex(i);
+    return geo;
+  }
+  function buildChunk(cx, cz) {
+    const S = { p: [], u: [], c: [], i: [], n: 0 }, Wt = { p: [], u: [], c: [], i: [], n: 0 };
+    const o = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
+    for (let y = 0; y < SY; y++) for (let z = cz * CH; z < cz * CH + CH; z++) for (let x = cx * CH; x < cx * CH + CH; x++) {
+      const t = data[id(x, y, z)];
+      if (!t) continue;
+      const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
+      for (const f of FACES) {
+        const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
+        if (ny < 0) continue;
+        const nb = get(nx, ny, nz);
+        if (water) { if (nb) continue; }
+        else if (nb && nb !== B.WATER && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
+        const [u0, u1, vb, vt] = UVS[inf.t[f.d[1] > 0 ? 0 : f.d[1] < 0 ? 2 : 1]];
+        const sh = f.s * (0.94 + 0.06 * hash(x, y, z));
+        const ao = [1, 1, 1, 1];
+        if (!water) {
+          o[0] = nx; o[1] = ny; o[2] = nz;
+          for (let k = 0; k < 4; k++) {
+            const v = f.v[k], sa = v[f.ax[0]] ? 1 : -1, sb = v[f.ax[1]] ? 1 : -1;
+            p1[0] = o[0]; p1[1] = o[1]; p1[2] = o[2]; p1[f.ax[0]] += sa;
+            p2[0] = o[0]; p2[1] = o[1]; p2[2] = o[2]; p2[f.ax[1]] += sb;
+            const s1 = opaque(p1[0], p1[1], p1[2]), s2 = opaque(p2[0], p2[1], p2[2]);
+            p1[f.ax[1]] += sb;
+            const c3 = opaque(p1[0], p1[1], p1[2]);
+            ao[k] = AOL[s1 && s2 ? 0 : 3 - (s1 + s2 + c3)];
+          }
+        }
+        const uvq = [u0, vb, u0, vt, u1, vt, u1, vb], top = water && f.d[1] > 0 ? -0.12 : 0;
+        for (let k = 0; k < 4; k++) {
+          const v = f.v[k];
+          A.p.push(x + v[0], y + v[1] + (v[1] ? top : 0), z + v[2]);
+          A.u.push(uvq[k * 2], uvq[k * 2 + 1]);
+          const b = sh * ao[k]; A.c.push(b, b, b);
+        }
+        const n = A.n;
+        if (ao[0] + ao[2] < ao[1] + ao[3]) A.i.push(n + 1, n + 2, n + 3, n + 1, n + 3, n);
+        else A.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        A.n += 4;
+      }
+    }
+    return { solid: makeGeo(S.p, S.u, S.c, S.i), water: makeGeo(Wt.p, Wt.u, Wt.c, Wt.i) };
+  }
+
+  function raycast(o, d, max) {
+    let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+    const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+    const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
+    let tx = sx > 0 ? (x + 1 - o.x) * tdx : sx < 0 ? (o.x - x) * tdx : Infinity;
+    let ty = sy > 0 ? (y + 1 - o.y) * tdy : sy < 0 ? (o.y - y) * tdy : Infinity;
+    let tz = sz > 0 ? (z + 1 - o.z) * tdz : sz < 0 ? (o.z - z) * tdz : Infinity;
+    let n = null;
+    const lim = Math.ceil(max * 3) + 3;
+    for (let i = 0; i < lim; i++) {
+      if (n) { const v = get(x, y, z); if (v && v !== B.WATER) return { x, y, z, n }; }
+      if (tx < ty && tx < tz) { if (tx > max) break; x += sx; tx += tdx; n = [-sx, 0, 0]; }
+      else if (ty < tz) { if (ty > max) break; y += sy; ty += tdy; n = [0, -sy, 0]; }
+      else { if (tz > max) break; z += sz; tz += tdz; n = [0, 0, -sz]; }
+    }
+    return null;
+  }
+
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+})(window.G);

@@ -1,0 +1,57 @@
+// 블록 왕국 — 주인공(이동, 중력, 점프, 수영, 체력)
+(function (G) {
+  const W = G.W;
+  const R = 0.3, H = 1.7, EYE = 1.55, SPEED = 4.8, GRAV = 24, JUMP = 8;
+  const P = G.P = { x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0 };
+
+  function hit(x, y, z) {
+    for (let i = Math.floor(x - R); i <= Math.floor(x + R - 1e-4); i++)
+      for (let j = Math.floor(y); j <= Math.floor(y + H - 1e-4); j++)
+        for (let k = Math.floor(z - R); k <= Math.floor(z + R - 1e-4); k++)
+          if (W.solid(i, j, k)) return true;
+    return false;
+  }
+  P.spawn = function () {
+    const c = W.SX / 2;
+    P.x = c + 0.5; P.z = c + 0.5; P.vy = 0;
+    let y = W.SY - 1;
+    while (y > 0 && !W.solid(c, y, c)) y--;
+    P.y = y + 1;
+    while (hit(P.x, P.y, P.z) && P.y < W.SY) P.y++;
+  };
+  P.eye = () => ({ x: P.x, y: P.y + EYE, z: P.z });
+  P.overlaps = (bx, by, bz) =>
+    bx + 1 > P.x - R && bx < P.x + R && by + 1 > P.y && by < P.y + H && bz + 1 > P.z - R && bz < P.z + R;
+
+  P.update = function (dt, inp) {
+    if (P.hurtT > 0) P.hurtT -= dt;
+    const inWater = W.get(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z)) === W.B.WATER;
+    const s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+    let fx = -s * inp.f + c * inp.r, fz = -c * inp.f - s * inp.r;
+    const len = Math.hypot(fx, fz);
+    if (len > 1) { fx /= len; fz /= len; }
+    const sp = SPEED * (inWater ? 0.6 : 1);
+    const vx = fx * sp, vz = fz * sp;
+
+    P.vy -= GRAV * dt * (inWater ? 0.35 : 1);
+    if (inWater) { P.vy = Math.max(P.vy, -3); if (inp.jump) P.vy = 4; }
+    else if (inp.jump && P.ground) P.vy = JUMP;
+    const ny = P.y + P.vy * dt;
+    const wasGround = P.ground;
+    P.ground = false;
+    if (hit(P.x, ny, P.z)) {
+      if (P.vy < 0) { P.ground = true; const t = Math.floor(ny) + 1; if (!hit(P.x, t, P.z)) P.y = t; }
+      else { const t = Math.floor(ny + H) - H - 1e-3; if (!hit(P.x, t, P.z)) P.y = t; }
+      P.vy = 0;
+    } else P.y = ny;
+
+    let blocked = false;
+    const nx = P.x + vx * dt;
+    if (hit(nx, P.y, P.z)) blocked = true; else P.x = nx;
+    const nz = P.z + vz * dt;
+    if (hit(P.x, P.y, nz)) blocked = true; else P.z = nz;
+    if (blocked && (P.ground || wasGround || inWater) && len > 0.2 && !hit(P.x, P.y + 1.1, P.z)) P.vy = inWater ? 6 : JUMP;
+
+    if (P.y < -10) P.spawn();
+  };
+})(window.G);

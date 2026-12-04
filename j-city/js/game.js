@@ -1,0 +1,515 @@
+// 블록 왕국 — 화면, 낮·밤, 조작(PC·모바일), 짓기·철거, 도시 보기, 화면 UI, 저장
+(function (G) {
+  const W = G.W, P = G.P, C = G.City, M = G.Mon, DEFS = G.DEFS, B = W.B, INFO = W.INFO;
+  const KEY = 'blockKingdom_v2', DAY = 240, NIGHT = 75;
+  const $ = id => document.getElementById(id);
+  let started = false, paused = false, cityView = false, build = null, time = 0;
+
+  // ---------- 저장 불러오기 ----------
+  const inv = G.inv = new Array(20).fill(0);
+  const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
+  let save = null;
+  try { save = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { save = null; }
+  W.generate();
+  if (save) {
+    W.applyEdits(save.e || {});
+    (save.inv || []).forEach((v, i) => { inv[i] = v | 0; });
+    C.coins = save.coins ?? 60; C.food = save.food ?? 20; C.pop = save.pop | 0; C.blds = save.blds || [];
+    C.stage = save.stage | 0; C.day = save.day || 1; C.t = save.t || 0;
+    if (save.p) [P.x, P.y, P.z, P.yaw, P.pitch] = save.p;
+    P.hp = save.hp || P.maxHp;
+  } else { for (const k in START) inv[k] = START[k]; P.spawn(); }
+  const queue = [];
+  function flush() { while (queue.length) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); } }
+  function doSave() {
+    flush();
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
+    } catch (e) { }
+  }
+  let saveT = null;
+  const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(doSave, 1500); };
+
+  // ---------- 3D 화면 ----------
+  const cv = $('cv');
+  const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+  ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const scene = G.scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8fd3ff);
+  scene.fog = new THREE.Fog(0x8fd3ff, 30, 85);
+  const cam = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
+  cam.rotation.order = 'YXZ';
+  const amb = new THREE.AmbientLight(0xffffff, 0.65), sunL = new THREE.DirectionalLight(0xffffff, 0.6);
+  sunL.position.set(1, 2, 0.6); scene.add(amb, sunL);
+  const matS = new THREE.MeshBasicMaterial({ map: G.atlas, vertexColors: true });
+  const matW = new THREE.MeshBasicMaterial({ map: G.atlas, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false });
+  const meshes = {};
+  function rebuild(k) {
+    const [cx, cz] = k.split(',').map(Number), g = W.buildChunk(cx, cz);
+    if (meshes[k]) { scene.remove(meshes[k].s, meshes[k].w); meshes[k].s.geometry.dispose(); meshes[k].w.geometry.dispose(); }
+    const s = new THREE.Mesh(g.solid, matS), w = new THREE.Mesh(g.water, matW); w.renderOrder = 2;
+    meshes[k] = { s, w }; scene.add(s, w);
+  }
+  W.dirty.forEach(rebuild); W.dirty.clear();
+  // 하늘: 해, 달, 별, 구름
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0xfff1a8, fog: false }));
+  const moon = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: 0xeef3ff, fog: false }));
+  scene.add(sun, moon);
+  const starG = new THREE.BufferGeometry(), sp = [];
+  for (let i = 0; i < 400; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 1.3 + 0.15; sp.push(Math.cos(a) * Math.cos(b) * 180, Math.sin(b) * 180, Math.sin(a) * Math.cos(b) * 180); }
+  starG.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
+  scene.add(stars);
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+  const clouds = [];
+  for (let i = 0; i < 20; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(5 + (i * 7) % 9, 1.2, 4 + (i * 5) % 6), cloudMat);
+    m.position.set((i * 41) % 140 - 20, 38 + (i % 3) * 2, (i * 59) % 140 - 20); scene.add(m); clouds.push(m);
+  }
+  const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
+  hl.visible = false; scene.add(hl);
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
+  const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ghostMat);
+  ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff })));
+  ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
+  // 도시 보기에서 보이는 내 캐릭터
+  const me = new THREE.Group();
+  [[0.5, 0.65, 0.3, 0x2c3e8f, 0.33], [0.6, 0.65, 0.35, 0xf2c230, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.18, 0.5, 0xc0392b, 1.82]].forEach(([w, h, d, c, y]) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; me.add(o); });
+  me.visible = false; scene.add(me);
+
+  function resize() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+
+  // ---------- 알림 ----------
+  let popT = null;
+  G.toast = function (msg) { const el = $('pop'); el.textContent = msg; el.classList.add('show'); clearTimeout(popT); popT = setTimeout(() => el.classList.remove('show'), 2200); };
+  const onceT = {};
+  G.toastOnce = (k, msg, sec) => { if ((onceT[k] || 0) > time) return; onceT[k] = time + sec; G.toast(msg); };
+  G.hurt = () => { const f = $('flash'); f.style.background = 'rgba(220,40,40,.35)'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 160); };
+  function die() {
+    const lost = Math.floor(C.coins * 0.1); C.coins -= lost; P.hp = P.maxHp; P.spawn();
+    G.toast('쓰러졌어요! 광장에서 다시 시작해요 (코인 -' + lost + ')');
+  }
+
+  // ---------- 블록 줄(핫바) ----------
+  document.documentElement.style.setProperty('--atlas', `url(${G.atlasURL})`);
+  const sw = (b, face) => { const t = INFO[b].t[face ?? 1]; return `<i class="sw" style="background-position:-${(t % 16) * 26}px -${Math.floor(t / 16) * 26}px"></i>`; };
+  const PLACEABLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19];
+  let sel = B.PLANK, barList = [];
+  function renderBar() {
+    barList = PLACEABLE.filter(i => inv[i] > 0);
+    if (!barList.includes(sel) && barList.length) sel = barList[0];
+    $('bar').innerHTML = barList.length ? barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i)}<b>${inv[i]}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('') : '<span class="emptybar">블록을 캐서 모아요</span>';
+    $('selname').textContent = barList.length ? INFO[sel].name : '빈 가방';
+  }
+  $('bar').addEventListener('pointerdown', e => { const s = e.target.closest('.slot'); if (!s) return; e.stopPropagation(); sel = +s.dataset.i; renderBar(); });
+
+  // ---------- 건물 짓기 / 철거 ----------
+  const costText = c => [c.c ? '코인 ' + c.c : '', c.w ? '통나무 ' + c.w : '', c.s ? '돌 ' + c.s : ''].filter(Boolean).join(' · ') || '무료';
+  const canAfford = d => C.coins >= (d.cost.c || 0) && inv[B.LOG] >= (d.cost.w || 0) && inv[B.STONE] >= (d.cost.s || 0);
+  function lack(d) {
+    const m = [], c = d.cost;
+    if (C.coins < (c.c || 0)) m.push('코인 ' + Math.ceil(c.c - C.coins));
+    if (inv[B.LOG] < (c.w || 0)) m.push('통나무 ' + (c.w - inv[B.LOG]));
+    if (inv[B.STONE] < (c.s || 0)) m.push('돌 ' + (c.s - inv[B.STONE]));
+    return m.join(', ') + '개가 더 필요해요';
+  }
+  function fits(type, x0, z0) {
+    const d = DEFS[type];
+    if (x0 < 1 || z0 < 1 || x0 + d.w > W.SX - 1 || z0 + d.d > W.SZ - 1) return false;
+    for (const b of C.blds) { const e = DEFS[b.t]; if (x0 < b.x + e.w && x0 + d.w > b.x && z0 < b.z + e.d && z0 + d.d > b.z) return false; }
+    return true;
+  }
+  const playerIn = (type, x0, z0) => { const d = DEFS[type]; return P.x > x0 - 0.4 && P.x < x0 + d.w + 0.4 && P.z > z0 - 0.4 && P.z < z0 + d.d + 0.4; };
+  const bldAt = (x, z) => C.blds.find(b => x >= b.x && x < b.x + DEFS[b.t].w && z >= b.z && z < b.z + DEFS[b.t].d);
+  function tryBuild(type, x0, z0) {
+    const d = DEFS[type];
+    if (!fits(type, x0, z0)) { G.toast('여기엔 지을 수 없어요. 다른 건물과 겹쳐요'); return; }
+    if (!cityView && playerIn(type, x0, z0)) { G.toast('너무 가까워요! 조금 뒤로 가서 지어요'); return; }
+    if (!canAfford(d)) { G.toast(d.n + ': ' + lack(d)); return; }
+    C.coins -= d.cost.c || 0; inv[B.LOG] -= d.cost.w || 0; inv[B.STONE] -= d.cost.s || 0;
+    const r = G.Bld.plan(type, x0, z0);
+    queue.push(...r.ops); C.blds.push(r.rec); C.s = C.stats();
+    G.toast(d.n + ' 짓는 중! 뚝딱뚝딱');
+    if (cityView && C.blds.length === 1) G.toastOnce('first', '주민이 오면 세금을 내요. 농장과 우물도 지어요!', 99);
+    renderBar(); queueSave(); updateHud();
+  }
+  let armed = null;
+  function demolish(b) {
+    const d = DEFS[b.t];
+    queue.push(...G.Bld.unplan(b));
+    C.blds.splice(C.blds.indexOf(b), 1);
+    const back = Math.floor((d.cost.c || 0) / 2); C.coins += back;
+    C.s = C.stats(); if (C.pop > C.s.home) C.pop = C.s.home; C.syncWalkers();
+    G.toast(d.n + ' 철거! 코인 +' + back + ' 돌려받았어요'); armed = null; queueSave();
+  }
+  function demolishAction(b) {
+    if (!b) { G.toast('건물을 골라요'); return; }
+    if (armed === b) demolish(b); else { armed = b; G.toast(DEFS[b.t].n + ': 한 번 더 누르면 철거해요'); }
+  }
+  function setBuild(b) {
+    build = b; armed = null; ghostAt = null;
+    $('buildBar').hidden = !b;
+    if (b) $('buildTxt').textContent = b.demolish ? '철거: 건물을 ' + (cityView ? '눌러요' : '보고 [놓기]') : DEFS[b.type].n + ' 짓기: ' + (cityView ? '땅을 두 번 눌러요' : '땅을 보고 [놓기]');
+  }
+
+  // ---------- 짓기 상점 / 만들기 ----------
+  const RECIPES = [
+    { o: B.PLANK, n: 4, need: { [B.LOG]: 1 } }, { o: B.BRICK, n: 2, need: { [B.STONE]: 2 } }, { o: B.COBBLE, n: 2, need: { [B.STONE]: 1 } },
+    { o: B.ROAD, n: 4, need: { [B.STONE]: 1 } }, { o: B.GLASS, n: 1, need: { [B.SAND]: 2 } }, { o: B.WALL, n: 4, need: { [B.SAND]: 1, [B.STONE]: 1 } },
+    { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
+    { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }];
+  const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
+  let shopTab = 'b';
+  function renderShop() {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.t === shopTab));
+    if (shopTab === 'b') {
+      $('cards').innerHTML = Object.entries(DEFS).map(([k, d]) => {
+        const lock = d.st > C.stage;
+        return `<button class="card${lock ? ' lock' : ''}" data-k="${k}"><span class="ic">${d.blk.map(b => sw(b)).join('')}</span><b>${d.n}</b><small>${lock ? C.STAGES[d.st].n + '이 되면 열려요' : d.desc}</small><em class="${!lock && canAfford(d) ? '' : 'no'}">${costText(d.cost)}</em></button>`;
+      }).join('') + `<button class="card" data-k="__demolish"><span class="ic">${sw(B.BRICK)}</span><b>철거하기</b><small>건물을 없애고 코인 절반을 돌려받아요</small><em>무료</em></button>`;
+    } else {
+      $('cards').innerHTML = RECIPES.map((r, i) => {
+        const need = [...Object.entries(r.need).map(([k, v]) => INFO[k].name + ' ' + v), r.coin ? '코인 ' + r.coin : ''].filter(Boolean).join(' + ');
+        const ok = canCraft(r);
+        return `<div class="card craft"><span class="ic">${sw(r.o)}</span><b>${INFO[r.o].name} ${r.n}개</b><small>${need} 필요 (가진 것 ${inv[r.o]})</small><span class="cb"><button data-r="${i}" data-x="1" ${ok ? '' : 'disabled'}>1번</button><button data-r="${i}" data-x="5" ${ok ? '' : 'disabled'}>5번</button></span></div>`;
+      }).join('');
+    }
+  }
+  function openShop() { $('shop').hidden = false; renderShop(); if (document.exitPointerLock) document.exitPointerLock(); }
+  const closeShop = () => { $('shop').hidden = true; };
+  $('shopClose').addEventListener('click', closeShop);
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.t; renderShop(); }));
+  $('cards').addEventListener('click', e => {
+    const cb = e.target.closest('button[data-r]');
+    if (cb) {
+      const r = RECIPES[+cb.dataset.r]; let made = 0;
+      for (let i = 0; i < +cb.dataset.x && canCraft(r); i++) { C.coins -= r.coin || 0; for (const k in r.need) inv[k] -= r.need[k]; inv[r.o] += r.n; made++; }
+      if (made) G.toast(INFO[r.o].name + ' ' + (r.n * made) + '개 만들었어요!');
+      renderShop(); renderBar(); queueSave(); return;
+    }
+    const c = e.target.closest('.card[data-k]'); if (!c) return;
+    const k = c.dataset.k;
+    if (k === '__demolish') { setBuild({ demolish: true }); closeShop(); return; }
+    const d = DEFS[k];
+    if (d.st > C.stage) { G.toast(C.STAGES[d.st].n + '이 되면 지을 수 있어요. 목표: ' + C.STAGES[d.st].goal); return; }
+    if (!canAfford(d)) { G.toast(d.n + ': ' + lack(d)); return; }
+    setBuild({ type: k }); closeShop();
+    G.toast(cityView ? '지을 땅을 눌러서 위치를 보고, 한 번 더 눌러 지어요' : '초록 상자가 보이는 곳에서 [놓기]를 눌러요');
+  });
+
+  // ---------- 캐기 / 놓기 ----------
+  const dir = new THREE.Vector3();
+  function target() { cam.getWorldDirection(dir); return W.raycast(P.eye(), dir, 6); }
+  let fpGhost = null;
+  function dig() {
+    cam.getWorldDirection(dir);
+    if (M.playerAttack(P.eye(), dir)) return;
+    const t = target(); if (!t) return;
+    const b = W.get(t.x, t.y, t.z);
+    W.setBlock(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
+    inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
+  }
+  function place() {
+    if (build) {
+      if (!fpGhost) { G.toast('땅을 바라봐요'); return; }
+      if (build.demolish) demolishAction(fpGhost.b); else tryBuild(build.type, fpGhost.x0, fpGhost.z0);
+      return;
+    }
+    const t = target(); if (!t) return;
+    if (!barList.length || inv[sel] <= 0) { G.toast('블록이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
+    const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
+    if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
+    W.setBlock(x, y, z, sel); inv[sel]--; renderBar(); queueSave();
+  }
+  const held = { dig: 0, place: 0 }, REPEAT = 0.28;
+  function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build ? 0 : REPEAT; place(); } }
+  const release = a => { held[a] = 0; };
+
+  // ---------- 번개 ----------
+  let boltCd = 0;
+  function bolt() {
+    if (!(C.s && C.s.skill)) { G.toast('마법탑을 지으면 번개를 쓸 수 있어요'); return; }
+    if (boltCd > 0) { G.toast('번개 충전 중… ' + Math.ceil(boltCd) + '초'); return; }
+    const n = M.lightning(); boltCd = 45;
+    const f = $('flash'); f.style.background = 'rgba(255,255,255,.85)'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 250);
+    G.toast(n ? '번개! 몬스터 ' + n + '마리를 한 번에 물리쳤어요!' : '번개! 지금은 몬스터가 없어요');
+  }
+
+  // ---------- 도시 보기 ----------
+  const cvc = { x: 48, z: 48, h: 34 };
+  let ghostAt = null, hover = null;
+  function toggleCity() {
+    cityView = !cityView; ghostAt = null; armed = null;
+    document.body.classList.toggle('city', cityView);
+    $('bCity').textContent = cityView ? '걸어 다니기' : '도시 보기';
+    if (cityView) { cvc.x = P.x; cvc.z = P.z; if (document.exitPointerLock) document.exitPointerLock(); }
+    if (build) setBuild(build);
+  }
+  const ndc = new THREE.Vector3();
+  function screenHit(sx, sy) {
+    ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
+    return W.raycast(cam.position, ndc, 160);
+  }
+  const corner = (type, cx, cz) => ({ x0: cx - (DEFS[type].w >> 1), z0: cz - (DEFS[type].d >> 1) });
+  function cityTap(sx, sy) {
+    const h = screenHit(sx, sy); if (!h) return;
+    if (build && build.type) {
+      const c = corner(build.type, h.x, h.z);
+      if (ghostAt && Math.abs(ghostAt.x0 - c.x0) <= 1 && Math.abs(ghostAt.z0 - c.z0) <= 1) { tryBuild(build.type, ghostAt.x0, ghostAt.z0); ghostAt = null; }
+      else ghostAt = c;
+    } else if (build && build.demolish) demolishAction(bldAt(h.x, h.z));
+    else { const b = bldAt(h.x, h.z); if (b) { const d = DEFS[b.t]; G.toast(d.n + ' · ' + d.desc + (b.off ? ' (전기가 없어 멈췄어요)' : '')); } }
+  }
+
+  // ---------- 입력 ----------
+  const keys = {}, joy = { f: 0, r: 0 };
+  let jumpBtn = false;
+  addEventListener('keydown', e => {
+    if (!started) return;
+    keys[e.code] = true;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyB') $('shop').hidden ? openShop() : closeShop();
+    if (e.code === 'KeyC') toggleCity();
+    if (e.code === 'KeyQ') bolt();
+    if (e.code === 'Escape') { if (!$('shop').hidden) closeShop(); else if (build) setBuild(null); }
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; release('dig'); release('place'); });
+  const LOOK = 0.0025, TLOOK = 0.006;
+  const turn = (dx, dy, k) => { P.yaw -= dx * k; P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - dy * k)); };
+  let locked = false, lockWorks = false, md = null;
+  function tryLock() { try { const r = cv.requestPointerLock && cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (locked) lockWorks = true; else { release('dig'); release('place'); } });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('mousedown', e => {
+    if (!started || paused) return;
+    if (locked && !cityView) { if (e.button === 0) press('dig'); else if (e.button === 2) press('place'); return; }
+    md = { x: e.clientX, y: e.clientY, b: e.button, moved: 0 };
+  });
+  addEventListener('mousemove', e => {
+    if (cityView) {
+      if (md) { const dx = e.clientX - md.x, dy = e.clientY - md.y; md.moved += Math.abs(dx) + Math.abs(dy); md.x = e.clientX; md.y = e.clientY; cvc.x -= dx * cvc.h * 0.0022; cvc.z -= dy * cvc.h * 0.0022; }
+      else if (e.target === cv) hover = { sx: e.clientX, sy: e.clientY };
+      return;
+    }
+    if (locked) turn(e.movementX, e.movementY, LOOK);
+    else if (md) { const dx = e.clientX - md.x, dy = e.clientY - md.y; md.moved += Math.abs(dx) + Math.abs(dy); md.x = e.clientX; md.y = e.clientY; turn(dx, dy, TLOOK * 0.7); }
+  });
+  addEventListener('mouseup', e => {
+    if (locked && !cityView) { if (e.button === 0) release('dig'); else if (e.button === 2) release('place'); return; }
+    if (md && md.moved < 6) {
+      if (cityView) { if (md.b === 0) cityTap(e.clientX, e.clientY); else if (md.b === 2) setBuild(null); }
+      else if (lockWorks) tryLock();
+      else if (md.b === 0) dig(); else if (md.b === 2) place();
+    }
+    md = null;
+  });
+  cv.addEventListener('wheel', e => {
+    if (cityView) { cvc.h = Math.max(12, Math.min(70, cvc.h + Math.sign(e.deltaY) * 3)); return; }
+    if (!barList.length) return;
+    const i = barList.indexOf(sel); sel = barList[(i + (e.deltaY > 0 ? 1 : barList.length - 1)) % barList.length]; renderBar();
+  }, { passive: true });
+
+  let joyId = null, joyO = null, lookId = null, lookL = null, ct = null;
+  const jb = $('joy'), jk = $('knob');
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault(); document.body.classList.add('touch');
+    if (cityView) {
+      if (e.touches.length === 1) { const t = e.touches[0]; ct = { x: t.clientX, y: t.clientY, moved: 0, pinch: 0 }; }
+      else if (e.touches.length === 2 && ct) { ct.pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); ct.moved = 99; }
+      return;
+    }
+    for (const t of e.changedTouches) {
+      if (t.clientX < innerWidth * 0.45 && joyId === null) { joyId = t.identifier; joyO = { x: t.clientX, y: t.clientY }; jb.style.left = t.clientX + 'px'; jb.style.top = t.clientY + 'px'; jb.classList.add('on'); }
+      else if (lookId === null) { lookId = t.identifier; lookL = { x: t.clientX, y: t.clientY }; }
+    }
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (cityView) {
+      if (!ct) return;
+      if (e.touches.length === 2) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (ct.pinch) cvc.h = Math.max(12, Math.min(70, cvc.h * ct.pinch / d)); ct.pinch = d;
+      } else {
+        const t = e.touches[0], dx = t.clientX - ct.x, dy = t.clientY - ct.y;
+        ct.moved += Math.abs(dx) + Math.abs(dy); ct.x = t.clientX; ct.y = t.clientY;
+        cvc.x -= dx * cvc.h * 0.003; cvc.z -= dy * cvc.h * 0.003;
+      }
+      return;
+    }
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) {
+        let dx = t.clientX - joyO.x, dy = t.clientY - joyO.y; const d = Math.hypot(dx, dy), m = 55;
+        if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+        joy.r = dx / m; joy.f = -dy / m; jk.style.transform = `translate(${dx}px,${dy}px)`;
+      } else if (t.identifier === lookId) { turn(t.clientX - lookL.x, t.clientY - lookL.y, TLOOK); lookL = { x: t.clientX, y: t.clientY }; }
+    }
+  }, { passive: false });
+  function touchEnd(e) {
+    if (cityView) { if (ct && e.touches.length === 0) { if (ct.moved < 10) cityTap(ct.x, ct.y); ct = null; } return; }
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) { joyId = null; joy.f = joy.r = 0; jk.style.transform = ''; jb.classList.remove('on'); }
+      if (t.identifier === lookId) lookId = null;
+    }
+  }
+  cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
+  function bindBtn(id, down, up) {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (x) { } down(); });
+    if (up) ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, up));
+  }
+  bindBtn('bDig', () => press('dig'), () => release('dig'));
+  bindBtn('bPlace', () => press('place'), () => release('place'));
+  bindBtn('bJump', () => { jumpBtn = true; }, () => { jumpBtn = false; });
+  $('bBuild').addEventListener('click', e => { e.stopPropagation(); openShop(); });
+  $('bCity').addEventListener('click', e => { e.stopPropagation(); toggleCity(); });
+  $('bBolt').addEventListener('click', e => { e.stopPropagation(); bolt(); });
+  $('buildCancel').addEventListener('click', () => setBuild(null));
+
+  // ---------- 시작 / 메뉴 / 단계 ----------
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+  $('go').textContent = save ? '이어하기' : '시작하기';
+  $('go').addEventListener('click', () => {
+    started = true; paused = false; $('start').hidden = true; $('menu').hidden = true;
+    C.s = C.stats(); C.syncWalkers(); renderBar(); updateHud();
+    if (!save) G.toast('먼저 나무를 캐서 통나무를 모으고, [짓기]에서 집을 지어요!');
+    if (!document.body.classList.contains('touch')) tryLock();
+  });
+  $('menuBtn').addEventListener('click', e => { e.stopPropagation(); paused = true; $('menu').hidden = false; if (document.exitPointerLock) document.exitPointerLock(); });
+  $('resume').addEventListener('click', () => { paused = false; $('menu').hidden = true; if (!document.body.classList.contains('touch') && lockWorks && !cityView) tryLock(); });
+  let resetArm = false;
+  $('reset').addEventListener('click', () => {
+    if (!resetArm) { resetArm = true; $('reset').textContent = '정말요? 한 번 더 누르면 새 세상'; return; }
+    resetArm = false; $('reset').textContent = '새 세상 만들기';
+    queue.length = 0; W.reset(); inv.fill(0); for (const k in START) inv[k] = START[k];
+    Object.assign(C, { coins: 60, food: 20, pop: 0, blds: [], stage: 0, happy: 60, day: 1, t: 0 });
+    M.endNight(); C.s = C.stats(); C.syncWalkers(); P.spawn(); P.yaw = P.pitch = 0; P.hp = P.maxHp;
+    setBuild(null); renderBar(); doSave(); G.toast('새 세상이 생겼어요!');
+  });
+  G.onStage = function (st) {
+    const bonus = 50 * st; C.coins += bonus;
+    $('stTitle').textContent = C.STAGES[st].n + '이 되었어요!';
+    $('stList').innerHTML = Object.values(DEFS).filter(d => d.st === st).map(d => `<li><b>${d.n}</b> ${d.desc}</li>`).join('');
+    $('stBonus').textContent = '축하 선물: 코인 +' + bonus;
+    $('stage').hidden = false; paused = true; if (document.exitPointerLock) document.exitPointerLock();
+    queueSave();
+  };
+  $('stOk').addEventListener('click', () => { $('stage').hidden = true; paused = false; });
+
+  // ---------- 화면 정보 ----------
+  const fmt = n => Math.floor(n).toLocaleString('ko-KR');
+  function updateHud() {
+    const s = C.s || C.stats(), night = C.t >= DAY;
+    const chip = (k, v, warn) => `<span class="chip${warn ? ' warn' : ''}"><i>${k}</i>${v}</span>`;
+    $('res').innerHTML = chip('코인', fmt(C.coins)) + chip('통나무', inv[B.LOG]) + chip('돌', inv[B.STONE]) + chip('식량', fmt(C.food), C.hungry) +
+      chip('인구', C.pop + '/' + s.home, s.home && C.pop >= s.home) + chip('행복', Math.round(C.happy) + '%', C.happy < 35) +
+      (C.pop > 4 || s.water ? chip('물', s.water + '명', C.thirsty) : '') + (s.power || s.needP ? chip('전기', s.needP + '/' + s.power, s.needP > s.power) : '');
+    const left = night ? DAY + NIGHT - C.t : DAY - C.t;
+    $('clock').textContent = `${C.day}일째 · ${night ? '밤' : '낮'} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    $('clock').classList.toggle('night', night);
+    const nx = C.STAGES[C.stage + 1];
+    $('goal').innerHTML = `<b>${C.STAGES[C.stage].n}</b> ${nx ? '다음 목표: ' + nx.goal : '왕국 완성! 마음껏 꾸며요'}`;
+    $('hp').innerHTML = Array.from({ length: P.maxHp }, (_, i) => `<i class="${i < P.hp ? 'on' : ''}"></i>`).join('');
+    $('bBolt').hidden = !s.skill;
+    $('bBolt').textContent = boltCd > 0 ? '번개 ' + Math.ceil(boltCd) : '번개';
+  }
+
+  // ---------- 낮과 밤 ----------
+  const SKY_D = new THREE.Color(0x8fd3ff), SKY_N = new THREE.Color(0x0d1633), SKY_E = new THREE.Color(0xff9e6b), sky = new THREE.Color();
+  function light(t) {
+    if (t < DAY - 20) return 1;
+    if (t < DAY) return 1 - (t - (DAY - 20)) / 20 * 0.62;
+    if (t < DAY + NIGHT - 15) return 0.38;
+    return 0.38 + (t - (DAY + NIGHT - 15)) / 15 * 0.62;
+  }
+
+  // ---------- 게임 루프 ----------
+  let last = performance.now(), tickT = 1, hudT = 0, autoT = 5;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+    const run = started && !paused;
+    if (run) {
+      if (!cityView) {
+        const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.f;
+        const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.r;
+        P.update(dt, { f, r, jump: keys.Space || jumpBtn });
+        for (const a of ['dig', 'place']) if (held[a]) { held[a] -= dt; if (held[a] <= 0) press(a); }
+      }
+      const wasNight = C.t >= DAY;
+      C.t += dt;
+      if (!wasNight && C.t >= DAY) { M.startNight(); G.toast('밤이 왔어요! 몬스터가 와요. 경비탑과 벽으로 마을을 지켜요'); }
+      if (C.t >= DAY + NIGHT) {
+        M.endNight(); C.t = 0; C.day++; P.hp = P.maxHp;
+        const r = 15 + C.day * 10; C.coins += r; inv[B.LOG] += 4;
+        G.toast(`아침이에요! 밤을 지켜낸 선물: 코인 +${r}, 통나무 +4`); renderBar(); queueSave();
+      }
+      tickT -= dt; if (tickT <= 0) { tickT = 3; C.tick(); C.syncWalkers(); renderBar(); }
+      C.attackT -= dt; boltCd -= dt;
+      M.update(dt, cityView);
+      if (P.hp <= 0) die();
+      autoT -= dt; if (autoT <= 0) { autoT = 6; doSave(); }
+    }
+    if (started) C.update(run ? dt : 0, C.t >= DAY, time);
+    for (let i = 0; i < 90 && queue.length; i++) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); }
+    let n = 0;
+    for (const k of W.dirty) { rebuild(k); W.dirty.delete(k); if (++n >= 3) break; }
+
+    // 하늘과 빛
+    const L = light(C.t);
+    matS.color.setScalar(L); matW.color.setScalar(L);
+    amb.intensity = 0.3 + 0.4 * L; sunL.intensity = 0.1 + 0.55 * L;
+    sky.copy(SKY_N).lerp(SKY_D, (L - 0.38) / 0.62);
+    const dusk = Math.max(0, 1 - Math.abs(C.t - (DAY - 8)) / 18) + Math.max(0, 1 - Math.abs(C.t - (DAY + NIGHT - 5)) / 12);
+    if (dusk > 0) sky.lerp(SKY_E, Math.min(0.55, dusk * 0.55));
+    scene.background.copy(sky); scene.fog.color.copy(sky);
+    scene.fog.near = cityView ? 70 : 30; scene.fog.far = cityView ? 200 : 85;
+    stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
+    stars.visible = L < 0.75;
+    for (const c of clouds) { c.position.x += dt * 0.6; if (c.position.x > 120) c.position.x = -25; }
+
+    // 카메라
+    if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
+    else { cam.position.set(P.x, P.y + 1.55, P.z); cam.rotation.set(P.pitch, P.yaw, 0); }
+    const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
+    sun.visible = sa >= 0; moon.visible = ma >= 0;
+    if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
+    if (moon.visible) { moon.position.set(cam.position.x + Math.cos(ma) * 150, cam.position.y + Math.sin(ma) * 120 + 5, cam.position.z - 50); moon.lookAt(cam.position); }
+    stars.position.copy(cam.position);
+    me.visible = cityView; if (cityView) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
+
+    // 바라보는 블록 / 건물 미리보기
+    hl.visible = false; ghost.visible = false; fpGhost = null;
+    if (started && !cityView) {
+      const t = target();
+      if (t && !build) { hl.visible = true; hl.position.set(t.x + .5, t.y + .5, t.z + .5); }
+      if (t && build) {
+        if (build.demolish) { const b = bldAt(t.x, t.z); fpGhost = { b }; if (b) showGhost(b.t, b.x, b.z, false, b.y); }
+        else { const cx = t.x + (t.n[1] ? 0 : t.n[0]), cz = t.z + (t.n[1] ? 0 : t.n[2]); const c = corner(build.type, cx, cz); fpGhost = c; showGhost(build.type, c.x0, c.z0, fits(build.type, c.x0, c.z0) && !playerIn(build.type, c.x0, c.z0) && canAfford(DEFS[build.type])); }
+      }
+    } else if (started && cityView && build) {
+      if (build.demolish) { const b = armed; if (b) showGhost(b.t, b.x, b.z, false, b.y); }
+      else {
+        let c = ghostAt;
+        if (!c && hover && !document.body.classList.contains('touch')) { const h = screenHit(hover.sx, hover.sy); if (h) c = corner(build.type, h.x, h.z); }
+        if (c) showGhost(build.type, c.x0, c.z0, fits(build.type, c.x0, c.z0) && canAfford(DEFS[build.type]));
+      }
+    }
+    hudT -= dt; if (hudT <= 0 && started) { hudT = 0.3; updateHud(); }
+    ren.render(scene, cam);
+  }
+  function showGhost(type, x0, z0, ok, by) {
+    const d = DEFS[type], base = by ?? W.ground(x0 + (d.w >> 1), z0 + (d.d >> 1)) + 1;
+    ghost.visible = true; ghost.scale.set(d.w + 0.05, d.h, d.d + 0.05);
+    ghost.position.set(x0 + d.w / 2, base + d.h / 2, z0 + d.d / 2);
+    ghostMat.color.setHex(ok ? 0x44ff66 : 0xff4444);
+    ghostMat.opacity = 0.22 + Math.abs(Math.sin(time * 4)) * 0.12;
+  }
+  requestAnimationFrame(loop);
+  addEventListener('pagehide', doSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) doSave(); });
+})(window.G);
