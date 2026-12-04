@@ -159,11 +159,12 @@ function plazaTex(i){ const S=HIGH()?1024:512, k=S/1024, c=document.createElemen
   const css=(col,m)=>{ const q=col.clone().multiplyScalar(m); return `rgb(${Math.min(255,q.r*255)|0},${Math.min(255,q.g*255)|0},${Math.min(255,q.b*255)|0})`; };
   x.fillStyle=css(base,.7); x.fillRect(0,0,S,S);
   // 동심원 돌 줄: 5m ~ 30m, 줄마다 돌 길이 ~2.2m, 엇갈려 쌓기
+  const SEAM=[]; // v222: 이끼 낄 돌 틈 자리
   let r0=5.6, row=0; while(r0<30){ const w=(row%3===2?1.1:1.7), r1=Math.min(30,r0+w); const rm=(r0+r1)/2, n=Math.max(8,Math.round(2*Math.PI*rm/(row%3===2?1.2:2.3))), off=(row%2)*.5;
     for(let j=0;j<n;j++){ const a0=(j+off)/n*Math.PI*2, a1=(j+off+1)/n*Math.PI*2; const band=row%3===2;
       const m=band?(.86+Math.random()*.08):(.9+Math.random()*.16); x.fillStyle=band?css(base.clone().lerp(acc,.28),m):css(base,m);
       x.beginPath(); x.arc(C,C,r1*PX,a0,a1); x.arc(C,C,r0*PX,a1,a0,true); x.closePath(); x.fill();
-      x.strokeStyle=css(dark,.9); x.lineWidth=Math.max(1,2.6*k); x.stroke();
+      x.strokeStyle=css(dark,.9); x.lineWidth=Math.max(1,2.6*k); x.stroke(); SEAM.push(r0,a0,a1);
       if(!band&&Math.random()<.35){ x.strokeStyle="rgba(255,255,255,.18)"; x.lineWidth=1.5*k; x.beginPath(); x.arc(C,C,(r1-.18)*PX,a0+.02,a1-.02); x.stroke(); } }
     r0=r1; row++; }
   // 바깥 테두리 띠
@@ -178,6 +179,12 @@ function plazaTex(i){ const S=HIGH()?1024:512, k=S/1024, c=document.createElemen
   for(let j=0;j<12;j++){ const a=j/12*Math.PI*2; x.fillStyle=css(acc,1); x.beginPath(); x.arc(C+Math.cos(a)*4.8*PX,C+Math.sin(a)*4.8*PX,.22*PX,0,7); x.fill(); }
   // 닳은 얼룩·먼지 (밋밋하지 않게)
   for(let j=0;j<(HIGH()?1400:500);j++){ const rr=Math.sqrt(Math.random())*29*PX, a=Math.random()*7; x.fillStyle=Math.random()<.5?"rgba(0,0,0,.07)":"rgba(255,255,255,.07)"; const s=(1+Math.random()*4)*k; x.fillRect(C+Math.cos(a)*rr,C+Math.sin(a)*rr,s,s); }
+  // v222: 돌 틈새에 낀 작은 이끼·풀 — 가운데(사람 많이 다니는 곳)는 적고 바깥 줄로 갈수록 많이. 세계 색(아스가르드 서리 낀 청록·인도 올리브)
+  try{ const MC=[["#5f8f3a","#7bab48","#3f6a2a"],["#6f9a8a","#8fb8a8","#4c7468"],["#7c8a34","#9aa84a","#5a6426"],["#5c8c3c","#79a84c","#3c6428"]][i];
+    for(let j=0;j<SEAM.length;j+=3){ const r=SEAM[j], a0=SEAM[j+1], a1=SEAM[j+2]; const ch=Math.min(.42,.04+(r-5.6)/24*.42); const rnd3=Math.random;
+      if(rnd3()<ch){ const n=2+((rnd3()*6)|0), a=a0+(a1-a0)*rnd3()*.7; for(let q=0;q<n;q++){ const aa=a+(q*.0035+rnd3()*.005)*(30/r), rr=(r+(rnd3()-.5)*.3)*PX; x.fillStyle=MC[(rnd3()*3)|0]; x.globalAlpha=.55+rnd3()*.4; x.beginPath(); x.arc(C+Math.cos(aa)*rr,C+Math.sin(aa)*rr,(.08+rnd3()*.2)*PX,0,7); x.fill(); } }
+      if(rnd3()<ch*.6){ const rr2=r+rnd3()*1.4; for(let q=0;q<3+((rnd3()*4)|0);q++){ const aa=a0+(rnd3()-.5)*.006*(30/r), rq=(rr2+(rnd3()-.5)*.3)*PX; x.fillStyle=MC[(rnd3()*3)|0]; x.globalAlpha=.6+rnd3()*.35; x.beginPath(); x.arc(C+Math.cos(aa)*rq,C+Math.sin(aa)*rq,(.1+rnd3()*.12)*PX,0,7); x.fill(); } } }
+    x.globalAlpha=1; }catch(e){ x.globalAlpha=1; }
   const t=new THREE.CanvasTexture(c); t.anisotropy=4; t.encoding=THREE.sRGBEncoding; return t; }
 (function ground(){
   REALMS.forEach((R,i)=>{ for(let k=0;k<2;k++){ const rg=REGIONS[i*3+1+k]; const p=new THREE.Mesh(new THREE.CircleGeometry(rg.r*.6,40),mat({color:R.ground2,roughness:1,transparent:true,opacity:.45})); p.rotation.x=-Math.PI/2; p.position.set(rg.x,.04,rg.z); scene.add(p); }
