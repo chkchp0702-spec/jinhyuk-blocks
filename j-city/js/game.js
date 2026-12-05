@@ -254,12 +254,25 @@
   const dir = new THREE.Vector3();
   function target() { cam.getWorldDirection(dir); return W.raycast(P.eye(), dir, 6); }
   let fpGhost = null;
+  // 왕국 세계: 친구가 지은 건물·놓은 블록은 지켜져요 (부수기·덮기 안 됨)
+  G.isProtected = function (x, y, z) {
+    if (!isK()) return null;
+    const k = x + ',' + y + ',' + z;
+    for (const w in G.Net.peers) {
+      const p = G.Net.peers[w];
+      if (p.ed[k]) return w;
+      for (const b of p.blds) { const d = DEFS[b.t]; if (d && x >= b.x && x < b.x + d.w && z >= b.z && z < b.z + d.d && y >= b.y - 1 && y <= b.y + d.h + 3) return w; }
+    }
+    return null;
+  };
+  const guard = (x, y, z) => { const w = G.isProtected(x, y, z); if (w) G.toastOnce('guard', G.Net.name(w) + '가 만든 거라 부술 수 없어요', 1.5); return !!w; };
   function dig() {
     cam.getWorldDirection(dir);
     if (mode === 'war') { G.War.playerAttack(P.eye(), dir); return; }
     if (isK() && M.playerAttack(P.eye(), dir)) return;
     let t = target();
-    if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
+    if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER && !guard(w.x, w.y, w.z)) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
+    if (guard(t.x, t.y, t.z)) return;
     const b = W.get(t.x, t.y, t.z);
     W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
     inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
@@ -274,6 +287,7 @@
     if (!infB(sel) && inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
     const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
+    if (guard(x, y, z)) return;
     W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[sel]--; renderBar(); queueSave();
   }
   const held = { dig: 0, place: 0 }, REPEAT = 0.28;

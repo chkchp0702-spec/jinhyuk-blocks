@@ -100,7 +100,7 @@
             if (m.blockT > 2) { m.side *= -1; m.blockT = 0; }
             if (m.T.smash && m.blockT > 1.2) {
               const bx = (m.x + ux) | 0, bz = (m.z + uz) | 0;
-              for (let y = Math.floor(m.y); y < m.y + 3; y++) if (W.solid(bx, y, bz) && W.get(bx, y, bz) !== W.B.GOLD) { W.setBlock(bx, y, bz, 0); puff(bx + .5, y + .5, bz + .5, 0x999999, 4); break; }
+              for (let y = Math.floor(m.y); y < m.y + 3; y++) if (W.solid(bx, y, bz) && W.get(bx, y, bz) !== W.B.GOLD && !(G.isProtected && G.isProtected(bx, y, bz))) { W.setBlock(bx, y, bz, 0); puff(bx + .5, y + .5, bz + .5, 0x999999, 4); break; }
               m.blockT = 0;
             }
           } else m.blockT = Math.max(0, m.blockT - dt);
