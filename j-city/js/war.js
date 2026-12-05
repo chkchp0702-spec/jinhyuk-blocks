@@ -20,6 +20,12 @@
   const Wr = G.War = { UT, UP, AGES, ORD, on: false };
   let pvp = false, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
 
+  // 병사가 밟는 땅 높이 (나무는 지나가요)
+  function groundAt(x, z) {
+    x = Math.max(0, Math.min(W.SX - 1, x | 0)); z = Math.max(0, Math.min(W.SZ - 1, z | 0));
+    for (let y = W.SY - 1; y >= 0; y--) { const v = W.get(x, y, z); if (v && v !== W.B.LOG && v !== W.B.LEAF && v !== W.B.WATER) return y + 1; }
+    return 1;
+  }
   const castleX = s => (s === 0 ? 6 : W.SX - 17);
   const castleC = s => ({ x: castleX(s) + 5.5, z: W.SZ / 2 - 5 + 5.5 });
   const dirOf = s => (s === 0 ? 1 : -1);
@@ -60,7 +66,7 @@
   function addUnit(side, t, id, x, z) {
     const T = UT[t], m = makeMesh(t, side), s = S[side];
     const maxhp = Math.round(T.hp * (1 + 0.25 * (s ? s.lv.armor : 0)));
-    const u = Object.assign({ id, side, t, T, x, z, y: W.topSolid(x | 0, z | 0) + 1, hp: maxhp, maxhp, cd: 0, swing: 0, remote: pvp && side === foe, tx: x, tz: z, ph: Math.random() * 6 }, m);
+    const u = Object.assign({ id, side, t, T, x, z, y: groundAt(x, z), side2: Math.random() < 0.5 ? 1 : -1, jump: 0, hp: maxhp, maxhp, cd: 0, swing: 0, remote: pvp && side === foe, tx: x, tz: z, ph: Math.random() * 6 }, m);
     units.push(u); return u;
   }
   function removeUnit(u, puff) {
@@ -73,7 +79,7 @@
     pvp = !!opts.pvp; me = opts.who === 'jy' ? 1 : 0; foe = 1 - me; Wr.on = true;
     for (const s of [0, 1]) { const r = G.Bld.plan('castle', castleX(s), W.SZ / 2 - 5); r.ops.forEach(o => W.setBlock(o[0], o[1], o[2], o[3])); }
     // 성 앞 깃발
-    for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 8), z = Math.round(c.z) + 7, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
+    for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 3), z = Math.round(c.z) + 9, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
     reset(false);
     if (pvp) {
       G.Net.on('war/', 'war/+', (d, rest) => { if (rest.split('/')[1] !== G.Net.other(opts.who)) return; foeState(d); });
@@ -172,10 +178,19 @@
       // 같은 편끼리 겹치지 않게
       for (const v of units) { if (v === u || v.side !== u.side) continue; const ex = u.x - v.x, ez = u.z - v.z, e = ex * ex + ez * ez; if (e < 0.8 && e > 0.0001) { dx += ex / e * 0.25; dz += ez / e * 0.25; } }
       const l2 = Math.hypot(dx, dz) || 1, sp = u.T.spd * dt;
-      u.x = Math.max(1, Math.min(W.SX - 2, u.x + dx / l2 * sp)); u.z = Math.max(2, Math.min(W.SZ - 3, u.z + dz / l2 * sp));
+      let nx = Math.max(1, Math.min(W.SX - 2, u.x + dx / l2 * sp)), nz = Math.max(2, Math.min(W.SZ - 3, u.z + dz / l2 * sp));
+      // 앞이 높으면 폴짝 뛰어넘어요 (4칸까지). 더 높으면 옆으로 돌아가요
+      let ng = groundAt(nx, nz);
+      if (ng - u.y > 4.2 && !(u.hop > 0)) {
+        const sx = -dz / l2 * u.side2 * sp, sz = dx / l2 * u.side2 * sp;
+        if (groundAt(u.x + sx, u.z + sz) - u.y <= 4.2) { nx = u.x + sx; nz = u.z + sz; ng = groundAt(nx, nz); } else { u.side2 = -u.side2; nx = u.x; nz = u.z; ng = u.y; }
+      }
+      if (ng > u.y + 0.4 && !(u.hop > 0)) { u.hop = 0.4; u.hopA = u.y; u.hopB = ng; }
+      u.x = nx; u.z = nz;
       u.face = Math.atan2(dx, dz); u.walk = true;
     } else { u.walk = false; if (tgt) u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); else u.face = Math.atan2(dir, 0); }
-    const gy = W.topSolid(u.x | 0, u.z | 0) + 1; u.y += (gy - u.y) * Math.min(1, dt * 10);
+    if (u.hop > 0) { u.hop -= dt; const k = 1 - Math.max(0, u.hop) / 0.4; u.y = u.hopA + (u.hopB - u.hopA) * k; u.jump = Math.sin(k * Math.PI) * (0.6 + (u.hopB - u.hopA) * 0.25); }
+    else { u.jump = 0; const gy = groundAt(u.x, u.z); u.y = gy > u.y ? gy : Math.max(gy, u.y - 12 * dt); }
   }
   function attack(u, v) {
     u.cd = u.T.cd; u.swing = 0.25;
@@ -233,8 +248,8 @@
       castleDefense(me, dt); if (!pvp) castleDefense(foe, dt);
     }
     for (const u of units) {
-      if (u.remote) { const k = Math.min(1, dt * 6), dx = u.tx - u.x, dz = u.tz - u.z; u.walk = Math.hypot(dx, dz) > 0.05; if (u.walk) u.face = Math.atan2(dx, dz); u.x += dx * k; u.z += dz * k; u.y += (W.topSolid(u.x | 0, u.z | 0) + 1 - u.y) * k; }
-      u.g.position.set(u.x, u.y + (u.walk ? Math.abs(Math.sin(time * 9 + u.ph)) * 0.08 : 0), u.z);
+      if (u.remote) { const k = Math.min(1, dt * 6), dx = u.tx - u.x, dz = u.tz - u.z; u.walk = Math.hypot(dx, dz) > 0.05; if (u.walk) u.face = Math.atan2(dx, dz); u.x += dx * k; u.z += dz * k; const gy = groundAt(u.x, u.z); if (gy > u.y + 0.4) u.jump = 0.6; else u.jump *= 0.8; u.y += (gy - u.y) * k; }
+      u.g.position.set(u.x, u.y + (u.jump || 0) + (u.walk ? Math.abs(Math.sin(time * 9 + u.ph)) * 0.08 : 0), u.z);
       if (u.face !== undefined) u.body.rotation.y = u.face;
       if (u.swing > 0) { u.swing -= dt; u.wpn.rotation.x = -Math.sin(u.swing / 0.25 * Math.PI) * 1.2; } else u.wpn.rotation.x = 0;
       u.fg.scale.x = Math.max(0.01, u.hp / u.maxhp);
