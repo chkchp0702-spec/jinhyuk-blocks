@@ -2,13 +2,19 @@
 // 컴퓨터랑 싸우기(양쪽 모두 이 기기에서 계산) / 형제 대결(내 병사는 내 기기, 상대 병사는 상대 기기가 계산하고 서로 알려줌)
 (function (G) {
   const W = G.W, P = G.P;
+  // 같은 시대(등급) 병사는 가격·체력·공격력·공격 속도·이동 속도가 똑같아요. 다른 건 싸우는 방법(가까이/멀리, 특기)뿐
+  const TIER = {
+    1: { cost: 20, hp: 30, atk: 5, cd: 0.9, spd: 3.0 },
+    2: { cost: 40, hp: 38, atk: 6, cd: 1.1, spd: 2.8 },
+    3: { cost: 90, hp: 95, atk: 12, cd: 0.9, spd: 4.0 },
+    4: { cost: 155, hp: 140, atk: 18, cd: 1.5, spd: 2.2 }};
   const UT = [
-    { k: 'sword', n: '검병', age: 1, cost: 20, hp: 30, atk: 5, rng: 1.4, cd: 0.9, spd: 3.0, hat: 0x95a5a6 },
-    { k: 'archer', n: '궁수', age: 2, cost: 35, hp: 22, atk: 4, rng: 9, cd: 1.2, spd: 2.8, hat: 0x27ae60, shot: 1 },
-    { k: 'spear', n: '창병', age: 2, cost: 45, hp: 48, atk: 7, rng: 2.1, cd: 1.0, spd: 2.8, hat: 0x8e6b3e },
-    { k: 'knight', n: '기사', age: 3, cost: 90, hp: 95, atk: 12, rng: 1.7, cd: 0.9, spd: 4.6, hat: 0xd0d6dc, horse: 1 },
-    { k: 'mage', n: '마법사', age: 4, cost: 140, hp: 36, atk: 15, rng: 10, cd: 1.6, spd: 2.6, hat: 0x8e44ad, shot: 2, splash: 2.4 },
-    { k: 'golem', n: '골렘', age: 4, cost: 170, hp: 240, atk: 22, rng: 2.0, cd: 1.4, spd: 1.9, hat: 0x7f8c8d, siege: 3, big: 1 }];
+    { k: 'sword', n: '검병', age: 1, rng: 1.4, hat: 0x95a5a6 },
+    { k: 'archer', n: '궁수', age: 2, rng: 9, hat: 0x27ae60, shot: 1 },
+    { k: 'spear', n: '창병', age: 2, rng: 2.1, hat: 0x8e6b3e },
+    { k: 'knight', n: '기사', age: 3, rng: 1.7, hat: 0xd0d6dc, horse: 1 },
+    { k: 'mage', n: '마법사', age: 4, rng: 10, hat: 0x8e44ad, shot: 2, splash: 2.4 },
+    { k: 'golem', n: '골렘', age: 4, rng: 2.0, hat: 0x7f8c8d, siege: 3, big: 1 }].map(u => Object.assign(u, TIER[u.age]));
   const UP = {
     mine: { n: '금광', max: 5, cost: l => 60 + l * 60, desc: '돈이 더 빨리 모여요' },
     weapon: { n: '무기', max: 5, cost: l => 80 + l * 80, desc: '병사 공격력 +25%' },
