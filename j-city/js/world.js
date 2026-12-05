@@ -2,7 +2,9 @@
 window.G = window.G || {};
 (function (G) {
   // 아주 큰 세상: 가로 512 × 세로 256. 양쪽 끝에 진혁이 마을(서쪽)과 진율이 마을(동쪽)
-  const SX = 512, SZ = 256, SY = 32, CH = 16, NCX = SX / CH, NCZ = SZ / CH, SEA = 10;
+  // 세계마다 크기가 달라요: 왕국 512×256 / 창조(평지) 256×256 / 전쟁터 176×96
+  let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
+  const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
   const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19 };
   // t: [윗면, 옆면, 아랫면] 무늬 번호
@@ -13,7 +15,7 @@ window.G = window.G || {};
     { name: '조약돌', t: [14, 14, 14] }, { name: '건초', t: [15, 15, 15] }, { name: '철판', t: [16, 16, 16] }, { name: '금', t: [17, 17, 17] },
     { name: '물', t: [18, 18, 18] }, { name: '밭', t: [19, 2, 2] }, { name: '수정', t: [20, 20, 20] }];
 
-  const data = new Uint8Array(SX * SY * SZ);
+  let data = new Uint8Array(SX * SY * SZ);
   let edits = {};
   const dirty = new Set();
   const inB = (x, y, z) => x >= 0 && x < SX && z >= 0 && z < SZ && y >= 0 && y < SY;
@@ -77,8 +79,36 @@ window.G = window.G || {};
   }
   const markAll = () => { };
 
+  function configure(mode) {
+    MODE = mode;
+    [SX, SZ] = mode === 'creative' ? [256, 256] : mode === 'war' ? [176, 96] : [512, 256];
+    NCX = SX / CH; NCZ = SZ / CH;
+    data = new Uint8Array(SX * SY * SZ);
+    edits = {}; dirty.clear();
+    Object.assign(W, { SX, SZ, NCX, NCZ, mode, edits });
+  }
+  // 창조 세상: 끝없이 평평한 잔디밭
+  function genFlat() {
+    for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) for (let y = 0; y <= 10; y++) data[id(x, y, z)] = y === 10 ? B.GRASS : y >= 7 ? B.DIRT : B.STONE;
+  }
+  // 전쟁터: 낮은 언덕 들판, 양 끝은 평평한 성터
+  function genWar() {
+    for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
+      const edge = Math.min(x, SX - 1 - x), k = Math.min(1, Math.max(0, (edge - 28) / 16));
+      const h = Math.floor(12 + (vn(x / 26, z / 26) * 4 - 1.5) * k);
+      for (let y = 0; y <= h; y++) data[id(x, y, z)] = y === h ? B.GRASS : y > h - 3 ? B.DIRT : B.STONE;
+    }
+    for (let x = 45; x < SX - 45; x++) for (let z = 4; z < SZ - 4; z++) {
+      if (hash(x, 13, z) > 0.008 || Math.abs(z - SZ / 2) < 6) continue;
+      let h = SY - 1; while (h > 0 && !data[id(x, h, z)]) h--;
+      for (let y = h + 1; y <= h + 4; y++) data[id(x, y, z)] = B.LOG;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let dy = 4; dy <= 5; dy++) if (!data[id(x + dx, h + dy, z + dz)]) data[id(x + dx, h + dy, z + dz)] = B.LEAF;
+    }
+  }
   function generate() {
     data.fill(0);
+    if (MODE === 'creative') return genFlat();
+    if (MODE === 'war') return genWar();
     for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
       const h = heightAt(x, z), beach = h <= SEA + 1;
       for (let y = 0; y <= h; y++) data[id(x, y, z)] = y === h ? (beach ? B.SAND : B.GRASS) : y > h - 3 ? (beach ? B.SAND : B.DIRT) : B.STONE;
@@ -193,7 +223,7 @@ window.G = window.G || {};
     return { solid: makeGeo(S.p, S.u, S.c, S.i), water: makeGeo(Wt.p, Wt.u, Wt.c, Wt.i) };
   }
 
-  function raycast(o, d, max) {
+  function raycast(o, d, max, wet) {
     let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
     const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
     const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
@@ -203,7 +233,7 @@ window.G = window.G || {};
     let n = null;
     const lim = Math.ceil(max * 3) + 3;
     for (let i = 0; i < lim; i++) {
-      if (n) { const v = get(x, y, z); if (v && v !== B.WATER) return { x, y, z, n }; }
+      if (n) { const v = get(x, y, z); if (v && (wet || v !== B.WATER)) return { x, y, z, n }; }
       if (tx < ty && tx < tz) { if (tx > max) break; x += sx; tx += tdx; n = [-sx, 0, 0]; }
       else if (ty < tz) { if (ty > max) break; y += sy; ty += tdy; n = [0, -sy, 0]; }
       else { if (tz > max) break; z += sz; tz += tdz; n = [0, 0, -sz]; }
@@ -211,5 +241,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
 })(window.G);

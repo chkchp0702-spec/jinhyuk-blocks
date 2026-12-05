@@ -30,7 +30,7 @@ function MiniMQTT(url,opt){
   const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081'];
   const NAMES = { jh: '진혁이', jy: '진율이' }, SHIRT = { jh: 0x2f6fd6, jy: 0xe0508f };
   const Net = G.Net = { peers: {}, myEd: {}, up: 0, started: false, state: '혼자 하는 중' };
-  let me = null, clients = [], q = Date.now(), edQ = [], profT = 0, posT = 0, edT = 0, profDirty = true;
+  let me = null, ROOTN = ROOT, clients = [], HANDLERS = [], chatSeen = {}, q = Date.now(), edQ = [], profT = 0, posT = 0, edT = 0, profDirty = true;
 
   Net.name = w => NAMES[w] || w;
   Net.other = w => (w === 'jh' ? 'jy' : 'jh');
@@ -71,9 +71,30 @@ function MiniMQTT(url,opt){
     if (ops.length) G.queueOps(ops);
     G.netChanged && G.netChanged();
   }
+  function bubble(w, text) {
+    const p = Net.peers[w]; if (!p || !p.mesh) return;
+    if (p.bub) { p.mesh.remove(p.bub); p.bub.material.map.dispose(); }
+    const c = document.createElement('canvas'); c.width = 512; c.height = 80; const g = c.getContext('2d');
+    g.font = '36px Jua, sans-serif'; const tw = Math.min(496, g.measureText(text).width + 36);
+    g.fillStyle = '#fff8ec'; g.strokeStyle = '#3b2414'; g.lineWidth = 4;
+    g.beginPath(); g.roundRect ? g.roundRect((512 - tw) / 2, 6, tw, 66, 22) : g.rect((512 - tw) / 2, 6, tw, 66); g.fill(); g.stroke();
+    g.fillStyle = '#3b2414'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 40);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false }));
+    sp.scale.set(4.4, 0.7, 1); sp.position.y = 3.3; sp.renderOrder = 12; p.mesh.add(sp); p.bub = sp;
+    clearTimeout(p.bubT); p.bubT = setTimeout(() => { if (p.bub === sp) { p.mesh.remove(sp); p.bub = null; } }, 5000);
+  }
   function onMsg(topic, msg) {
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
-    const parts = topic.slice(ROOT.length).split('/'), kind = parts[0], w = parts[1];
+    if (topic === ROOT + 'chat') {
+      if (!d.w || d.w === me || !NAMES[d.w]) return;
+      const k = d.w + ':' + d.q; if (chatSeen[k]) return; chatSeen[k] = 1;
+      bubble(d.w, String(d.t || '').slice(0, 40)); G.onChat && G.onChat(d.w, String(d.t || '').slice(0, 60));
+      return;
+    }
+    if (topic.indexOf(ROOTN) !== 0) return;
+    const rest = topic.slice(ROOTN.length);
+    for (const h of HANDLERS) if (rest.indexOf(h.pre) === 0) { try { h.f(d, rest); } catch (e) { console.warn(e); } return; }
+    const parts = rest.split('/'), kind = parts[0], w = parts[1];
     if (!w || w === me || !NAMES[w]) return;
     const p = ensure(w);
     if (kind === 'p') applyProfile(w, d);
@@ -94,14 +115,15 @@ function MiniMQTT(url,opt){
   function open1(i) {
     const c = MiniMQTT(BROKERS[i], {
       clientId: 'jc_' + me + '_' + i + '_' + Math.random().toString(36).slice(2, 7), keepalive: 25,
-      onconnect: () => { Net.up++; c.subscribe(ROOT + 'p/+'); c.subscribe(ROOT + 'm/+'); c.subscribe(ROOT + 'e/+'); profDirty = true; },
+      onconnect: () => { Net.up++; c.subscribe(ROOTN + 'p/+'); c.subscribe(ROOTN + 'm/+'); c.subscribe(ROOTN + 'e/+'); c.subscribe(ROOT + 'chat'); HANDLERS.forEach(h => c.subscribe(ROOTN + h.sub)); profDirty = true; },
       onclose: () => { Net.up = Math.max(0, Net.up - 1); },
       onmessage: onMsg
     });
     clients[i] = c;
   }
-  Net.start = function (who) {
-    me = who; if (Net.started) return; Net.started = true;
+  // ns: 세계마다 다른 방 ('' 왕국, 'w2/' 창조, 'w3/' 전쟁)
+  Net.start = function (who, ns) {
+    me = who; ROOTN = ROOT + (ns || ''); if (Net.started) return; Net.started = true;
     if (!/^https?:/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) { Net.state = '함께하기는 GitHub 주소에서만 돼요'; Net.off = true; return; }
     BROKERS.forEach((u, i) => open1(i));
     let hideT = null;
@@ -112,7 +134,16 @@ function MiniMQTT(url,opt){
     });
   };
   // 내가 블록을 캐거나 놓을 때
-  Net._recv = (t, m) => onMsg(ROOT + t, m);
+  Net._recv = (t, m) => onMsg((t === 'chat' ? ROOT : ROOTN) + t, m);
+  Net.on = (pre, sub, f) => HANDLERS.push({ pre, sub, f });
+  Net.pub = (suffix, obj, retain) => sendAll(ROOTN + suffix, Object.assign({ q: ++q }, obj), retain);
+  Net.me = () => me;
+  Net.peerOnline = w => !!(Net.peers[w] && Net.peers[w].online);
+  Net.chat = function (text) {
+    text = String(text).slice(0, 60); if (!text.trim()) return;
+    G.onChat && G.onChat(me, text);
+    if (Net.started && !Net.off) sendAll(ROOT + 'chat', { q: ++q, w: me, t: text }, false);
+  };
   Net.edit = function (x, y, z, v) { Net.myEd[x + ',' + y + ',' + z] = v; edQ.push([x, y, z, v]); profDirty = true; };
   Net.dirty = () => { profDirty = true; };
   Net.update = function (dt) {
@@ -128,12 +159,12 @@ function MiniMQTT(url,opt){
     if (!Net.up) { Net.state = '연결하는 중…'; return; }
     const o = Net.peers[Net.other(me)];
     Net.state = o && o.online ? NAMES[Net.other(me)] + '와 함께 · 접속 중' : NAMES[Net.other(me)] + ' 기다리는 중';
-    posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOT + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2) }, false); }
-    edT -= dt; if (edT <= 0 && edQ.length) { edT = 0.3; sendAll(ROOT + 'e/' + me, { q: ++q, e: edQ.splice(0, 400) }, false); }
+    posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOTN + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2) }, false); }
+    edT -= dt; if (edT <= 0 && edQ.length) { edT = 0.3; sendAll(ROOTN + 'e/' + me, { q: ++q, e: edQ.splice(0, 400) }, false); }
     profT -= dt;
     if (profDirty && profT <= 0) {
       profT = 2.5; profDirty = false;
-      sendAll(ROOT + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage }, true);
+      sendAll(ROOTN + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage }, true);
     }
   };
 })(window.G);
