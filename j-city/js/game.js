@@ -179,6 +179,7 @@
     if (!fits(type, x0, z0)) { G.toast('여기엔 지을 수 없어요. 다른 건물과 겹쳐요'); return; }
     if (!cityView && playerIn(type, x0, z0)) { G.toast('너무 가까워요! 조금 뒤로 가서 지어요'); return; }
     if (!canAfford(d)) { G.toast(d.n + ': ' + lack(d)); return; }
+    if (isK()) { const by = W.ground(x0 + (d.w >> 1), z0 + (d.d >> 1)) + 1; for (let x = x0; x < x0 + d.w; x++) for (let z = z0; z < z0 + d.d; z++) for (let y = by - 1; y <= by + d.h + 3; y++) { const w = G.isProtected(x, y, z); if (w) { G.toast(G.Net.name(w) + '가 만든 블록이 있어서 여기엔 못 지어요'); return; } } }
     if (!G.inf()) { C.coins -= d.cost.c || 0; inv[B.LOG] -= d.cost.w || 0; inv[B.STONE] -= d.cost.s || 0; }
     const r = G.Bld.plan(type, x0, z0);
     G.queueOps(r.ops); C.blds.push(r.rec); C.s = C.stats(); G.Net.dirty();
@@ -256,7 +257,7 @@
   let fpGhost = null;
   // 왕국 세계: 친구가 지은 건물·놓은 블록은 지켜져요 (부수기·덮기 안 됨)
   G.isProtected = function (x, y, z) {
-    if (!isK()) return null;
+    if (!isK() || G.isMine(x, y, z)) return null;
     const k = x + ',' + y + ',' + z;
     for (const w in G.Net.peers) {
       const p = G.Net.peers[w];
@@ -264,6 +265,13 @@
       for (const b of p.blds) { const d = DEFS[b.t]; if (d && x >= b.x && x < b.x + d.w && z >= b.z && z < b.z + d.d && y >= b.y - 1 && y <= b.y + d.h + 3) return w; }
     }
     return null;
+  };
+  // 내가 지은 건물·놓은 블록 (친구 기기에서 온 부수기 신호도 무시해요)
+  G.isMine = function (x, y, z) {
+    if (!isK()) return false;
+    if (G.Net.myEd[x + ',' + y + ',' + z]) return true;
+    for (const b of C.blds) { const d = DEFS[b.t]; if (d && x >= b.x && x < b.x + d.w && z >= b.z && z < b.z + d.d && y >= b.y - 1 && y <= b.y + d.h + 3) return true; }
+    return false;
   };
   const guard = (x, y, z) => { const w = G.isProtected(x, y, z); if (w) G.toastOnce('guard', G.Net.name(w) + '가 만든 거라 부술 수 없어요', 1.5); return !!w; };
   function dig() {

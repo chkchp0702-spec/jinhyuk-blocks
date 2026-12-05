@@ -13,6 +13,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="J-City">
+<script>
+// 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
+{ const JCV = '25b1806c20';
+  try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
+    if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
+  }).catch(() => { }); } catch (e) { } }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -289,15 +296,15 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/world.js"></script>
-<script src="js/player.js"></script>
-<script src="js/buildings.js"></script>
-<script src="js/city.js"></script>
-<script src="js/monsters.js"></script>
-<script src="js/net.js"></script>
-<script src="js/war.js"></script>
-<script src="js/game.js"></script>
+<script src="js/textures.js?v=25b1806c20"></script>
+<script src="js/world.js?v=25b1806c20"></script>
+<script src="js/player.js?v=25b1806c20"></script>
+<script src="js/buildings.js?v=25b1806c20"></script>
+<script src="js/city.js?v=25b1806c20"></script>
+<script src="js/monsters.js?v=25b1806c20"></script>
+<script src="js/net.js?v=25b1806c20"></script>
+<script src="js/war.js?v=25b1806c20"></script>
+<script src="js/game.js?v=25b1806c20"></script>
 
 </body>
 </html>

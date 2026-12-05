@@ -68,7 +68,8 @@ function MiniMQTT(url,opt){
     for (const [k, b] of neu) if (!old.has(k) && G.DEFS[b.t]) { ops.push(...G.Bld.plan(b.t, b.x, b.z, b.y).ops); if (p.online && old.size) G.toastOnce('nb' + k, NAMES[w] + '가 ' + G.DEFS[b.t].n + '을 지었어요!', 1); }
     for (const k in (d.ed || {})) if (p.ed[k] !== d.ed[k]) { const [x, y, z] = k.split(',').map(Number); ops.push([x, y, z, d.ed[k]]); }
     p.blds = d.blds || []; p.ed = d.ed || {}; p.pop = d.pop || 0; p.stage = d.st || 0;
-    if (ops.length) G.queueOps(ops);
+    const safe = ops.filter(o => !(G.isMine && G.isMine(o[0], o[1], o[2])));
+    if (safe.length) G.queueOps(safe);
     G.netChanged && G.netChanged();
   }
   function bubble(w, text) {
@@ -107,7 +108,7 @@ function MiniMQTT(url,opt){
     } else if (kind === 'e') {
       if ((d.q || 0) <= p.eq) return; p.eq = d.q;
       const ops = [];
-      for (const [x, y, z, v] of d.e || []) { p.ed[x + ',' + y + ',' + z] = v; ops.push([x, y, z, v]); }
+      for (const [x, y, z, v] of d.e || []) { if (G.isMine && G.isMine(x, y, z)) continue; p.ed[x + ',' + y + ',' + z] = v; ops.push([x, y, z, v]); }
       G.queueOps(ops);
     }
   }
