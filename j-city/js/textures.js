@@ -40,4 +40,13 @@ window.G = window.G || {};
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   G.atlas = tex;
   G.atlasURL = cv.toDataURL();
+  // 무늬 한 칸의 평균 색 (블록 부술 때 나오는 조각 색)
+  const tc = {};
+  G.tileColor = function (i) {
+    if (tc[i] !== undefined) return tc[i];
+    const d = g.getImageData((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16).data; let r = 0, gg = 0, b = 0;
+    for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; b += d[k + 2]; }
+    const n = d.length / 4;
+    return (tc[i] = (Math.round(r / n) << 16) | (Math.round(gg / n) << 8) | Math.round(b / n));
+  };
 })(window.G);

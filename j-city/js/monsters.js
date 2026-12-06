@@ -26,14 +26,24 @@
     M.list.push({ t, T, g, x, y, z, hp: T.hp, atk: 0, steals: 0, blockT: 0, side: Math.random() < 0.5 ? 1 : -1, flash: 0, ph: Math.random() * 6 });
     M.spawned++;
   }
+  const puffGeo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   function puff(x, y, z, color, n) {
-    const m = new THREE.MeshBasicMaterial({ color });
+    const m = new THREE.MeshLambertMaterial({ color });
     for (let i = 0; i < (n || 8); i++) {
-      const o = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), m); o.position.set(x, y, z); G.scene.add(o);
-      M.puffs.push({ o, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 4, vz: (Math.random() - .5) * 5, t: 0.7 });
+      const o = new THREE.Mesh(puffGeo, m); o.position.set(x, y, z); G.scene.add(o);
+      M.puffs.push({ o, m, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 4, vz: (Math.random() - .5) * 5, t: 0.6 });
     }
   }
   M.puff = puff;
+  // 부서진 조각 움직이기 — 어느 세계에서든 매 프레임 (예전엔 왕국에서만 움직여서 다른 세계에선 하얀 조각이 떠 있었어요)
+  M.tickPuffs = function (dt) {
+    for (let i = M.puffs.length - 1; i >= 0; i--) {
+      const p = M.puffs[i]; p.t -= dt; p.vy -= 12 * dt;
+      p.o.position.x += p.vx * dt; p.o.position.y += p.vy * dt; p.o.position.z += p.vz * dt;
+      p.o.scale.setScalar(Math.max(0.01, p.t / 0.6));
+      if (p.t <= 0) { G.scene.remove(p.o); M.puffs.splice(i, 1); if (!M.puffs.some(q => q.m === p.m)) p.m.dispose(); }
+    }
+  };
   function remove(m, reward) {
     G.scene.remove(m.g); M.list.splice(M.list.indexOf(m), 1);
     puff(m.x, m.y + 0.6, m.z, m.t === 'slime' ? 0x55d36b : m.t === 'bat' ? 0x8a6fb5 : 0xb0b8bd);
@@ -100,7 +110,7 @@
             if (m.blockT > 2) { m.side *= -1; m.blockT = 0; }
             if (m.T.smash && m.blockT > 1.2) {
               const bx = (m.x + ux) | 0, bz = (m.z + uz) | 0;
-              for (let y = Math.floor(m.y); y < m.y + 3; y++) if (W.solid(bx, y, bz) && W.get(bx, y, bz) !== W.B.GOLD && !(G.isProtected && G.isProtected(bx, y, bz))) { W.setBlock(bx, y, bz, 0); puff(bx + .5, y + .5, bz + .5, 0x999999, 4); break; }
+              for (let y = Math.floor(m.y); y < m.y + 3; y++) if (W.solid(bx, y, bz) && W.get(bx, y, bz) !== W.B.GOLD && !(G.isProtected && G.isProtected(bx, y, bz))) { W.setBlock(bx, y, bz, 0); puff(bx + .5, y + .5, bz + .5, G.tileColor ? G.tileColor(W.INFO[W.get(bx, y, bz) || 3].t[1]) : 0x999999, 4); break; }
               m.blockT = 0;
             }
           } else m.blockT = Math.max(0, m.blockT - dt);
@@ -146,12 +156,6 @@
       const s = Math.min(l, 22 * dt);
       a.o.position.x += tx / l * s; a.o.position.y += ty / l * s; a.o.position.z += tz / l * s;
       a.o.lookAt(m.x, m.y + 0.5, m.z);
-    }
-    for (let i = M.puffs.length - 1; i >= 0; i--) {
-      const p = M.puffs[i]; p.t -= dt; p.vy -= 12 * dt;
-      p.o.position.x += p.vx * dt; p.o.position.y += p.vy * dt; p.o.position.z += p.vz * dt;
-      p.o.scale.setScalar(Math.max(0.01, p.t / 0.7));
-      if (p.t <= 0) { G.scene.remove(p.o); M.puffs.splice(i, 1); }
     }
   };
 })(window.G);

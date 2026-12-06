@@ -282,7 +282,7 @@
     if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER && !guard(w.x, w.y, w.z)) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
     if (guard(t.x, t.y, t.z)) return;
     const b = W.get(t.x, t.y, t.z);
-    W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, 0xcccccc, 4);
+    W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
     inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
   function place() {
@@ -581,6 +581,7 @@
       if (P.hp <= 0) die();
       }
       if (mode === 'war') G.War.update(dt, time);
+      M.tickPuffs(dt);
       autoT -= dt; if (autoT <= 0) { autoT = 6; doSave(); }
     }
     if (started && isK()) C.update(run ? dt : 0, C.t >= DAY, time);
