@@ -36,6 +36,10 @@ window.G = window.G || {};
   T(19, p => each((x, y) => { const r = y % 4; if (r === 0) p(x, y, 0x4a2f17, (rnd() - .5) * .2); else if (r === 1 && x % 3 === 1) p(x, y, 0x58c23a, 0); else if (r === 2 && x % 3 !== 2) p(x, y, 0x58c23a, (rnd() - .3) * .3); else p(x, y, 0x6b4a2b, (rnd() - .5) * .2); }));
   T(20, p => each((x, y) => { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, 0x9b59d6, d < 4 ? .45 : d < 8 ? .15 : (rnd() - .5) * .2); }));
 
+  // 점프 코스: 출발 깃발(초록 바탕에 흰 깃발) · 도착 깃발(검정·흰 바둑판)
+  T(21, p => each((x, y) => { const pole = x === 4 && y >= 2 && y <= 13, flag = x >= 5 && x <= 11 && y >= 2 && y <= 6 && (x - 5) <= (6 - Math.abs(y - 4)) * 2; const e = x === 0 || y === 0 || x === 15 || y === 15; p(x, y, pole ? 0x6b4423 : flag ? 0xffffff : e ? 0x1e7a32 : 0x2ecc55, flag || pole ? 0 : (rnd() - .5) * .12); }));
+  T(22, p => each((x, y) => { const k = ((x >> 2) + (y >> 2)) % 2; p(x, y, k ? 0x1b1b1f : 0xf6f6f6, (rnd() - .5) * .06); }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

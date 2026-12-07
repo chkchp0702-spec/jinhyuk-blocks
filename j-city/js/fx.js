@@ -138,7 +138,7 @@ window.G = window.G || {};
     const W = G.W, onG = y => Math.floor(y + 0.2);
     const near = (x, z) => Math.abs(x - cam.position.x) < 70 && Math.abs(z - cam.position.z) < 70;
     for (const w of (G.City && G.City.walkers) || []) if (w.g.visible && near(w.x, w.z)) add(w.x, onG(w.g.position.y), w.z, 0.85);
-    if (G.Mon && o.kingdom) for (const m of G.Mon.list) if (near(m.x, m.z)) { const gy = m.T.fly ? W.topSolid(m.x | 0, m.z | 0) + 1 : onG(m.y); add(m.x, gy, m.z, m.t === 'golem' ? 1.6 : m.T.fly ? 0.7 : 1.1); }
+    if (G.Mon && o.kingdom) for (const m of G.Mon.list) if (near(m.x, m.z)) { const gy = m.T.fly ? W.topSolid(m.x | 0, m.z | 0) + 1 : onG(m.y); add(m.x, gy, m.z, m.t === 'king' ? 2.6 : m.t === 'golem' ? 1.6 : m.T.fly ? 0.7 : 1.1 * (m.sc || 1)); }
     if (o.war && G.War) for (const u of G.War.units()) if (near(u.x, u.z)) add(u.x, onG(u.y), u.z, u.T.big ? 1.6 : u.T.horse ? 1.3 : 0.85);
     if (G.Net) for (const w in G.Net.peers) { const p = G.Net.peers[w]; if (p.mesh && p.mesh.visible) add(p.mesh.position.x, W.topSolid(p.mesh.position.x | 0, p.mesh.position.z | 0) + 1, p.mesh.position.z, 0.85); }
     if (o.me) add(o.me.x, onG(o.me.y), o.me.z, 0.85);

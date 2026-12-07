@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = 'b63942fb50';
+{ const JCV = '47e97faae5';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -84,9 +84,11 @@ body.touch .slot em{display:none}
 </style>
 <div id="cross"></div>
 <div id="pop"></div>
-<div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div></div>
+<div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div><div id="trHint" hidden></div></div>
 <button id="menuBtn">메뉴</button>
-<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bChat">채팅</button></div>
+<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bChat">채팅</button></div>
+<div id="ctimer" hidden></div>
+<button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="selname"></div><div id="bar"></div></div>
 
 <style>
@@ -200,6 +202,7 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
 <div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button id="warUpBtn">강화·발전</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
+<div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
 <div class="ov" id="warEnd" hidden><div class="box"><h1 id="warEndT" style="font-size:32px"></h1><p>다시 한 번 싸워 볼까요?</p><button class="big" id="warAgain">다시 하기</button></div></div>
 <div class="ov" id="stage" hidden>
   <div class="box">
@@ -245,6 +248,29 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
 #rot{display:none}
 @media (orientation:portrait){body.touch #rot{display:block;position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 96px);transform:translateX(-50%);background:rgba(48,29,16,.82);color:#fff8ec;border-radius:999px;padding:5px 14px;font-size:13px;pointer-events:none;white-space:nowrap;animation:rotfade 6s forwards}}
 @keyframes rotfade{0%,80%{opacity:1}100%{opacity:0}}
+</style>
+<style>
+/* 새 놀이: 선물·보물 힌트·점프 시계·뼈다귀 */
+#bGift{background:#d9578a;position:relative}
+#giftN{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#ffd166;color:#3b2414;font-size:13px;line-height:20px;padding:0 5px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+#giftN[hidden]{display:none}
+#giftBox{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(50px,calc(env(safe-area-inset-top) + 50px));width:min(380px,92vw);max-height:78vh;overflow:auto;background:#fff8ec;border-radius:16px;padding:10px;box-shadow:0 4px 0 #b9824a,0 10px 30px rgba(0,0,0,.3);z-index:6}
+#giftBox[hidden]{display:none}#giftBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#giftClose{height:34px;border:2px solid #c9a27a;border-radius:9px;background:transparent;padding:0 12px}
+#giftMail,#giftSend{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.gh{margin:8px 0 6px;font-size:14px;color:#7a5a3a}.card.gm{background:#ffe8f0}
+#trHint{background:rgba(48,29,16,.82);color:#fff8ec;border-radius:9px;padding:3px 9px;font-size:13px;align-self:flex-start}
+#trHint[hidden]{display:none}#trHint i{display:inline-block;font-style:normal;color:#ffd166;transition:transform .2s}
+#ctimer{position:fixed;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 54px));transform:translateX(-50%);background:rgba(48,29,16,.86);color:#fff8ec;border-radius:14px;padding:5px 16px;font-size:17px;pointer-events:none;white-space:nowrap;z-index:3}
+#ctimer[hidden]{display:none}#ctimer b{font-weight:400;font-size:24px;color:#ffd166}#ctimer small{font-size:13px;opacity:.85;margin-left:6px}
+#ctimer.win{background:#2f7d2a}#ctimer.bad{background:#a8423a}
+#ctx{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd166;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #b9824a;z-index:4}
+#ctx[hidden]{display:none}
+body[data-mode=war] #bGift,body[data-mode=war] #giftBox{display:none!important}
+@media (orientation:landscape) and (max-height:520px){
+  #trHint{font-size:11px;padding:2px 7px}#giftN{top:-5px;right:-5px;min-width:16px;height:16px;font-size:11px;line-height:16px}
+  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}
+}
 </style>
 <div id="rot">휴대폰을 가로로 돌리면 더 넓게 할 수 있어요</div>
 <style>
@@ -296,16 +322,17 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=b63942fb50"></script>
-<script src="js/world.js?v=b63942fb50"></script>
-<script src="js/player.js?v=b63942fb50"></script>
-<script src="js/buildings.js?v=b63942fb50"></script>
-<script src="js/city.js?v=b63942fb50"></script>
-<script src="js/monsters.js?v=b63942fb50"></script>
-<script src="js/net.js?v=b63942fb50"></script>
-<script src="js/war.js?v=b63942fb50"></script>
-<script src="js/fx.js?v=b63942fb50"></script>
-<script src="js/game.js?v=b63942fb50"></script>
+<script src="js/textures.js?v=47e97faae5"></script>
+<script src="js/world.js?v=47e97faae5"></script>
+<script src="js/player.js?v=47e97faae5"></script>
+<script src="js/buildings.js?v=47e97faae5"></script>
+<script src="js/city.js?v=47e97faae5"></script>
+<script src="js/monsters.js?v=47e97faae5"></script>
+<script src="js/net.js?v=47e97faae5"></script>
+<script src="js/war.js?v=47e97faae5"></script>
+<script src="js/fx.js?v=47e97faae5"></script>
+<script src="js/fun.js?v=47e97faae5"></script>
+<script src="js/game.js?v=47e97faae5"></script>
 
 </body>
 </html>

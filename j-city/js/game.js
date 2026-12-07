@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(20).fill(0);
+  const inv = G.inv = new Array(24).fill(0);
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -46,6 +46,7 @@
     if (m !== 'kingdom') { C.t = 60; C.blds = save && save.blds || []; }
     if (m === 'war') { G.War.init({ pvp, who: w }); const sp = G.War.spawnPoint(); P.spawn(sp.x, sp.z); P.yaw = w === 'jy' ? Math.PI / 2 : -Math.PI / 2; }
     try { localStorage.setItem('jc-who', w); } catch (e) { }
+    G.Fun.init(w, m);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : 'w3/');
   }
   const queue = [];
@@ -130,7 +131,7 @@
   // 도시 보기에서 보이는 내 캐릭터
   const me = new THREE.Group();
   [[0.5, 0.65, 0.3, 0x2c3e8f, 0.33], [0.6, 0.65, 0.35, 0xf2c230, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.18, 0.5, 0xc0392b, 1.82]].forEach(([w, h, d, c, y]) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; me.add(o); });
-  me.visible = false; scene.add(me);
+  me.visible = false; scene.add(me); G.meModel = me;
 
   function resize() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
@@ -157,7 +158,7 @@
   const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = PLACEABLE;
+    barList = mode === 'creative' ? PLACEABLE.concat([B.START, B.FINISH]) : PLACEABLE;
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
@@ -603,6 +604,7 @@
     for (const k of W.dirty) { W.dirty.delete(k); if (meshes[k]) { rebuild(k); if (++n >= 3) break; } }
     if (mode) { const fx = cityView ? cvc.x : P.x, fz = cityView ? cvc.z : P.z; stream(fx, fz, cityView ? Math.min(9, Math.ceil(cvc.h / 14) + 3) : 6, started ? 2 : 6); }
     G.Net.update(dt);
+    if (started) G.Fun.update(run ? dt : 0, { time, cityView, night: isK() && C.t >= DAY });
 
     // 하늘과 빛
     const L = light(C.t);
@@ -698,6 +700,9 @@
     $('warEnd').hidden = false; if (document.exitPointerLock) document.exitPointerLock();
   };
   $('warAgain').addEventListener('click', () => { WR.restart(); $('warEnd').hidden = true; });
+
+  // 새 놀이(fun.js)가 쓰는 것들
+  G.ui = { renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who };
 
   // ---------- 채팅 ----------
   const QUICK = ['안녕!', '이리 와!', '도와줘!', '최고야!', '같이 짓자', '공격해!', '후퇴!', 'ㅋㅋㅋ', '고마워', '잘 자'];

@@ -67,7 +67,7 @@ function MiniMQTT(url,opt){
     for (const [k, b] of old) if (!neu.has(k) && G.DEFS[b.t]) ops.push(...G.Bld.unplan(b));
     for (const [k, b] of neu) if (!old.has(k) && G.DEFS[b.t]) { ops.push(...G.Bld.plan(b.t, b.x, b.z, b.y).ops); if (p.online && old.size) G.toastOnce('nb' + k, NAMES[w] + '가 ' + G.DEFS[b.t].n + '을 지었어요!', 1); }
     for (const k in (d.ed || {})) if (p.ed[k] !== d.ed[k]) { const [x, y, z] = k.split(',').map(Number); ops.push([x, y, z, d.ed[k]]); }
-    p.blds = d.blds || []; p.ed = d.ed || {}; p.pop = d.pop || 0; p.stage = d.st || 0;
+    p.blds = d.blds || []; p.ed = d.ed || {}; p.pop = d.pop || 0; p.stage = d.st || 0; p.pet = d.pet || 0; p.cr = d.cr || 0;
     const safe = ops.filter(o => !(G.isMine && G.isMine(o[0], o[1], o[2])));
     if (safe.length) G.queueOps(safe);
     G.netChanged && G.netChanged();
@@ -165,7 +165,7 @@ function MiniMQTT(url,opt){
     profT -= dt;
     if (profDirty && profT <= 0) {
       profT = 2.5; profDirty = false;
-      sendAll(ROOTN + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage }, true);
+      sendAll(ROOTN + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage, pet: G.Fun ? G.Fun.hasPet() : 0, cr: G.Fun ? G.Fun.hasCrown() : 0 }, true);
     }
   };
 })(window.G);
