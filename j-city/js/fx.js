@@ -93,6 +93,11 @@ window.G = window.G || {};
       emit(x, y + Math.random() * 2, z, (Math.random() - .5) * 0.6, 1.5 + Math.random() * 3, (Math.random() - .5) * 0.6, Math.random() < 0.7 ? 0xffe27a : 0xffffff, 1 + Math.random() * 0.8, -0.6);
     }
   };
+  // 작은 빛 터짐 (마법 구슬 꼬리·맞은 자리)
+  FX.pop = function (x, y, z, c, n, sp) {
+    sp = sp || 2.5;
+    for (let i = 0; i < n; i++) emit(x, y, z, (Math.random() - .5) * sp, (Math.random() - .3) * sp, (Math.random() - .5) * sp, c, 0.35 + Math.random() * 0.35, 1);
+  };
   // 폭죽: 하늘로 올라가 동그랗게 펑!
   const rockets = [];
   FX.fireworks = function (cx, cy, cz, n) {

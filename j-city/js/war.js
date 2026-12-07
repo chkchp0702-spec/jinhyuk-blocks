@@ -39,35 +39,193 @@
   Wr.mySide = () => me; Wr.S = () => S; Wr.units = () => units; Wr.pvp = () => pvp;
 
   // ---------- 병사 모양 ----------
-  const geo = {}, mats = {};
-  const bx = (w, h, d) => geo[w + ':' + h + ':' + d] || (geo[w + ':' + h + ':' + d] = new THREE.BoxGeometry(w, h, d));
-  const lm = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
-  function part(g, w, h, d, c, x, y, z) { const m = new THREE.Mesh(bx(w, h, d), lm(c)); m.position.set(x, y, z); g.add(m); return m; }
+  // 부위(몸통·팔·다리·말)마다 상자 여러 개를 한 몸으로 합쳐요 → 자세하게 꾸며도 그리기 호출은 오히려 줄어요
+  const VC = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const GLOWM = new THREE.MeshBasicMaterial({ color: 0xe3c6ff, fog: false });
+  const ORBG = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  const PC = {}, _m = new THREE.Matrix4(), _e = new THREE.Euler(), _c = new THREE.Color();
+  function merge(list) { // [가로, 높이,깊이, 색, x, y, z, 기울기x, y, z]
+    const pos = [], nor = [], col = [];
+    for (const b of list) {
+      const g = new THREE.BoxGeometry(b[0], b[1], b[2]).toNonIndexed();
+      _m.makeRotationFromEuler(_e.set(b[7] || 0, b[8] || 0, b[9] || 0)); _m.setPosition(b[4], b[5], b[6]); g.applyMatrix4(_m);
+      _c.setHex(b[3]);
+      const p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
+      for (let i = 0; i < p.length / 3; i++) col.push(_c.r, _c.g, _c.b);
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    return geo;
+  }
+  const dark = (c, k) => (((c >> 16 & 255) * k) << 16) | (((c >> 8 & 255) * k) << 8) | ((c & 255) * k);
+  const SKIN = 0xf6d2b0, EYE = 0x222222, STEEL = 0xc9d1d9, STEEL2 = 0x8f99a3, WOOD = 0x8b5a2b, WOOD2 = 0x5e3b1b, BOOT = 0x3b2a1a, GOLDC = 0xf2c230;
+  // 사람 병사 한 명의 부위 목록 (모두 앞쪽이 +z)
+  function humanParts(T, sc) {
+    const k = T.k, sd = dark(sc, 0.7);
+    const shirt = { sword: 0xa4adb5, archer: 0x2e8b57, spear: 0x9c7a4a, knight: 0xd0d6dc, mage: 0x5b2c83 }[k];
+    const pants = k === 'mage' ? 0x4a2470 : k === 'knight' ? 0x9aa3ad : 0x34495e;
+    const core = [
+      [0.52, 0.62, 0.3, shirt, 0, 0.93, 0], // 몸통
+      [0.545, 0.44, 0.33, sc, 0, 0.9, 0], // 편 색깔 겉옷
+      [0.56, 0.08, 0.345, WOOD2, 0, 0.68, 0], [0.1, 0.08, 0.02, GOLDC, 0, 0.68, 0.18], // 허리띠·버클
+      [0.4, 0.4, 0.4, SKIN, 0, 1.45, 0], // 머리
+      [0.07, 0.08, 0.02, EYE, -0.09, 1.47, 0.205], [0.07, 0.08, 0.02, EYE, 0.09, 1.47, 0.205], // 눈
+      [0.06, 0.06, 0.03, 0xe8a88a, 0, 1.39, 0.21] // 코
+    ];
+    const leg = [[0.21, 0.5, 0.24, pants, 0, -0.25, 0], [0.23, 0.14, 0.29, BOOT, 0, -0.55, 0.02]];
+    const arm = c => [[0.17, 0.46, 0.19, c, 0, -0.2, 0], [0.16, 0.13, 0.17, SKIN, 0, -0.5, 0]];
+    let armL = arm(shirt), armR = arm(shirt), glow = null;
+    if (k === 'sword') {
+      core.push([0.46, 0.17, 0.46, STEEL, 0, 1.66, 0], [0.05, 0.24, 0.42, STEEL2, -0.225, 1.52, -0.01], [0.05, 0.24, 0.42, STEEL2, 0.225, 1.52, -0.01],
+        [0.06, 0.18, 0.04, STEEL2, 0, 1.5, 0.225], [0.08, 0.2, 0.34, sc, 0, 1.82, -0.03]);
+      armR.push([0.06, 0.06, 0.18, WOOD2, 0, -0.52, 0.1], [0.3, 0.06, 0.07, GOLDC, 0, -0.52, 0.2], [0.08, 0.04, 0.72, STEEL, 0, -0.52, 0.58], [0.05, 0.03, 0.1, 0xffffff, 0, -0.52, 0.96]);
+      armL.push([0.05, 0.54, 0.48, sc, 0.12, -0.3, 0.06], [0.055, 0.1, 0.48, 0xffffff, 0.125, -0.3, 0.06], [0.07, 0.14, 0.14, GOLDC, 0.15, -0.3, 0.06], [0.04, 0.58, 0.04, STEEL2, 0.12, -0.3, 0.3], [0.04, 0.58, 0.04, STEEL2, 0.12, -0.3, -0.18]);
+    } else if (k === 'archer') {
+      core.push([0.46, 0.2, 0.46, 0x27ae60, 0, 1.64, -0.01], [0.46, 0.32, 0.08, 0x27ae60, 0, 1.47, -0.2], [0.2, 0.18, 0.16, 0x1e8449, 0, 1.5, -0.3],
+        [0.16, 0.52, 0.16, WOOD, 0.1, 1.0, -0.23, 0, 0, 0.3], [0.14, 0.12, 0.14, 0xffffff, 0.18, 1.3, -0.23, 0, 0, 0.3], [0.04, 0.12, 0.04, 0xe74c3c, 0.14, 1.33, -0.2]);
+      // 활은 손에서 팔 방향과 직각으로 → 겨눌 때 세로로 서요
+      armL.push([0.06, 0.07, 0.4, WOOD, 0, -0.6, 0], [0.06, 0.06, 0.32, WOOD, 0, -0.52, 0.32, -0.55], [0.06, 0.06, 0.32, WOOD, 0, -0.52, -0.32, 0.55], [0.02, 0.02, 0.92, 0xf5f5f5, 0, -0.4, 0]);
+      armR.push([0.03, 0.5, 0.03, 0xd8c090, 0, -0.72, 0], [0.07, 0.08, 0.07, STEEL, 0, -0.98, 0], [0.06, 0.08, 0.02, 0xffffff, 0, -0.5, 0]);
+    } else if (k === 'spear') {
+      core.push([0.44, 0.13, 0.44, WOOD, 0, 1.68, 0], [0.48, 0.05, 0.48, WOOD2, 0, 1.62, 0], [0.06, 0.12, 0.06, sc, 0, 1.8, 0]);
+      armR.push([0.06, 0.06, 2.0, 0xc8a165, 0, -0.5, 0.35], [0.1, 0.1, 0.26, STEEL, 0, -0.5, 1.47], [0.12, 0.05, 0.05, sc, 0, -0.5, 1.28]);
+      armL.push([0.05, 0.62, 0.36, sc, 0.12, -0.3, 0.05], [0.055, 0.62, 0.08, 0xffffff, 0.125, -0.3, 0.05]);
+    } else if (k === 'knight') {
+      core.push([0.46, 0.46, 0.46, STEEL, 0, 1.47, 0], [0.32, 0.05, 0.02, EYE, 0, 1.5, 0.235], [0.04, 0.2, 0.02, STEEL2, 0, 1.38, 0.235],
+        [0.08, 0.26, 0.36, sc, 0, 1.82, -0.04], [0.5, 0.78, 0.05, sd, 0, 0.86, -0.19, 0.12], [0.62, 0.14, 0.38, STEEL2, 0, 1.22, 0]);
+      armR.push([0.09, 0.09, 2.2, 0xffffff, 0, -0.5, 0.75], [0.1, 0.1, 0.5, sc, 0, -0.5, 0.6], [0.24, 0.24, 0.14, STEEL, 0, -0.5, 0.08], [0.06, 0.06, 0.3, STEEL, 0, -0.5, 1.95]);
+      armL.push([0.05, 0.46, 0.34, sc, 0.12, -0.3, 0.05], [0.06, 0.12, 0.12, GOLDC, 0.15, -0.3, 0.05]);
+    } else if (k === 'mage') {
+      core.push([0.58, 0.58, 0.38, shirt, 0, 0.35, 0], [0.62, 0.1, 0.42, sc, 0, 0.1, 0], // 긴 옷자락
+        [0.3, 0.24, 0.06, 0xf4f4f4, 0, 1.32, 0.22], [0.2, 0.1, 0.06, 0xf4f4f4, 0, 1.16, 0.22], // 흰 수염
+        [0.62, 0.06, 0.62, 0x8e44ad, 0, 1.66, 0], [0.38, 0.2, 0.38, 0x8e44ad, 0, 1.79, 0], [0.26, 0.18, 0.26, 0x8e44ad, 0.03, 1.96, -0.02, 0, 0, -0.15], [0.14, 0.16, 0.14, 0x8e44ad, 0.08, 2.1, -0.04, 0, 0, -0.35],
+        [0.39, 0.06, 0.39, GOLDC, 0, 1.72, 0], [0.08, 0.08, 0.02, GOLDC, 0, 1.82, 0.2]);
+      armR.push([0.07, 1.4, 0.07, WOOD, 0, -0.32, 0.14], [0.14, 0.06, 0.14, GOLDC, 0, 0.32, 0.14]);
+      glow = [0, 0.46, 0.14];
+    }
+    return { core, leg, armL, armR, glow };
+  }
+  function geoOf(t, side, name, fn) { const key = t + ':' + side + ':' + name; return PC[key] || (PC[key] = merge(fn())); }
+  function pivot(parent, geo, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geo, VC)); parent.add(p); return p; }
   function makeMesh(t, side) {
-    const T = UT[t], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const sc = SIDE_COL[side];
-    let wpn = null, top = 2.2;
+    const T = UT[t], g = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'YXZ'; g.add(body);
+    const sc = SIDE_COL[side], R = { body };
+    let top = 2.25;
     if (T.big) {
-      part(body, 0.6, 0.9, 0.6, 0x7f8c8d, -0.35, 0.45, 0); part(body, 0.6, 0.9, 0.6, 0x7f8c8d, 0.35, 0.45, 0);
-      part(body, 1.5, 1.2, 0.9, 0x95a5a6, 0, 1.5, 0); part(body, 1.55, 0.25, 0.95, sc, 0, 1.3, 0); part(body, 0.8, 0.7, 0.7, 0x95a5a6, 0, 2.45, 0);
-      part(body, 0.15, 0.12, 0.05, 0xffe066, -0.18, 2.5, 0.36); part(body, 0.15, 0.12, 0.05, 0xffe066, 0.18, 2.5, 0.36);
-      wpn = part(body, 0.45, 1.2, 0.45, 0x7f8c8d, 0.95, 1.4, 0); top = 3.2;
+      const ST = 0x8e979c, ST2 = 0x6f787d, MOSS = 0x58a83a;
+      R.core = new THREE.Mesh(geoOf(t, side, 'core', () => [
+        [1.5, 1.2, 0.9, ST, 0, 1.5, 0], [1.56, 0.24, 0.96, sc, 0, 1.25, 0], [0.5, 0.5, 0.1, ST2, 0.3, 1.65, 0.46], [0.1, 0.4, 0.04, 0x444444, -0.4, 1.6, 0.47],
+        [0.8, 0.7, 0.72, ST, 0, 2.45, 0], [0.16, 0.12, 0.04, 0xffe066, -0.18, 2.5, 0.37], [0.16, 0.12, 0.04, 0xffe066, 0.18, 2.5, 0.37], [0.6, 0.1, 0.05, 0x444444, 0, 2.27, 0.37],
+        [0.82, 0.14, 0.74, MOSS, 0, 2.82, 0], [0.5, 0.14, 0.6, MOSS, -0.5, 2.15, 0], [0.4, 0.14, 0.5, MOSS, 0.55, 2.15, 0.1]]), VC);
+      body.add(R.core);
+      const lg = geoOf(t, side, 'leg', () => [[0.6, 0.9, 0.6, ST2, 0, -0.45, 0], [0.66, 0.12, 0.7, 0x555d62, 0, -0.86, 0.04]]);
+      R.legL = pivot(body, lg, 0.38, 0.9, 0); R.legR = pivot(body, lg, -0.38, 0.9, 0);
+      const ag = geoOf(t, side, 'arm', () => [[0.45, 1.2, 0.45, ST, 0, -0.55, 0], [0.6, 0.5, 0.6, ST2, 0, -1.3, 0], [0.47, 0.18, 0.47, MOSS, 0, -0.05, 0]]);
+      R.armL = pivot(body, ag, 0.98, 2.0, 0); R.armR = pivot(body, ag, -0.98, 2.0, 0);
+      top = 3.3; R.big = true;
     } else {
-      let y0 = 0;
-      if (T.horse) { part(body, 0.6, 0.6, 1.4, 0x8b5a2b, 0, 0.75, 0); part(body, 0.4, 0.5, 0.5, 0x8b5a2b, 0, 1.15, 0.8); for (const [a, b] of [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]]) part(body, 0.15, 0.5, 0.15, 0x5e3b1b, a, 0.25, b); y0 = 0.8; top = 2.9; }
-      else { part(body, 0.42, 0.6, 0.26, 0x34495e, 0, 0.3, 0); }
-      part(body, 0.52, 0.6, 0.32, sc, 0, y0 + 0.9, 0); part(body, 0.4, 0.4, 0.4, 0xf6d2b0, 0, y0 + 1.42, 0); part(body, 0.46, 0.16, 0.46, T.hat, 0, y0 + 1.68, 0);
-      if (T.k === 'archer') wpn = part(body, 0.08, 0.9, 0.3, 0x8b5a2b, 0.35, y0 + 0.95, 0.1);
-      else if (T.k === 'spear') wpn = part(body, 0.08, 0.08, 2.0, 0xc8a165, 0.33, y0 + 0.95, 0.5);
-      else if (T.k === 'mage') { wpn = part(body, 0.08, 1.3, 0.08, 0x6b4423, 0.35, y0 + 1.0, 0.15); part(wpn, 0.2, 0.2, 0.2, 0xc39bff, 0, 0.7, 0); }
-      else wpn = part(body, 0.08, 0.08, 0.9, 0xdfe6e9, 0.33, y0 + 0.9, 0.4);
+      const H = humanParts(T, sc);
+      let rider = body;
+      if (T.horse) {
+        const HC = 0x8b5a2b, HD = 0x5e3b1b;
+        R.horse = new THREE.Mesh(geoOf(t, side, 'horse', () => [
+          [0.62, 0.62, 1.4, HC, 0, 0.95, 0], [0.68, 0.3, 0.7, sc, 0, 1.2, -0.05], [0.7, 0.06, 0.74, GOLDC, 0, 1.06, -0.05],
+          [0.36, 0.62, 0.38, HC, 0, 1.35, 0.72, 0.5], [0.34, 0.32, 0.6, HC, 0, 1.62, 0.98], [0.3, 0.2, 0.2, 0x3b2414, 0, 1.56, 1.25],
+          [0.08, 0.14, 0.08, HC, -0.1, 1.84, 0.82], [0.08, 0.14, 0.08, HC, 0.1, 1.84, 0.82], [0.12, 0.56, 0.2, HD, 0, 1.55, 0.6, 0.5],
+          [0.06, 0.06, 0.02, EYE, -0.175, 1.68, 1.08], [0.06, 0.06, 0.02, EYE, 0.175, 1.68, 1.08], [0.14, 0.55, 0.14, HD, 0, 0.88, -0.78, 0.55],
+          [0.38, 0.3, 0.06, STEEL, 0, 1.68, 1.29]]), VC);
+        body.add(R.horse);
+        const hl = geoOf(t, side, 'hleg', () => [[0.17, 0.62, 0.17, HC, 0, -0.31, 0], [0.2, 0.12, 0.2, 0x2b1d10, 0, -0.62, 0]]);
+        R.hlegs = [pivot(body, hl, -0.2, 0.68, 0.55), pivot(body, hl, 0.2, 0.68, 0.55), pivot(body, hl, -0.2, 0.68, -0.55), pivot(body, hl, 0.2, 0.68, -0.55)];
+        rider = new THREE.Group(); rider.position.set(0, 0.62, -0.05); body.add(rider); R.rider = rider; top = 3.0;
+      }
+      R.core = new THREE.Mesh(geoOf(t, side, 'core', () => H.core), VC); rider.add(R.core);
+      const lg = geoOf(t, side, 'leg', () => H.leg);
+      R.legL = pivot(rider, lg, 0.12, 0.62, 0); R.legR = pivot(rider, lg, -0.12, 0.62, 0);
+      if (T.horse) { R.legL.position.x = 0.3; R.legR.position.x = -0.3; R.legL.rotation.set(-0.75, 0, 0.3); R.legR.rotation.set(-0.75, 0, -0.3); }
+      R.armL = pivot(rider, geoOf(t, side, 'armL', () => H.armL), 0.35, 1.18, 0);
+      R.armR = pivot(rider, geoOf(t, side, 'armR', () => H.armR), -0.35, 1.18, 0);
+      if (H.glow) { R.orb = new THREE.Mesh(ORBG, GLOWM); R.orb.position.set(H.glow[0], H.glow[1], H.glow[2]); R.armR.add(R.orb); }
     }
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x222222, depthTest: false, fog: false }));
     const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: side === me ? 0x4cd964 : 0xff5a4a, depthTest: false, fog: false }));
     bg.scale.set(1.0, 0.12, 1); fg.scale.set(1.0, 0.12, 1); fg.center.set(0, 0.5); bg.position.y = fg.position.y = top; fg.position.x = -0.5;
     bg.renderOrder = 8; fg.renderOrder = 9; g.add(bg, fg);
+    g.scale.setScalar(0.01);
     G.scene.add(g);
-    return { g, body, wpn, fg };
+    return { g, body, rig: R, bg, fg, wa: 0, wp: Math.random() * 6, born: 0 };
+  }
+
+  // 화살: 나무 몸통 + 쇠 촉 + 흰 깃털 (모두 같은 모양을 돌려 써요)
+  const ARROWG = merge([[0.05, 0.05, 0.7, 0xd8c090, 0, 0, 0], [0.1, 0.1, 0.14, STEEL, 0, 0, 0.38], [0.14, 0.02, 0.16, 0xffffff, 0, 0, -0.3], [0.02, 0.14, 0.16, 0xffffff, 0, 0, -0.3]]);
+  // ---------- 움직임 (걷기·숨쉬기·공격·맞기) ----------
+  const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+  function animate(u, dt, time) {
+    const R = u.rig, k0 = u.T.k;
+    // 나타날 때 뿅
+    if (u.born < 0.35) { u.born += dt; const x = Math.min(1, u.born / 0.35), s = 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; u.g.scale.setScalar(Math.max(0.01, s)); }
+    // 실제로 움직인 거리만큼 다리가 움직여요 (미끄러지지 않게)
+    const mv = u.lx === undefined ? 0 : Math.hypot(u.x - u.lx, u.z - u.lz); u.lx = u.x; u.lz = u.z;
+    u.wa += ((u.walk && mv > 0.0004 ? 1 : 0) - u.wa) * Math.min(1, dt * 7);
+    u.wp += Math.min(mv, 0.5) * (R.horse ? 2.4 : R.big ? 2.2 : 3.4);
+    const wa = u.wa, s = Math.sin(u.wp), c = Math.cos(u.wp);
+    // 방향은 부드럽게 돌아요
+    if (u.fa === undefined) u.fa = u.face || 0;
+    if (u.face !== undefined) u.fa += wrap(u.face - u.fa) * Math.min(1, dt * 9);
+    R.body.rotation.y = u.fa;
+    const breathe = Math.sin(time * 2.4 + u.ph) * (1 - wa);
+    let lean = (R.horse ? 0.03 : 0.1) * wa, bob = Math.abs(c) * (R.big ? 0.1 : 0.07) * wa + breathe * 0.012;
+    // 다리·팔 흔들기
+    let aL = -s * 0.6 * wa + breathe * 0.04, aR = s * 0.6 * wa - breathe * 0.04, aRz = 0, aRp = 0, aLz = 0;
+    if (!R.horse) { R.legL.rotation.x = s * 0.8 * wa; R.legR.rotation.x = -s * 0.8 * wa; }
+    else {
+      const off = [0, 0.7, Math.PI, Math.PI + 0.7];
+      R.hlegs.forEach((l, i) => { l.rotation.x = Math.sin(u.wp + off[i]) * 0.85 * wa; });
+      R.horse.rotation.x = Math.sin(u.wp * 2) * 0.05 * wa; bob = Math.abs(Math.sin(u.wp)) * 0.12 * wa + breathe * 0.01;
+      R.rider.rotation.x = -Math.sin(u.wp * 2) * 0.05 * wa;
+      aL = -0.5; aR = -0.25 + s * 0.05 * wa;
+    }
+    // 싸우는 자세 (서서 적을 노릴 때)
+    const fight = u.fight && wa < 0.5;
+    if (fight) {
+      if (k0 === 'archer') { aL = -1.5; aR = -1.45; aLz = -0.3; aRz = 0.3; }
+      else if (k0 === 'spear') { aR = -0.35; aL = -0.5; }
+      else if (k0 === 'sword') { aL = -0.7; aR = -0.4; }
+      else if (k0 === 'mage') { aR = -0.6; aL = -0.3; }
+      else if (R.big) { aL = aR = -0.4; }
+    }
+    // 공격 (swing: 0.25초 → 0)
+    if (u.swing > 0) {
+      const k = 1 - u.swing / 0.25, sn = Math.sin(k * Math.PI);
+      if (k0 === 'sword') { aR = k < 0.35 ? -0.4 - 2.2 * (k / 0.35) : -2.6 + 2.4 * ((k - 0.35) / 0.65); R.core.rotation.y = -sn * 0.35; lean += sn * 0.12; }
+      else if (k0 === 'spear' || k0 === 'knight') { aRp = sn * 0.5; aR = (k0 === 'spear' ? -0.35 : -0.25) - sn * 0.15; lean += sn * 0.15; }
+      else if (k0 === 'archer') { aL = -1.5; aR = -1.45; aLz = -0.3; aRz = 0.3; aRp = -0.3 * (1 - k); }
+      else if (k0 === 'mage') { aR = -0.6 - sn * 1.6; }
+      else if (R.big) { aL = aR = -2.6 * sn; lean += sn * 0.25; }
+    } else if (R.core.rotation.y) R.core.rotation.y *= 0.8;
+    if (u.flash > 0) lean -= 0.3; // 맞으면 몸이 뒤로 휘청
+    R.armL.rotation.x = aL; R.armL.rotation.z = aLz; R.armR.rotation.x = aR; R.armR.rotation.z = aRz;
+    R.armR.position.z = aRp;
+    if (R.orb) { const p = 1 + Math.sin(time * 6 + u.ph) * 0.15 + (u.swing > 0 ? 0.8 : 0); R.orb.scale.setScalar(p); R.orb.rotation.y = time * 2; }
+    R.body.rotation.x = lean;
+    R.body.position.y = bob;
+  }
+  // 쓰러지는 병사 (잠깐 뒤로 넘어졌다가 땅으로 사라져요)
+  let corpses = [];
+  function disposeUnit(u) { G.scene.remove(u.g); u.bg.material.dispose(); u.fg.material.dispose(); }
+  function tickCorpses(dt) {
+    for (let i = corpses.length - 1; i >= 0; i--) {
+      const c = corpses[i]; c.t += dt;
+      const k = Math.min(1, c.t / 0.35);
+      c.u.body.rotation.x = -k * k * 1.5; c.u.body.position.y = 0.15 * Math.sin(k * Math.PI);
+      if (c.t > 0.7) c.u.g.position.y -= dt * 2;
+      if (c.t > 1.2) { disposeUnit(c.u); corpses.splice(i, 1); }
+    }
   }
   function addUnit(side, t, id, x, z) {
     const T = UT[t], m = makeMesh(t, side), s = S[side];
@@ -76,7 +234,9 @@
     units.push(u); return u;
   }
   function removeUnit(u, puff) {
-    G.scene.remove(u.g); units.splice(units.indexOf(u), 1);
+    units.splice(units.indexOf(u), 1);
+    if (puff) { u.bg.visible = u.fg.visible = false; u.body.visible = true; corpses.push({ u, t: 0 }); if (corpses.length > 30) disposeUnit(corpses.shift().u); }
+    else disposeUnit(u);
     if (puff && G.Mon) G.Mon.puff(u.x, u.y + 1, u.z, SIDE_COL[u.side], 8);
   }
 
@@ -96,6 +256,7 @@
   function reset(send) {
     while (units.length) removeUnit(units[0], false);
     shots.forEach(s => G.scene.remove(s.o)); shots = [];
+    corpses.forEach(c => disposeUnit(c.u)); corpses = [];
     S = [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
@@ -142,9 +303,10 @@
   }
   function finish(r) { if (ended) return; ended = true; G.warEnd && G.warEnd(r); }
   function shoot(u, tx, ty, tz, kind) {
-    const o = new THREE.Mesh(bx(kind === 2 ? 0.35 : 0.08, kind === 2 ? 0.35 : 0.08, kind === 2 ? 0.35 : 0.7), new THREE.MeshBasicMaterial({ color: kind === 2 ? 0xc39bff : 0xfff2b0, fog: false }));
+    const o = kind === 2 ? new THREE.Mesh(ORBG, GLOWM) : new THREE.Mesh(ARROWG, VC);
+    if (kind === 2) o.scale.setScalar(1.7);
     o.position.set(u.x, u.y + 1.4, u.z); o.lookAt(tx, ty, tz); G.scene.add(o);
-    shots.push({ o, sx: u.x, sy: u.y + 1.4, sz: u.z, tx, ty, tz, t: 0 });
+    shots.push({ o, sx: u.x, sy: u.y + 1.4, sz: u.z, tx, ty, tz, t: 0, kind });
   }
   // 주인공 공격 (바라보는 방향의 적 병사)
   Wr.playerAttack = function (o, d) {
@@ -169,6 +331,7 @@
     for (const v of units) { if (v.side === u.side) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
     const ec = castleC(1 - u.side), cd = Math.hypot(ec.x - u.x, ec.z - u.z);
     let gx = u.x, gz = u.z, stop = false;
+    u.fight = !!tgt && td <= u.T.rng + 1;
     if (tgt) {
       if (td <= u.T.rng) { stop = true; if (u.cd <= 0) attack(u, tgt); }
       else { gx = tgt.x; gz = tgt.z; }
@@ -255,16 +418,20 @@
     }
     for (const u of units) {
       if (u.remote) { const k = Math.min(1, dt * 6), dx = u.tx - u.x, dz = u.tz - u.z; u.walk = Math.hypot(dx, dz) > 0.05; if (u.walk) u.face = Math.atan2(dx, dz); u.x += dx * k; u.z += dz * k; const gy = groundAt(u.x, u.z); if (gy > u.y + 0.4) u.jump = 0.6; else u.jump *= 0.8; u.y += (gy - u.y) * k; }
-      u.g.position.set(u.x, u.y + (u.jump || 0) + (u.walk ? Math.abs(Math.sin(time * 9 + u.ph)) * 0.08 : 0), u.z);
-      if (u.face !== undefined) u.body.rotation.y = u.face;
-      if (u.swing > 0) { u.swing -= dt; u.wpn.rotation.x = -Math.sin(u.swing / 0.25 * Math.PI) * 1.2; } else u.wpn.rotation.x = 0;
+      u.g.position.set(u.x, u.y + (u.jump || 0), u.z);
+      animate(u, dt, time);
+      if (u.swing > 0) u.swing -= dt;
       u.fg.scale.x = Math.max(0.01, u.hp / u.maxhp);
       if (u.flash > 0) { u.flash -= dt; u.body.visible = Math.floor(u.flash * 40) % 2 === 0; } else u.body.visible = true;
     }
+    tickCorpses(dt);
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.t += dt / 0.35;
-      if (s.t >= 1) { G.scene.remove(s.o); shots.splice(i, 1); continue; }
-      s.o.position.set(s.sx + (s.tx - s.sx) * s.t, s.sy + (s.ty - s.sy) * s.t + Math.sin(s.t * Math.PI) * 1.2, s.sz + (s.tz - s.sz) * s.t);
+      if (s.t >= 1) { G.scene.remove(s.o); shots.splice(i, 1); if (s.kind === 2 && G.FX && G.FX.pop) G.FX.pop(s.tx, s.ty, s.tz, 0xc39bff, 14); continue; }
+      const at = t => [s.sx + (s.tx - s.sx) * t, s.sy + (s.ty - s.sy) * t + Math.sin(t * Math.PI) * 1.2, s.sz + (s.tz - s.sz) * t];
+      const p = at(s.t), q = at(Math.min(1, s.t + 0.05));
+      s.o.position.set(p[0], p[1], p[2]); s.o.lookAt(q[0], q[1], q[2]);
+      if (s.kind === 2) { s.o.rotation.z = s.t * 12; if (G.FX && G.FX.pop) G.FX.pop(p[0], p[1], p[2], 0xd9b8ff, 1, 0.4); }
     }
     if (pvp) {
       sendT -= dt;
