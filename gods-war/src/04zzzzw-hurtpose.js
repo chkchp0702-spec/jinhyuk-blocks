@@ -1,6 +1,6 @@
 <script>
 /* ================= v225 그래픽: 내 캐릭터가 맞으면 몸이 뒤로 휘청(피격 반응 자세) =================
-   상업용 액션 게임처럼 맞는 순간 ①때린 괴물 반대쪽으로 상체가 확 젖혀지고(앞에서 맞으면 뒤로, 옆에서 맞으면 옆으로)
+   v121 STAG(몸 전체 기울기) 위에 겹쳐, 맞는 순간 ①때린 괴물 반대쪽으로 상체가 확 젖혀지고(앞에서 맞으면 뒤로, 옆에서 맞으면 옆으로)
    ②고개가 한 박자 늦게 더 크게 꺾였다가 ③용수철처럼 출렁 되돌아옴(약 0.45초). 큰 피해일수록 크게.
    LEAN 과 같은 방식 — 애니메이션 믹서가 뼈를 움직인 "뒤"에 hips·spine·head 뼈에 살짝 더함.
    위치·피해·무적 시간·규칙 그대로, 모습만. 뼈 3개 회전만이라 그리기 호출 0. */
@@ -14,9 +14,9 @@ const HURTPOSE=(()=>{ let bones=null, owner=null, px=0, pv=0, rz=0, rv=0, hx=0, 
       if(m){ const dx=m.x-P.x, dz=m.z-P.z, L=Math.hypot(dx,dz)||1, ry=player.rotation.y, s=Math.sin(ry), c=Math.cos(ry);
         fr=(dx*s+dz*c)/L; sd=(dx*c-dz*s)/L; }
       /* 앞에서 맞으면 뒤로 젖힘(음수), 뒤에서 맞으면 앞으로 꺾임 */
-      pv+=-(fr>=-.2?1:-.7)*Math.max(.45,Math.abs(fr))*7.5*pow;
-      rv+=-sd*6.5*pow;
-      hv+=-(fr>=-.2?1:-.6)*11*pow;
+      pv+=-(fr>=-.2?1:-.7)*Math.max(.45,Math.abs(fr))*5.5*pow;
+      rv+=-sd*4.5*pow;
+      hv+=-(fr>=-.2?1:-.6)*8*pow;
     }catch(e){} }
   function post(dt){ try{ if(!started||!player||dt<=0) return; if(typeof P!=="undefined") lastHp=P.hp;
       const B=findBones(); if(!B||!B.hips) return;
