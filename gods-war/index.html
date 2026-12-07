@@ -127,6 +127,13 @@ button{font:inherit;-webkit-tap-highlight-color:transparent}
 #joy .ar{position:absolute;color:rgba(255,255,255,.85);font-size:15px;line-height:1;text-shadow:0 1px 0 rgba(0,0,0,.6);pointer-events:none} #joy .ar.u{left:50%;top:6px;transform:translateX(-50%)} #joy .ar.d{left:50%;bottom:6px;transform:translateX(-50%)} #joy .ar.l{left:7px;top:50%;transform:translateY(-50%)} #joy .ar.r{right:7px;top:50%;transform:translateY(-50%)}
 body:has(#title) #joy{display:none}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.95),rgba(205,195,235,.8));box-shadow:0 3px 6px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.12)}
+/* v229 조이스틱 게임다운 디자인 — 금빛 금속 테두리·눈금·민 쪽 빛 부채꼴·보석 손잡이 */
+#joy{border:3px solid #dcae52;background:radial-gradient(circle,rgba(18,12,42,.16) 0 46%,rgba(18,12,42,.38) 66%,rgba(10,6,28,.5) 100%);box-shadow:0 0 0 1.5px rgba(50,28,6,.7),0 3px 10px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(255,238,180,.55),inset 0 0 16px rgba(0,0,0,.3);--ja:0deg;--jm:0}
+#joy::before{content:"";position:absolute;inset:5px;border-radius:50%;pointer-events:none;background:repeating-conic-gradient(from -2deg,rgba(255,232,170,.55) 0 4deg,transparent 4deg 30deg);-webkit-mask:radial-gradient(circle closest-side,transparent 0 86%,#000 87% 100%);mask:radial-gradient(circle closest-side,transparent 0 86%,#000 87% 100%)}
+#joy::after{content:"";position:absolute;inset:-10px;border-radius:50%;pointer-events:none;background:conic-gradient(from calc(var(--ja) - 60deg),rgba(255,170,40,0) 0deg,rgba(255,160,30,1) 60deg,rgba(255,170,40,0) 120deg,transparent 120deg);-webkit-mask:radial-gradient(circle closest-side,transparent 0 70%,#000 78%,#000 92%,transparent 100%);mask:radial-gradient(circle closest-side,transparent 0 30%,#000 70%,#000 100%);opacity:calc(var(--jm)*.95);transition:opacity .12s}
+#joy .ar{color:rgba(255,236,190,.9);text-shadow:0 1px 0 rgba(60,30,0,.8),0 0 4px rgba(255,200,90,.5);z-index:1}
+#knob{z-index:2;background:radial-gradient(circle at 50% 50%,#fff8e0 0 9%,#ffd66a 14%,#c98a2a 22%,transparent 24%),radial-gradient(circle at 38% 30%,#ffffff,#e6e1f6 42%,#a9a0cc 80%,#7f76a8);box-shadow:0 0 0 2px #d7a845,0 0 0 3.5px rgba(60,34,8,.55),0 4px 8px rgba(0,0,0,.4),inset 0 -4px 0 rgba(40,30,80,.25),inset 0 2px 2px rgba(255,255,255,.9)}
+#joy:not(.rest) #knob{box-shadow:0 0 0 2px #ffe08a,0 0 0 3.5px rgba(60,34,8,.55),0 0 14px 3px rgba(255,205,100,.55),0 4px 8px rgba(0,0,0,.4),inset 0 -4px 0 rgba(40,30,80,.25),inset 0 2px 2px rgba(255,255,255,.9)}
 #vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(5,0,20,.45) 100%)}
 #hurtdir{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0}
 #hurtdir.on{animation:hdir .7s ease-out}
@@ -974,7 +981,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v228";
+const VER="v229";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -14553,8 +14560,8 @@ let ZOOM=clamp(parseFloat(load("gw-zoom")||"1")||1,ZMIN,ZMAX); function setZoom(
 function fitShadow(){ try{ if(!HIGH()) return; const s=sun.shadow.camera, k=55*Math.max(1,ZOOM*.8); if(s.right!==k){ s.left=-k; s.right=k; s.top=k; s.bottom=-k; s.far=220+k; s.updateProjectionMatrix(); } }catch(e){} }
 const PTS={}; let pinch=null;
 canvas.addEventListener("pointerdown",e=>{ initAudio(); PTS[e.pointerId]={x:e.clientX,y:e.clientY}; const ids=Object.keys(PTS); if(ids.length>=2){ const a=PTS[ids[0]],b=PTS[ids[1]]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:ZOOM}; if(joy){ joy.dx=joy.dy=0; } return; } if(joy) return; joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}; joyEl.hidden=false; joyEl.classList.remove("rest"); joyEl.style.left=e.clientX+"px"; joyEl.style.top=e.clientY+"px"; knob.style.transform=""; });
-addEventListener("pointermove",e=>{ if(PTS[e.pointerId]){ PTS[e.pointerId].x=e.clientX; PTS[e.pointerId].y=e.clientY; } if(pinch){ const ids=Object.keys(PTS); if(ids.length>=2){ const a=PTS[ids[0]],b=PTS[ids[1]]; const d=Math.hypot(a.x-b.x,a.y-b.y); setZoom(pinch.z*pinch.d/Math.max(20,d)); } return; } if(!joy||e.pointerId!==joy.id) return; let dx=e.clientX-joy.x, dy=e.clientY-joy.y; const L=Math.hypot(dx,dy), Rr=52; if(L>Rr){ dx*=Rr/L; dy*=Rr/L; } joy.dx=dx/Rr; joy.dy=dy/Rr; knob.style.transform=`translate(${dx}px,${dy}px)`; });
-const endJoy=e=>{ delete PTS[e.pointerId]; if(Object.keys(PTS).length<2) pinch=null; if(joy&&e.pointerId===joy.id){ joy=null; joyEl.classList.add("rest"); knob.style.transform=""; } };
+addEventListener("pointermove",e=>{ if(PTS[e.pointerId]){ PTS[e.pointerId].x=e.clientX; PTS[e.pointerId].y=e.clientY; } if(pinch){ const ids=Object.keys(PTS); if(ids.length>=2){ const a=PTS[ids[0]],b=PTS[ids[1]]; const d=Math.hypot(a.x-b.x,a.y-b.y); setZoom(pinch.z*pinch.d/Math.max(20,d)); } return; } if(!joy||e.pointerId!==joy.id) return; let dx=e.clientX-joy.x, dy=e.clientY-joy.y; const L=Math.hypot(dx,dy), Rr=52; if(L>Rr){ dx*=Rr/L; dy*=Rr/L; } joy.dx=dx/Rr; joy.dy=dy/Rr; knob.style.transform=`translate(${dx}px,${dy}px)`; joyEl.style.setProperty("--ja",(Math.atan2(dx,-dy)*57.2958).toFixed(0)+"deg"); joyEl.style.setProperty("--jm",Math.min(1,Math.hypot(dx,dy)/Rr).toFixed(2)); });
+const endJoy=e=>{ delete PTS[e.pointerId]; if(Object.keys(PTS).length<2) pinch=null; if(joy&&e.pointerId===joy.id){ joy=null; joyEl.classList.add("rest"); knob.style.transform=""; joyEl.style.setProperty("--jm","0"); } };
 canvas.addEventListener("wheel",e=>{ e.preventDefault(); setZoom(ZOOM*(e.deltaY>0?1.08:.92)); },{passive:false});
 /* 소리 끄기·켜기 (v19.1): 창을 다시 그리지 않고 그 자리에서 바뀜 + 오른쪽 위 🔊 버튼 */
 function setSound(on){ soundOn=!!on; save("gw-sound",soundOn?"1":"0"); try{ if(soundOn){ initAudio(); if(actx&&actx.state==="suspended") actx.resume(); } else if(actx&&actx.suspend) actx.suspend(); }catch(e){} const q=$("bSnd"); if(q) q.textContent=soundOn?"🔊":"🔇"; if(soundOn) tone(880,.06); toast(soundOn?"🔊 소리 켬":"🔇 소리 끔",null,1.2); }
@@ -14787,6 +14794,20 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<!--auto-update--><script>
+(function(){ var CUR="eb66a4a0";
+  function check(){ if(!/^https?:/.test(location.protocol)) return;
+    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
+      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
+      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
+        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
+        Promise.all(p).then(go,go); }catch(e){ go(); }
+    }).catch(function(){});
+  }
+  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
+})();
+</script><!--/auto-update-->
 </body>
 </html>
 <script>
