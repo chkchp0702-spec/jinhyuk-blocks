@@ -73,6 +73,20 @@
   const amb = new THREE.AmbientLight(0xffffff, 0.65), sunL = new THREE.DirectionalLight(0xffffff, 0.6);
   sunL.position.set(1, 2, 0.6); scene.add(amb, sunL);
   const matS = new THREE.MeshBasicMaterial({ map: G.atlas, vertexColors: true });
+  // 밤 불빛: 유리창은 따뜻한 노란 불빛, 수정은 보랏빛, 금은 은은하게 반짝 (밤에만, 빛 받지 않고 스스로 빛나요)
+  const nightU = { value: 0 };
+  matS.onBeforeCompile = sh => {
+    sh.uniforms.uNight = nightU;
+    sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+      if (uNight > 0.0) {
+        float gl = 0.0; vec3 gc = vec3(0.0);
+        if (vUv.y > 0.5) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
+        else if (vUv.x > 0.25 && vUv.x < 0.3125) { gl = 0.9; gc = vec3(1.0, 0.7, 1.3); }
+        else if (vUv.x > 0.0625 && vUv.x < 0.125) { gl = 0.55; gc = vec3(1.1, 0.9, 0.45); }
+        if (gl > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(map, vUv).rgb * gc, gl * uNight);
+      }
+      #include <fog_fragment>`);
+  };
   const matW = new THREE.MeshBasicMaterial({ map: G.atlas, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false });
   const meshes = {};
   function rebuild(k) {
@@ -105,12 +119,8 @@
   starG.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
-  const clouds = [];
-  for (let i = 0; i < 20; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(5 + (i * 7) % 9, 1.2, 4 + (i * 5) % 6), cloudMat);
-    m.position.set((i * 41) % 140 - 20, 38 + (i % 3) * 2, (i * 59) % 140 - 20); scene.add(m); clouds.push(m);
-  }
+  // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
+  G.FX.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -184,6 +194,7 @@
     const r = G.Bld.plan(type, x0, z0);
     G.queueOps(r.ops); C.blds.push(r.rec); C.s = C.stats(); G.Net.dirty();
     G.toast(d.n + ' 짓는 중! 뚝딱뚝딱');
+    G.FX.sparkle(x0, r.rec.y != null ? r.rec.y : W.ground(x0 + (d.w >> 1), z0 + (d.d >> 1)) + 1, z0, d.w, d.d);
     if (cityView && C.blds.length === 1) G.toastOnce('first', '주민이 오면 세금을 내요. 농장과 우물도 지어요!', 99);
     renderBar(); queueSave(); updateHud();
   }
@@ -516,6 +527,7 @@
     $('stTitle').textContent = C.STAGES[st].n + '이 되었어요!';
     $('stList').innerHTML = Object.values(DEFS).filter(d => d.st === st).map(d => `<li><b>${d.n}</b> ${d.desc}</li>`).join('');
     $('stBonus').textContent = '축하 선물: 코인 +' + bonus;
+    if (cityView) G.FX.fireworks(cvc.x, 12, cvc.z, 9); else G.FX.fireworks(P.x, P.y + 4, P.z, 9);
     $('stage').hidden = false; paused = true; if (document.exitPointerLock) document.exitPointerLock();
     queueSave();
   };
@@ -573,6 +585,7 @@
       if (C.t >= DAY + NIGHT) {
         M.endNight(); C.t = 0; C.day++; P.hp = P.maxHp;
         const r = 15 + C.day * 10; C.coins += r; inv[B.LOG] += 4;
+        G.FX.fireworks(G.home.x, W.ground(G.home.x, G.home.z) + 3, G.home.z, 5);
         G.toast(`아침이에요! 밤을 지켜낸 선물: 코인 +${r}, 통나무 +4`); renderBar(); queueSave();
       }
       tickT -= dt; if (tickT <= 0) { tickT = 3; C.tick(); C.syncWalkers(); renderBar(); }
@@ -598,11 +611,12 @@
     sky.copy(SKY_N).lerp(SKY_D, (L - 0.38) / 0.62);
     const dusk = Math.max(0, 1 - Math.abs(C.t - (DAY - 8)) / 18) + Math.max(0, 1 - Math.abs(C.t - (DAY + NIGHT - 5)) / 12);
     if (dusk > 0) sky.lerp(SKY_E, Math.min(0.55, dusk * 0.55));
-    scene.background.copy(sky); scene.fog.color.copy(sky);
+    scene.fog.color.copy(sky);
     scene.fog.near = cityView ? cvc.h + 40 : 40; scene.fog.far = cityView ? cvc.h * 2.6 + 90 : 100;
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
-    for (const c of clouds) { c.visible = !cityView; c.position.x += dt * 0.6; if (c.position.x - cam.position.x > 100) c.position.x -= 200; if (c.position.x - cam.position.x < -100) c.position.x += 200; if (c.position.z - cam.position.z > 100) c.position.z -= 200; if (c.position.z - cam.position.z < -100) c.position.z += 200; }
+    nightU.value = isK() ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0;
+    G.waterTick(time);
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
@@ -613,6 +627,7 @@
     if (moon.visible) { moon.position.set(cam.position.x + Math.cos(ma) * 150, cam.position.y + Math.sin(ma) * 120 + 5, cam.position.z - 50); moon.lookAt(cam.position); }
     stars.position.copy(cam.position);
     me.visible = cityView; if (cityView) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
+    G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;
@@ -678,6 +693,7 @@
   };
   G.warEnd = function (r) {
     if (!r) { $('warEnd').hidden = true; return; }
+    if (r === 'win') G.FX.fireworks(P.x, P.y + 4, P.z, 8);
     $('warEndT').textContent = r === 'win' ? '승리! 상대 성을 무너뜨렸어요' : '아쉽게 졌어요… 다시 도전!';
     $('warEnd').hidden = false; if (document.exitPointerLock) document.exitPointerLock();
   };

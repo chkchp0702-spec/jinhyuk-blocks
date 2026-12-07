@@ -212,7 +212,10 @@ window.G = window.G || {};
           const v = f.v[k];
           A.p.push(x + v[0], y + v[1] + (v[1] ? top : 0), z + v[2]);
           A.u.push(uvq[k * 2], uvq[k * 2 + 1]);
-          const b = sh * ao[k]; A.c.push(b, b, b);
+          let b = sh * ao[k];
+          // 물가 반짝이는 띠: 물 윗면 꼭짓점 옆이 땅이면 밝게
+          if (water && f.d[1] > 0) { const ex = v[0] ? 1 : -1, ez = v[2] ? 1 : -1; b = opaque(x + ex, y, z) || opaque(x, y, z + ez) || opaque(x + ex, y, z + ez) ? 1.45 : 1; }
+          A.c.push(b, b, b);
         }
         const n = A.n;
         if (ao[0] + ao[2] < ao[1] + ao[3]) A.i.push(n + 1, n + 2, n + 3, n + 1, n + 3, n);

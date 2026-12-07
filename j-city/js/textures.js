@@ -36,6 +36,25 @@ window.G = window.G || {};
   T(19, p => each((x, y) => { const r = y % 4; if (r === 0) p(x, y, 0x4a2f17, (rnd() - .5) * .2); else if (r === 1 && x % 3 === 1) p(x, y, 0x58c23a, 0); else if (r === 2 && x % 3 !== 2) p(x, y, 0x58c23a, (rnd() - .3) * .3); else p(x, y, 0x6b4a2b, (rnd() - .5) * .2); }));
   T(20, p => each((x, y) => { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, 0x9b59d6, d < 4 ? .45 : d < 8 ? .15 : (rnd() - .5) * .2); }));
 
+  // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
+  const WF = [];
+  for (let f = 0; f < 8; f++) {
+    const im = g.createImageData(16, 16), ph = f / 8 * Math.PI * 2;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const a = Math.sin((x + y) * Math.PI / 8 + ph), b = Math.sin((2 * x - y) * Math.PI / 8 - ph * 2), w = a + b * 0.6;
+      let r = 0x3a, gg = 0x7b, bb = 0xd5, k = 1 + w * 0.07;
+      if (w > 1.25) k = 1.38; else if (w > 0.95) k = 1.2; else if (w < -1.1) k = 0.86;
+      const o = (y * 16 + x) * 4;
+      im.data[o] = cl(r * k); im.data[o + 1] = cl(gg * k); im.data[o + 2] = cl(bb * k + (w > 1.25 ? 20 : 0)); im.data[o + 3] = 255;
+    }
+    WF.push(im);
+  }
+  let wf = -1;
+  G.waterTick = function (time) {
+    const f = Math.floor(time * 6) % 8;
+    if (f === wf) return; wf = f;
+    g.putImageData(WF[f], (18 % 16) * 16, 16); tex.needsUpdate = true;
+  };
   const tex = new THREE.CanvasTexture(cv);
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   G.atlas = tex;
