@@ -974,7 +974,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v227";
+const VER="v228";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1813,9 +1813,9 @@ function onHexReady(){ try{ PLACED.forEach(p=>{ if(p.obj){ scene.remove(p.obj); 
   const groups={}; const CH=100; const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _s=new THREE.Vector3(), _p=new THREE.Vector3(), _e=new THREE.Euler();
   PLACED.forEach(p=>{ const h=hexPick(p); if(!h) return; const src=MODELS.hex[h.name]; if(!src) return; src.updateMatrixWorld(true); const cx=Math.floor(p.x/CH), cz=Math.floor(p.z/CH); let mi=0;
     _p.set(p.x,hAt(p.x,p.z)-.05,p.z); _q.setFromEuler(_e.set(0,p.rot||0,0)); _s.setScalar(h.scale); const root=new THREE.Matrix4().compose(_p,_q,_s);
-    src.traverse(o=>{ if(!o.isMesh) return; const key=h.name+"|"+(mi++)+"|"+cx+"|"+cz; let g=groups[key]; if(!g){ g=groups[key]={geo:o.geometry,mat:o.material,mats:[],cx,cz,minx:1e9,maxx:-1e9,minz:1e9,maxz:-1e9,r:0}; } g.mats.push(_m.multiplyMatrices(root,o.matrixWorld).clone());
+    src.traverse(o=>{ if(!o.isMesh) return; const key=h.name+"|"+(mi++)+"|"+cx+"|"+cz+(p.kind==="rock"?"|r"+p.realm:""); let g=groups[key]; if(!g){ g=groups[key]={geo:o.geometry,mat:o.material,mats:[],cx,cz,rr:p.kind==="rock"?p.realm:-1,minx:1e9,maxx:-1e9,minz:1e9,maxz:-1e9,r:0}; } g.mats.push(_m.multiplyMatrices(root,o.matrixWorld).clone());
       const rr=(o.geometry.boundingSphere?o.geometry.boundingSphere.radius:3)*h.scale; g.r=Math.max(g.r,rr); g.minx=Math.min(g.minx,p.x); g.maxx=Math.max(g.maxx,p.x); g.minz=Math.min(g.minz,p.z); g.maxz=Math.max(g.maxz,p.z); }); });
-  for(const k in groups){ const g=groups[k]; let _tm=(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):g.mat; if(/^trees_B_/.test(k)&&typeof snowCapMat==="function") _tm=snowCapMat(_tm); const im=new THREE.InstancedMesh(g.geo,/^trees?_/.test(k)?_tm:/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
+  for(const k in groups){ const g=groups[k]; let _tm=(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):g.mat; if(/^trees_B_/.test(k)&&typeof snowCapMat==="function") _tm=snowCapMat(_tm); if(g.rr>=0&&typeof rockCapMat==="function") _tm=rockCapMat(g.mat,g.rr); const im=new THREE.InstancedMesh(g.geo,(/^trees?_/.test(k)||g.rr>=0)?_tm:/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
     im.userData.hx={minx:g.minx-g.r,maxx:g.maxx+g.r,minz:g.minz-g.r,maxz:g.maxz+g.r}; scene.add(im); HEXI.list.push(im); } HEXI.x=1e9; hexTick(1); }catch(e){ console.warn(e); } }
 function hexTick(dt){ HEXI.t-=dt; if(HEXI.t>0||!HEXI.list.length) return; HEXI.t=.3; if(Math.hypot(P.x-HEXI.x,P.z-HEXI.z)<4&&HEXI.zoom===ZOOM) return; HEXI.x=P.x; HEXI.z=P.z; HEXI.zoom=ZOOM;
   let far=170*Math.max(1,ZOOM*.85)+20; if(ECO()&&scene.fog&&scene.fog.far) far=Math.min(far,scene.fog.far+14); /* v108 배터리: 안개가 다 덮은 칸은 안 그림 */ const back=P.z+16+14*ZOOM;
@@ -1859,6 +1859,32 @@ vSnN=normalize((modelMatrix*_n).xyz); vSnP=(modelMatrix*_p).xyz; }`);
   float _s=smoothstep(.33+.14*_j,.57+.1*_j,vSnN.y);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.91,.98)*(.9+.1*vSnN.y),_s*.92); }`); };
   c.customProgramCacheKey=()=>pk+"|snowcap"; SNOWCAP.set(m,c); return c; }
+</script>
+<script>
+/* ================= v228 들판 바위 위에 쌓인 눈·이끼 + 바위 밑동 그늘 =================
+   KayKit 바위(rock_single_A~E)의 위를 보는 면에 — 아스가르드는 소복한 눈, 에덴·올림푸스는 초록 이끼 얼룩,
+   인도는 바람에 쌓인 모래 먼지. 바위가 땅에 닿는 밑동은 살짝 어둡게(땅에 박힌 느낌).
+   세계 방향 법선·높이로 계산하는 재질 복제만 → 그리기 호출·폴리곤 그대로(세계별로 묶음만 나눔). 모습만. */
+const ROCKCAP=new Map();
+const ROCKCAP_KIND=[{c:[.32,.5,.2],a:.78,lo:.18,hi:.55,n:1},{c:[.88,.92,.99],a:.95,lo:.2,hi:.46,n:0},{c:[.86,.7,.45],a:.55,lo:.35,hi:.75,n:1},{c:[.36,.54,.24],a:.75,lo:.2,hi:.56,n:1}];
+function rockCapMat(m,realm){ if(!m||Array.isArray(m)) return m; const K=ROCKCAP_KIND[realm]||ROCKCAP_KIND[0]; const key=m.uuid+"|"+realm; let c=ROCKCAP.get(key); if(c) return c;
+  c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey?m.customProgramCacheKey():"";
+  const f=v=>v.toFixed(3);
+  c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r);
+    sh.vertexShader="varying vec3 vRcN;\nvarying vec3 vRcP;\nvarying float vRcH;\n"+sh.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+{ vec4 _n=vec4(objectNormal,0.); vec4 _p=vec4(position,1.); vec4 _o=vec4(0.,0.,0.,1.);
+#ifdef USE_INSTANCING
+_n=instanceMatrix*_n; _p=instanceMatrix*_p; _o=instanceMatrix*_o;
+#endif
+vRcN=normalize((modelMatrix*_n).xyz); vRcP=(modelMatrix*_p).xyz; vRcH=vRcP.y-(modelMatrix*_o).y; }`);
+    sh.fragmentShader="varying vec3 vRcN;\nvarying vec3 vRcP;\nvarying float vRcH;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+{ float _j=sin(vRcP.x*1.9+vRcP.z*2.3)*.5+sin(vRcP.z*3.7-vRcP.y*2.9+vRcP.x*.7)*.5;
+  float _s=smoothstep(${f(K.lo)}+.12*_j,${f(K.hi)}+.1*_j,vRcN.y);
+  ${K.n?"_s*=smoothstep(-.35,.25,sin(vRcP.x*1.3+_j*2.)*sin(vRcP.z*1.1-_j*1.5)+.15);":""}
+  vec3 _cc=vec3(${f(K.c[0])},${f(K.c[1])},${f(K.c[2])})*(.85+.15*vRcN.y)*(.92+.08*_j);
+  diffuseColor.rgb=mix(diffuseColor.rgb,_cc,_s*${f(K.a)});
+  diffuseColor.rgb*=mix(.6,1.,smoothstep(.05,.9,vRcH)); }`); };
+  c.customProgramCacheKey=()=>pk+"|rockcap"+realm; ROCKCAP.set(key,c); return c; }
 </script>
 <script>
 /* ================= v18 레벨업·승급 연출: 빛기둥 · 떠오르는 고리 · 솟는 빛가루 · 화면 금빛 · 큰 글씨 ================= */
@@ -14761,20 +14787,6 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
-<!--auto-update--><script>
-(function(){ var CUR="e92312e1";
-  function check(){ if(!/^https?:/.test(location.protocol)) return;
-    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
-      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
-      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
-      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
-        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
-        Promise.all(p).then(go,go); }catch(e){ go(); }
-    }).catch(function(){});
-  }
-  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
-})();
-</script><!--/auto-update-->
 </body>
 </html>
 <script>
