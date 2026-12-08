@@ -1,5 +1,7 @@
 // J-City — 전쟁 세상: 돈으로 병사를 만들고, 무기·갑옷·금광·시대를 발전시키고, 돌격·전진·후퇴를 명령해요
 // 컴퓨터랑 싸우기(양쪽 모두 이 기기에서 계산) / 형제 대결(내 병사는 내 기기, 상대 병사는 상대 기기가 계산하고 서로 알려줌)
+// 형제 연합군: 둘이 같은 편(왼쪽 성) vs 더 센 컴퓨터. 먼저 들어온 기기(방장)가 모두 계산하고, 다른 기기는 명령만 보내고 화면을 받아요
+//   돈 지갑: 0 = 진혁이, 2 = 진율이, 1 = 컴퓨터. 성은 하나를 같이 지켜요
 (function (G) {
   const W = G.W, P = G.P;
   // 같은 시대(등급) 병사는 가격·체력·공격력·공격 속도·이동 속도가 똑같아요. 다른 건 싸우는 방법(가까이/멀리, 특기)뿐
@@ -22,9 +24,9 @@
     age: { n: '시대', max: 4, cost: l => [0, 150, 350, 700][l] || 0, desc: '새로운 병사가 열려요' }};
   const AGES = ['', '나무 시대', '철 시대', '기사 시대', '마법 시대'];
   const ORD = { charge: '돌격', advance: '전진', retreat: '후퇴' };
-  const SIDE_COL = [0x2f6fd6, 0xd64a4a], CASTLE_HP = 1500, CAP = 40;
+  const SIDE_COL = [0x2f6fd6, 0xd64a4a, 0x2fb36a], CASTLE_HP = 1500, COOP_HP = 2250, CAP = 40;
   const Wr = G.War = { UT, UP, AGES, ORD, on: false };
-  let pvp = false, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
+  let pvp = false, coop = false, host = true, myW = 0, hostSeen = 0, coopT0 = 0, mid = '', coopSeen = {}, stQ = {}, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
 
   // 병사가 밟는 땅 높이 (나무는 지나가요)
   function groundAt(x, z) {
@@ -36,7 +38,10 @@
   const castleC = s => ({ x: castleX(s) + 5.5, z: W.SZ / 2 - 5 + 5.5 });
   const dirOf = s => (s === 0 ? 1 : -1);
   function newSide() { return { coins: 100, lv: { mine: 0, weapon: 0, armor: 0, age: 1 }, order: 'advance', hp: CASTLE_HP }; }
-  Wr.mySide = () => me; Wr.S = () => S; Wr.units = () => units; Wr.pvp = () => pvp;
+  Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
+  Wr.maxHp = side => (coop && side === 1 ? COOP_HP : CASTLE_HP);
+  const sideOfW = w => (w === 2 ? 0 : w);
+  const wOf = who => (who === 'jy' ? 2 : 0);
 
   // ---------- 병사 모양 ----------
   // 부위(몸통·팔·다리·말)마다 상자 여러 개를 한 몸으로 합쳐요 → 자세하게 꾸며도 그리기 호출은 오히려 줄어요
@@ -112,8 +117,9 @@
   }
   function geoOf(t, side, name, fn) { const key = t + ':' + side + ':' + name; return PC[key] || (PC[key] = merge(fn())); }
   function pivot(parent, geo, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geo, VC)); parent.add(p); return p; }
-  function makeMesh(t, side) {
+  function makeMesh(t, side, col) {
     const T = UT[t], g = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'YXZ'; g.add(body);
+    const hpSide = side; side = col ?? side;
     const sc = SIDE_COL[side], R = { body };
     let top = 2.25;
     if (T.big) {
@@ -153,7 +159,7 @@
       if (H.glow) { R.orb = new THREE.Mesh(ORBG, GLOWM); R.orb.position.set(H.glow[0], H.glow[1], H.glow[2]); R.armR.add(R.orb); }
     }
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x222222, depthTest: false, fog: false }));
-    const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: side === me ? 0x4cd964 : 0xff5a4a, depthTest: false, fog: false }));
+    const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: hpSide === me ? 0x4cd964 : 0xff5a4a, depthTest: false, fog: false }));
     bg.scale.set(1.0, 0.12, 1); fg.scale.set(1.0, 0.12, 1); fg.center.set(0, 0.5); bg.position.y = fg.position.y = top; fg.position.x = -0.5;
     bg.renderOrder = 8; fg.renderOrder = 9; g.add(bg, fg);
     g.scale.setScalar(0.01);
@@ -227,10 +233,11 @@
       if (c.t > 1.2) { disposeUnit(c.u); corpses.splice(i, 1); }
     }
   }
-  function addUnit(side, t, id, x, z) {
-    const T = UT[t], m = makeMesh(t, side), s = S[side];
+  function addUnit(side, t, id, x, z, w) {
+    w = w ?? side;
+    const T = UT[t], m = makeMesh(t, side, w), s = S[w];
     const maxhp = Math.round(T.hp * (1 + 0.25 * (s ? s.lv.armor : 0)));
-    const u = Object.assign({ id, side, t, T, x, z, y: groundAt(x, z), side2: Math.random() < 0.5 ? 1 : -1, jump: 0, hp: maxhp, maxhp, cd: 0, swing: 0, remote: pvp && side === foe, tx: x, tz: z, ph: Math.random() * 6 }, m);
+    const u = Object.assign({ id, side, w, t, T, x, z, y: groundAt(x, z), side2: Math.random() < 0.5 ? 1 : -1, jump: 0, hp: maxhp, maxhp, cd: 0, swing: 0, remote: (pvp && side === foe) || (coop && !host), tx: x, tz: z, ph: Math.random() * 6 }, m);
     units.push(u); return u;
   }
   function removeUnit(u, puff) {
@@ -242,7 +249,9 @@
 
   // ---------- 시작 / 다시 하기 ----------
   Wr.init = function (opts) {
-    pvp = !!opts.pvp; me = opts.who === 'jy' ? 1 : 0; foe = 1 - me; Wr.on = true;
+    pvp = !!opts.pvp && !opts.coop; coop = !!opts.coop; Wr.on = true;
+    me = coop ? 0 : opts.who === 'jy' ? 1 : 0; foe = 1 - me; myW = coop ? wOf(opts.who) : me;
+    host = !coop || !!G.Net.off; hostSeen = 0; coopT0 = performance.now();
     for (const s of [0, 1]) { const r = G.Bld.plan('castle', castleX(s), W.SZ / 2 - 5); r.ops.forEach(o => W.setBlock(o[0], o[1], o[2], o[3])); }
     // 성 앞 깃발
     for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 3), z = Math.round(c.z) + 9, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
@@ -252,48 +261,74 @@
       G.Net.on('warhit/', 'warhit/' + opts.who, d => { for (const [id, dmg] of d.h || []) { const u = units.find(v => v.id === id && v.side === me); if (u) hurt(u, dmg); } if (d.c) hurtCastle(me, d.c); });
       G.Net.on('warctl', 'warctl', d => { if (d.w !== opts.who && d.t === 'reset') { reset(false); G.toast('새 전쟁이 시작됐어요!'); } });
     }
+    if (coop) {
+      G.Net.on('coop/', 'coop/+/+', (d, rest) => {
+        const [, kind, from] = rest.split('/');
+        if (from === opts.who || (from !== 'jh' && from !== 'jy')) return;
+        if (kind === 'st') coopState(d, from);
+        else if (kind === 'cmd') coopCmd(d, from);
+      });
+    }
   };
   function reset(send) {
     while (units.length) removeUnit(units[0], false);
     shots.forEach(s => G.scene.remove(s.o)); shots = [];
     corpses.forEach(c => disposeUnit(c.u)); corpses = [];
-    S = [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
+    S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
+    if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
   }
-  Wr.restart = () => reset(true);
+  Wr.restart = () => { if (coop && !host) { coopSend({ c: 'reset' }); return; } reset(true); };
   Wr.spawnPoint = () => { const c = castleC(me); return { x: c.x + dirOf(me) * 10, z: c.z }; };
 
   // ---------- 명령 / 만들기 / 강화 ----------
-  Wr.canMake = (side, t) => UT[t].age <= S[side].lv.age && S[side].coins >= UT[t].cost && units.filter(u => u.side === side).length < CAP;
-  Wr.make = function (side, t) {
-    if (ended) return false;
-    const T = UT[t], s = S[side];
-    if (T.age > s.lv.age) { side === me && G.toast(T.n + '은 ' + AGES[T.age] + '가 되면 만들 수 있어요'); return false; }
-    if (units.filter(u => u.side === side).length >= CAP) { side === me && G.toast('병사가 너무 많아요 (최대 ' + CAP + '명)'); return false; }
-    if (s.coins < T.cost) { side === me && G.toast('돈이 ' + Math.ceil(T.cost - s.coins) + ' 모자라요'); return false; }
+  // 연합군: 방장을 찾는 동안(처음 3초)은 잠깐 기다려요
+  function notReady(w) { if (coop && !host && !hostSeen && w === myW) { G.toast('연합군 준비 중… 잠깐만요'); return true; } return false; }
+  // w: 돈 지갑 (보통은 편과 같아요. 연합군이면 진율이 지갑은 2)
+  Wr.canMake = (w, t) => UT[t].age <= S[w].lv.age && S[w].coins >= UT[t].cost && units.filter(u => u.w === w).length < CAP;
+  Wr.make = function (w, t) {
+    if (ended || !S[w]) return false;
+    if (notReady(w)) return false;
+    const T = UT[t], s = S[w], side = sideOfW(w), mine = w === myW;
+    if (T.age > s.lv.age) { mine && G.toast(T.n + '은 ' + AGES[T.age] + '가 되면 만들 수 있어요'); return false; }
+    if (units.filter(u => u.w === w).length >= CAP) { mine && G.toast('병사가 너무 많아요 (최대 ' + CAP + '명)'); return false; }
+    if (s.coins < T.cost) { mine && G.toast('돈이 ' + Math.ceil(T.cost - s.coins) + ' 모자라요'); return false; }
     s.coins -= T.cost;
+    if (coop && !host) { coopSend({ c: 'make', t }); return true; }
     const c = castleC(side);
-    addUnit(side, t, nid++, c.x + dirOf(side) * 7, c.z + (Math.random() - 0.5) * 14);
+    addUnit(side, t, nid++, c.x + dirOf(side) * 7, c.z + (Math.random() - 0.5) * 14, w);
     return true;
   };
-  Wr.upgrade = function (side, k) {
-    const s = S[side], U = UP[k], l = s.lv[k], cost = U.cost(l);
-    if (l >= U.max) { side === me && G.toast(U.n + '은 최고 단계예요'); return false; }
-    if (s.coins < cost) { side === me && G.toast('돈이 ' + Math.ceil(cost - s.coins) + ' 모자라요'); return false; }
+  Wr.upgrade = function (w, k) {
+    if (notReady(w)) return false;
+    const s = S[w], U = UP[k], l = s.lv[k], cost = U.cost(l), mine = w === myW;
+    if (l >= U.max) { mine && G.toast(U.n + '은 최고 단계예요'); return false; }
+    if (s.coins < cost) { mine && G.toast('돈이 ' + Math.ceil(cost - s.coins) + ' 모자라요'); return false; }
     s.coins -= cost; s.lv[k]++;
-    if (side === me) G.toast(k === 'age' ? AGES[s.lv.age] + '가 되었어요! 새 병사가 열렸어요' : U.n + ' ' + s.lv[k] + '단계!');
+    if (mine) G.toast(k === 'age' ? AGES[s.lv.age] + '가 되었어요! 새 병사가 열렸어요' : U.n + ' ' + s.lv[k] + '단계!');
+    if (coop && !host && mine) coopSend({ c: 'up', k });
     return true;
   };
-  Wr.order = function (side, o) { S[side].order = o; if (side === me) G.toast('모두 ' + ORD[o] + '!'); };
+  Wr.order = function (w, o) {
+    if (notReady(w)) return;
+    S[w].order = o;
+    if (w === myW) G.toast((coop ? '내 병사 모두 ' : '모두 ') + ORD[o] + '!');
+    if (coop && !host && w === myW) coopSend({ c: 'ord', o });
+  };
 
   // ---------- 싸우기 ----------
-  const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.side].lv.weapon);
-  function hurt(u, d) {
+  const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.w].lv.weapon);
+  function hurt(u, d, by) {
     if (!units.includes(u)) return;
     if (u.remote) { hitQ.h.push([u.id, Math.round(d)]); return; }
     u.hp -= d; u.flash = 0.12;
-    if (u.hp <= 0) { removeUnit(u, true); if (u.side !== me) S[me].coins += Math.round(u.T.cost * 0.3); }
+    if (u.hp <= 0) {
+      removeUnit(u, true);
+      const r = Math.round(u.T.cost * 0.3);
+      if (coop) { if (u.side === 1) { if (by === 0 || by === 2) S[by].coins += r; else { S[0].coins += r / 2; S[2].coins += r / 2; } } }
+      else if (u.side !== me) S[me].coins += r;
+    }
   }
   function hurtCastle(side, d) {
     if (ended) return;
@@ -319,12 +354,12 @@
       if (px * px + py * py + pz * pz < (u.T.big ? 1.3 : 0.8) ** 2) { best = u; bt = t; }
     }
     if (!best) return false;
-    hurt(best, 6 * (1 + 0.25 * S[me].lv.weapon)); best.swing = 0.2;
+    hurt(best, 6 * (1 + 0.25 * S[myW].lv.weapon), myW); best.swing = 0.2;
     return true;
   };
 
   function stepUnit(u, dt) {
-    const s = S[u.side], dir = dirOf(u.side);
+    const s = S[u.w], dir = dirOf(u.side);
     u.cd -= dt;
     // 가장 가까운 적
     let tgt = null, td = Math.max(u.T.rng + 6, 9);
@@ -365,8 +400,8 @@
     u.cd = u.T.cd; u.swing = 0.25;
     const d = dmgOf(u);
     if (u.T.shot) shoot(u, v.x, v.y + 1, v.z, u.T.shot);
-    if (u.T.splash) { for (const w of units.slice()) if (w.side !== u.side && Math.hypot(w.x - v.x, w.z - v.z) < u.T.splash) hurt(w, w === v ? d : d * 0.5); }
-    else hurt(v, d);
+    if (u.T.splash) { for (const w of units.slice()) if (w.side !== u.side && Math.hypot(w.x - v.x, w.z - v.z) < u.T.splash) hurt(w, w === v ? d : d * 0.5, u.w); }
+    else hurt(v, d, u.w);
   }
   // 성 화살탑: 가까운 적을 쏴요
   const castleCd = [0, 0];
@@ -407,10 +442,80 @@
   }
   Wr.waiting = () => pvp && performance.now() - foeSeen > 4000;
 
+  // ---------- 형제 연합군 ----------
+  function coopSend(o) { if (!G.Net.off) G.Net.pub('coop/cmd/' + G.Net.me(), o, false); }
+  const seenQ = q => { if (!q || coopSeen[q]) return true; coopSeen[q] = 1; return false; };
+  // 방장이 아닌 기기: 방장이 보낸 전쟁 모습을 그대로 받아요
+  function coopState(d, from) {
+    if ((d.q || 0) <= (stQ[from] || 0)) return; stQ[from] = d.q;
+    hostSeen = performance.now();
+    if (host) {
+      // 둘 다 방장이면 진율이 기기가 양보해요
+      if (G.Net.me() !== 'jy') return;
+      host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
+    }
+    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); }
+    (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
+    if (d.h) { S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
+    const seen = new Set();
+    for (const [id, t, x, z, hp, mx, sw, w] of d.u || []) {
+      if (!UT[t] || !S[w]) continue;
+      seen.add(id);
+      let u = units.find(v => v.id === id);
+      if (!u) u = addUnit(sideOfW(w), t, id, x, z, w);
+      u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
+    }
+    for (const u of units.slice()) if (!seen.has(u.id)) removeUnit(u, true);
+    if (S[1].hp <= 0) finish('win'); else if (S[0].hp <= 0) finish('lose');
+  }
+  // 방장 기기: 형제가 보낸 명령을 대신 해 줘요
+  function coopCmd(d, from) {
+    if (!host || seenQ(from + d.q)) return;
+    const w = wOf(from);
+    if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
+    else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
+    else if (d.c === 'ord' && ORD[d.o]) Wr.order(w, d.o);
+    else if (d.c === 'hit') { for (const [id, dmg] of d.h || []) { const u = units.find(v => v.id === id && v.side === 1); if (u) hurt(u, Math.min(40, +dmg || 0), w); } }
+    else if (d.c === 'reset') { reset(true); G.toast(G.Net.name(from) + '가 새 전쟁을 시작했어요!'); }
+  }
+  function coopTick(dt) {
+    const now = performance.now();
+    if (!host && (G.Net.off || (now - hostSeen > 3500 && now - coopT0 > 3000))) {
+      host = true;
+      const took = units.length > 0;
+      for (const u of units) { u.remote = false; u.x = u.tx; u.z = u.tz; }
+      if (took) G.toast(G.Net.name(G.Net.other(G.Net.me())) + '가 나가서 내가 이어서 해요');
+    }
+    sendT -= dt; if (sendT > 0) return; sendT = 0.2;
+    if (host) {
+      if (G.Net.off) return;
+      G.Net.pub('coop/st/' + G.Net.me(), {
+        m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
+        s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w])
+      }, false);
+    } else if (hitQ.h.length) { coopSend({ c: 'hit', h: hitQ.h }); hitQ = { h: [], c: 0 }; }
+  }
+  Wr.coopInfo = () => {
+    if (!coop) return '';
+    const o = G.Net.name(G.Net.other(G.Net.me())), duo = G.Net.peerOnline(G.Net.other(G.Net.me()));
+    if (G.Net.off) return '혼자 연합군 (함께하기는 GitHub 주소에서만 돼요)';
+    if (!host) return o + '와 연합군! · 내 병사는 ' + (myW === 2 ? '초록' : '파랑');
+    return duo ? o + '와 연합군! · 내 병사는 ' + (myW === 2 ? '초록' : '파랑') + ' · 컴퓨터가 1.5배 세요' : o + '가 전쟁 세상 → 형제 연합군으로 들어오길 기다리는 중 (혼자서도 할 수 있어요)';
+  };
+
   // ---------- 매 프레임 ----------
   Wr.update = function (dt, time) {
     if (!Wr.on || !S.length) return;
-    if (!ended) {
+    if (coop) coopTick(dt);
+    if (coop && !host) { /* 방장이 계산해요 */ }
+    else if (coop && !ended) {
+      const duo = G.Net.peerOnline(G.Net.other(G.Net.me()));
+      for (const w of [0, 1, 2]) if (w === 1 || w === myW || duo) S[w].coins += (4 + 3 * S[w].lv.mine) * dt * (w === 1 ? 0.9 * (duo ? 1.5 : 1) : 1);
+      ai(dt);
+      for (const u of units.slice()) if (!u.remote && units.includes(u)) stepUnit(u, dt);
+      castleDefense(0, dt); castleDefense(1, dt);
+    } else if (!ended) {
       for (const side of pvp ? [me] : [0, 1]) S[side].coins += (4 + 3 * S[side].lv.mine) * dt * (side === foe ? 0.9 : 1);
       if (!pvp) ai(dt);
       for (const u of units.slice()) if (!u.remote && units.includes(u)) stepUnit(u, dt);
@@ -443,4 +548,5 @@
     }
   };
   Wr.counts = () => [units.filter(u => u.side === 0).length, units.filter(u => u.side === 1).length];
+  Wr.myCount = () => units.filter(u => u.w === myW).length;
 })(window.G);

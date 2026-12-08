@@ -2,7 +2,7 @@
 (function (G) {
   const W = G.W;
   const R = 0.3, H = 1.7, EYE = 1.55, SPEED = 4.8, GRAV = 24, JUMP = 8;
-  const P = G.P = { x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0, fly: false, crouch: false };
+  const P = G.P = { lands: 0, bounceEv: 0, x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0, fly: false, crouch: false };
   const CH_H = 0.9, CH_EYE = 0.75;
   const hgt = () => P.crouch ? CH_H : H;
 
@@ -23,6 +23,14 @@
     P.y = y + 1;
     while (hit(P.x, P.y, P.z) && P.y < W.SY) P.y++;
   };
+  // 발밑(네 귀퉁이)에 이 블록이 있나요?
+  function onBlock(type) {
+    const y = Math.floor(P.y + 0.01) - 1;
+    for (const [ox, oz] of [[0, 0], [-R + 0.02, -R + 0.02], [R - 0.02, -R + 0.02], [-R + 0.02, R - 0.02], [R - 0.02, R - 0.02]])
+      if (W.get(Math.floor(P.x + ox), y, Math.floor(P.z + oz)) === type) return true;
+    return false;
+  }
+  P.onBlock = onBlock;
   P.eyeH = () => P.crouch ? CH_EYE : EYE;
   P.eye = () => ({ x: P.x, y: P.y + P.eyeH(), z: P.z });
   // 숙이기: 일어설 자리가 있을 때만 일어나요
@@ -52,10 +60,17 @@
     const ny = P.y + P.vy * dt;
     const wasGround = P.ground;
     P.ground = false;
+    let boing = 0;
     if (hit(P.x, ny, P.z)) {
-      if (P.vy < 0) { P.ground = true; const t = Math.floor(ny) + 1; if (!hit(P.x, t, P.z)) P.y = t; }
+      if (P.vy < 0) {
+        P.ground = true; const t = Math.floor(ny) + 1; if (!hit(P.x, t, P.z)) P.y = t;
+        if (!wasGround) P.lands++;
+        // 통통 블록: 숙이지 않았으면 하늘 높이 퐁! (떨어진 만큼 더 높이, 점프를 누르고 있으면 조금 더)
+        if (!P.crouch && !P.fly && onBlock(W.B.BOUNCE)) boing = Math.max(13, Math.min(19, -P.vy * 0.9)) + (inp.jump ? 3 : 0);
+      }
       else { const t = Math.floor(ny + hgt()) - hgt() - 1e-3; if (!hit(P.x, t, P.z)) P.y = t; }
       P.vy = 0;
+      if (boing) { P.vy = boing; P.ground = false; P.bounceEv = boing; }
     } else P.y = ny;
 
     let blocked = false;

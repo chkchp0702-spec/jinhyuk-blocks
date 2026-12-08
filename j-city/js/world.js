@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */ };
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
     { name: '잔디', t: [0, 1, 2] }, { name: '흙', t: [2, 2, 2] }, { name: '돌', t: [3, 3, 3] }, { name: '모래', t: [4, 4, 4] },
@@ -14,7 +14,8 @@ window.G = window.G || {};
     { name: '유리', t: [10, 10, 10] }, { name: '흰 벽', t: [11, 11, 11] }, { name: '지붕', t: [12, 12, 12] }, { name: '길', t: [13, 13, 13] },
     { name: '조약돌', t: [14, 14, 14] }, { name: '건초', t: [15, 15, 15] }, { name: '철판', t: [16, 16, 16] }, { name: '금', t: [17, 17, 17] },
     { name: '물', t: [18, 18, 18] }, { name: '밭', t: [19, 2, 2] }, { name: '수정', t: [20, 20, 20] },
-    { name: '출발 깃발', t: [21, 21, 21] }, { name: '도착 깃발', t: [22, 22, 22] }];
+    { name: '출발 깃발', t: [21, 21, 21] }, { name: '도착 깃발', t: [22, 22, 22] }, { name: '통통 블록', t: [23, 23, 23] },
+    ...['도', '레', '미', '파', '솔', '라', '시'].map((n, i) => ({ name: n + ' 소리 블록', t: [24 + i, 24 + i, 24 + i], note: i }))];
 
   let data = new Uint8Array(SX * SY * SZ);
   let edits = {};

@@ -40,6 +40,16 @@ window.G = window.G || {};
   T(21, p => each((x, y) => { const pole = x === 4 && y >= 2 && y <= 13, flag = x >= 5 && x <= 11 && y >= 2 && y <= 6 && (x - 5) <= (6 - Math.abs(y - 4)) * 2; const e = x === 0 || y === 0 || x === 15 || y === 15; p(x, y, pole ? 0x6b4423 : flag ? 0xffffff : e ? 0x1e7a32 : 0x2ecc55, flag || pole ? 0 : (rnd() - .5) * .12); }));
   T(22, p => each((x, y) => { const k = ((x >> 2) + (y >> 2)) % 2; p(x, y, k ? 0x1b1b1f : 0xf6f6f6, (rnd() - .5) * .06); }));
 
+  // 통통 블록: 말랑한 하늘색 젤리 + 위로 튀는 화살표
+  T(23, p => each((x, y) => { const e = x === 0 || y === 0 || x === 15 || y === 15, arrow = (y >= 3 && y <= 7 && Math.abs(x - 7.5) <= y - 2.5) || (y >= 7 && y <= 12 && x >= 6 && x <= 9); const hl = (x === 2 || x === 3) && y >= 2 && y <= 5; p(x, y, e ? 0x2a9bb8 : arrow ? 0xffffff : 0x5fd3ee, hl ? .35 : arrow || e ? 0 : (rnd() - .5) * .08); }));
+  // 도레미 소리 블록: 무지개 7색 + 음표
+  const NOTE_COL = [0xe74c3c, 0xf39c12, 0xf1c40f, 0x2ecc71, 0x3fa7f0, 0x3f5fd6, 0x9b59b6];
+  NOTE_COL.forEach((c, i) => T(24 + i, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15;
+    const head = (x - 5.5) ** 2 / 2.6 + (y - 11) ** 2 / 1.7 <= 1, stem = x === 7 && y >= 3 && y <= 11, flag = (y === 3 && x >= 7 && x <= 10) || (y === 4 && x >= 9 && x <= 11) || (y === 5 && x === 11);
+    p(x, y, head || stem || flag ? 0xffffff : c, head || stem || flag ? 0 : e ? -.3 : (rnd() - .5) * .08);
+  })));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

@@ -5,13 +5,13 @@
   const $ = id => document.getElementById(id);
   let started = false, paused = false, cityView = false, build = null, time = 0;
   // 세계: 'kingdom' 왕국 만들기 / 'creative' 창조 세상 / 'war' 전쟁 세상
-  let mode = null, pvp = false;
+  let mode = null, pvp = false, coop = false;
   const KEYS = { kingdom: 'jcity_v3', creative: 'jcity_w2' };
   const isK = () => mode === 'kingdom';
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(24).fill(0);
+  const inv = G.inv = new Array(32).fill(0);
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -27,7 +27,7 @@
     return n;
   }
   function init(w, m, opt) {
-    who = w; mode = m; pvp = !!(opt && opt.pvp);
+    who = w; mode = m; pvp = !!(opt && opt.pvp); coop = !!(opt && opt.coop);
     W.configure(m); W.generate();
     document.body.dataset.mode = m;
     G.home = m === 'kingdom' ? townCenter(w) : m === 'creative' ? { x: W.SX / 2 + (w === 'jy' ? 6 : -6), z: W.SZ / 2 } : { x: 30, z: W.SZ / 2 };
@@ -44,10 +44,10 @@
       G.Net.load(save.net);
     } else { for (const k in START) inv[k] = START[k]; P.spawn(); }
     if (m !== 'kingdom') { C.t = 60; C.blds = save && save.blds || []; }
-    if (m === 'war') { G.War.init({ pvp, who: w }); const sp = G.War.spawnPoint(); P.spawn(sp.x, sp.z); P.yaw = w === 'jy' ? Math.PI / 2 : -Math.PI / 2; }
+    if (m === 'war') { G.War.init({ pvp, coop, who: w }); const sp = G.War.spawnPoint(); P.spawn(sp.x, sp.z + (coop && w === 'jy' ? 3 : 0)); P.yaw = w === 'jy' && !coop ? Math.PI / 2 : -Math.PI / 2; }
     try { localStorage.setItem('jc-who', w); } catch (e) { }
     G.Fun.init(w, m);
-    G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : 'w3/');
+    G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
   G.queueOps = ops => { for (const o of ops) queue.push(o); };
@@ -69,7 +69,7 @@
   const scene = G.scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fd3ff);
   scene.fog = new THREE.Fog(0x8fd3ff, 30, 85);
-  const cam = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
+  const cam = G.cam = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
   cam.rotation.order = 'YXZ';
   const amb = new THREE.AmbientLight(0xffffff, 0.65), sunL = new THREE.DirectionalLight(0xffffff, 0.6);
   sunL.position.set(1, 2, 0.6); scene.add(amb, sunL);
@@ -180,7 +180,7 @@
   const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = mode === 'creative' ? PLACEABLE.concat([B.START, B.FINISH]) : PLACEABLE;
+    barList = mode === 'creative' ? PLACEABLE.concat([B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
@@ -245,7 +245,7 @@
     { o: B.PLANK, n: 4, need: { [B.LOG]: 1 } }, { o: B.BRICK, n: 2, need: { [B.STONE]: 2 } }, { o: B.COBBLE, n: 2, need: { [B.STONE]: 1 } },
     { o: B.ROAD, n: 4, need: { [B.STONE]: 1 } }, { o: B.GLASS, n: 1, need: { [B.SAND]: 2 } }, { o: B.WALL, n: 4, need: { [B.SAND]: 1, [B.STONE]: 1 } },
     { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
-    { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }];
+    { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
@@ -400,7 +400,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.mySide(), n - 1); }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -512,7 +512,7 @@
     started = true; paused = false; $('start').hidden = true; $('menu').hidden = true;
     C.s = C.stats(); if (isK()) C.syncWalkers(); renderBar(); updateHud();
     if (mode === 'creative') G.toast('창조 세상! 블록이 무한이에요. 마음대로 만들어요');
-    else if (mode === 'war') G.toast(pvp ? '형제 대결! 병사를 만들고 상대 성을 무너뜨려요' : '컴퓨터와 전쟁! 병사를 만들고 상대 성을 무너뜨려요');
+    else if (mode === 'war') G.toast(coop ? '형제 연합군! 둘이 같은 편이에요. 돈은 각자, 성은 하나! 센 컴퓨터 성을 같이 무너뜨려요' : pvp ? '형제 대결! 병사를 만들고 상대 성을 무너뜨려요' : '컴퓨터와 전쟁! 병사를 만들고 상대 성을 무너뜨려요');
     else if (G.migrated) G.toast('예전에 만든 마을을 큰 세상의 ' + G.Net.name(who) + ' 마을 자리로 옮겼어요!');
     else if (!save && isK()) G.toast('먼저 나무를 캐서 통나무를 모으고, [짓기]에서 집을 지어요!');
     if (!document.body.classList.contains('touch')) tryLock();
@@ -524,7 +524,7 @@
   showStart();
   document.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { who = b.dataset.who; try { localStorage.setItem('jc-who', who); } catch (e) { } showStart(); }));
   $('whoChange').addEventListener('click', () => { who = null; $('who').hidden = false; $('worlds').hidden = true; });
-  document.querySelectorAll('[data-world]').forEach(b => b.addEventListener('click', () => { init(who, b.dataset.world, { pvp: b.dataset.pvp === '1' }); begin(); }));
+  document.querySelectorAll('[data-world]').forEach(b => b.addEventListener('click', () => { init(who, b.dataset.world, { pvp: b.dataset.pvp === '1', coop: b.dataset.pvp === '2' }); begin(); }));
   $('toWorlds').addEventListener('click', () => { doSave(); location.reload(); });
   // 마을 오가기
   function goTown(w) {
@@ -691,7 +691,7 @@
   // ---------- 전쟁 화면 ----------
   const WR = G.War;
   function warPanel() {
-    const me = WR.mySide(), st = WR.S()[me];
+    const st = WR.S()[WR.myWallet()];
     const html = WR.UT.map((T, i) => {
       const lock = T.age > st.lv.age;
       return `<button class="wu${lock ? ' lock' : ''}${!lock && st.coins >= T.cost ? '' : ' poor'}" data-u="${i}"><b>${T.n}</b><small>${lock ? WR.AGES[T.age] : T.cost + '원'}</small></button>`;
@@ -700,7 +700,7 @@
     document.querySelectorAll('.wo').forEach(b => b.classList.toggle('on', b.dataset.o === st.order));
   }
   function warUp() {
-    const st = WR.S()[WR.mySide()];
+    const st = WR.S()[WR.myWallet()];
     const html = Object.entries(WR.UP).map(([k, U]) => {
       const l = st.lv[k], max = l >= U.max, c = U.cost(l);
       const lvTxt = k === 'age' ? WR.AGES[l] : l + '단계';
@@ -708,17 +708,18 @@
     }).join('');
     if ($('warUpList').dataset.h !== html) { $('warUpList').innerHTML = html; $('warUpList').dataset.h = html; }
   }
-  $('warUnits').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; e.stopPropagation(); WR.make(WR.mySide(), +b.dataset.u); warPanel(); });
-  document.querySelectorAll('.wo').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); WR.order(WR.mySide(), b.dataset.o); warPanel(); }));
+  $('warUnits').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; e.stopPropagation(); WR.make(WR.myWallet(), +b.dataset.u); warPanel(); });
+  document.querySelectorAll('.wo').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); WR.order(WR.myWallet(), b.dataset.o); warPanel(); }));
   $('warUpBtn').addEventListener('click', e => { e.stopPropagation(); $('warUp').hidden = false; warUp(); });
   $('warUpClose').addEventListener('click', () => { $('warUp').hidden = true; });
-  $('warUpList').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (!b) return; WR.upgrade(WR.mySide(), b.dataset.up); warUp(); warPanel(); });
+  $('warUpList').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (!b) return; WR.upgrade(WR.myWallet(), b.dataset.up); warUp(); warPanel(); });
   G.warHud = function () {
-    const me = WR.mySide(), S = WR.S(), st = S[me], en = S[1 - me], [c0, c1] = WR.counts();
-    const bar = (hp) => `<i style="width:${Math.max(0, hp / 15)}%"></i>`;
-    $('warMe').innerHTML = `<span>내 성 ${Math.ceil(st.hp)}</span><div class="hb me">${bar(st.hp)}</div>`;
-    $('warEn').innerHTML = `<span>${WR.pvp() ? G.Net.name(G.Net.other(who)) : '컴퓨터'} 성 ${Math.ceil(en.hp)}</span><div class="hb en">${bar(en.hp)}</div>`;
-    $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · 병사 ${me ? c1 : c0} : ${me ? c0 : c1}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '');
+    const me = WR.mySide(), S = WR.S(), my = S[me], st = S[WR.myWallet()], en = S[1 - me], [c0, c1] = WR.counts();
+    const bar = (hp, side) => `<i style="width:${Math.max(0, hp / WR.maxHp(side) * 100)}%"></i>`;
+    $('warMe').innerHTML = `<span>${WR.coop() ? '우리 성' : '내 성'} ${Math.ceil(my.hp)}</span><div class="hb me">${bar(my.hp, me)}</div>`;
+    $('warEn').innerHTML = `<span>${WR.pvp() ? G.Net.name(G.Net.other(who)) : '컴퓨터'} 성 ${Math.ceil(en.hp)}</span><div class="hb en">${bar(en.hp, 1 - me)}</div>`;
+    const cnt = WR.coop() ? `내 병사 ${WR.myCount()} · 우리 편 ${c0} : ${c1}` : `병사 ${me ? c1 : c0} : ${me ? c0 : c1}`;
+    $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · ${cnt}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '') + (WR.coop() ? `<small class="wait">🤝 ${WR.coopInfo()}</small>` : '');
     warPanel();
     if (!$('warUp').hidden) warUp();
   };

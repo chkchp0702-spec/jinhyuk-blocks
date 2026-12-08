@@ -1,0 +1,49 @@
+// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시. 파일 없이 브라우저가 직접 소리를 만들어요
+// 메뉴에서 끌 수 있어요 (jc-mute)
+(function (G) {
+  let ctx = null, master = null, muted = false;
+  try { muted = localStorage.getItem('jc-mute') === '1'; } catch (e) { }
+  function ac() {
+    if (muted) return null;
+    if (!ctx) {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+      try { ctx = new A(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); } catch (e) { ctx = null; return null; }
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+    return ctx;
+  }
+  // 휴대폰은 처음 화면을 누를 때 소리를 깨워야 해요
+  const wake = () => { if (!muted) ac(); };
+  addEventListener('pointerdown', wake, { passive: true }); addEventListener('keydown', wake);
+
+  function tone(freq, t0, dur, type, vol, to) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + (t0 || 0);
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // 도레미파솔라시 (4옥타브)
+  const NOTE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88];
+  const S = G.Snd = {
+    NAMES: ['도', '레', '미', '파', '솔', '라', '시'],
+    COLORS: [0xe74c3c, 0xf39c12, 0xf1c40f, 0x2ecc71, 0x3fa7f0, 0x3f5fd6, 0x9b59b6],
+    // 실로폰처럼 맑은 소리
+    note(i, vol) { const f = NOTE[i] || NOTE[0], v = (vol ?? 1) * 0.32; tone(f, 0, 0.9, 'triangle', v); tone(f * 2, 0, 0.35, 'sine', v * 0.35); tone(f * 3, 0, 0.12, 'sine', v * 0.12); },
+    boing() { tone(170, 0, 0.22, 'sine', 0.28, 560); tone(340, 0.02, 0.16, 'triangle', 0.08, 900); },
+    splash() {
+      const c = ac(); if (!c) return;
+      const n = c.sampleRate * 0.25 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5);
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = b; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; g.gain.value = 0.5;
+      s.connect(f); f.connect(g); g.connect(master); s.start();
+    },
+    bite() { tone(880, 0, 0.09, 'square', 0.08); tone(1175, 0.11, 0.12, 'square', 0.08); },
+    yay() { [0, 2, 4].forEach((k, i) => tone(NOTE[k] * 2, i * 0.09, 0.3, 'triangle', 0.22)); tone(NOTE[0] * 4, 0.27, 0.5, 'triangle', 0.22); },
+    oops() { tone(330, 0, 0.18, 'triangle', 0.2, 200); },
+    muted: () => muted,
+    setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
+  };
+})(window.G);

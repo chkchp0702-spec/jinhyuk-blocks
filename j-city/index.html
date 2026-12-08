@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = 'd29e2977b7';
+{ const JCV = 'c63051ebb4';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -89,6 +89,7 @@ body.touch .slot em{display:none}
 <div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bChat">채팅</button></div>
 <div id="ctimer" hidden></div>
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
+<button id="bFish" hidden>🎣 낚시</button>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="selname"></div><div id="bar"></div></div>
 
 <style>
@@ -180,10 +181,10 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
       <div class="wcards">
         <div class="wc k"><b>1. 왕국 만들기</b><small>내 마을을 왕국으로 키워요. 밤에는 몬스터!</small><button class="big" data-world="kingdom">들어가기</button></div>
         <div class="wc c"><b>2. 창조 세상</b><small>끝없는 평지 · 블록 무한 · 둘이 함께 마음대로 만들기</small><button class="big" data-world="creative">들어가기</button></div>
-        <div class="wc w"><b>3. 전쟁 세상</b><small>돈으로 병사를 만들고 발전시켜 상대 성을 무너뜨려요</small><div class="two"><button class="big" data-world="war" data-pvp="0">컴퓨터랑</button><button class="big" data-world="war" data-pvp="1">형제 대결</button></div></div>
+        <div class="wc w"><b>3. 전쟁 세상</b><small>돈으로 병사를 만들고 발전시켜 상대 성을 무너뜨려요</small><div class="two"><button class="big" data-world="war" data-pvp="0">컴퓨터랑</button><button class="big" data-world="war" data-pvp="1">형제 대결</button><button class="big" data-world="war" data-pvp="2">🤝 연합군</button></div></div>
       </div>
     </div>
-    <div class="ver">J-City v8 · 세 개의 세계 · 채팅 · 함께하기 · 자동 저장</div>
+    <div class="ver">J-City v9 · 세 개의 세계 · 소리 블록 · 낚시 · 형제 연합군 · 자동 저장</div>
   </div>
 </div>
 <div class="ov" id="menu" hidden>
@@ -194,6 +195,8 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
     <button class="sub" id="toWorlds">다른 세계로 가기</button>
     <button class="sub" id="goHome">우리 마을로 가기</button>
     <button class="sub" id="goFriend">친구 마을 구경 가기</button>
+    <button class="sub" id="songRoad">🎹 "나비야" 소리 길 깔기</button>
+    <button class="sub" id="soundBtn">🔊 소리 켜짐</button>
     <button class="sub" id="reset">새 세상 만들기</button>
   </div>
 </div>
@@ -202,7 +205,7 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
 <div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button id="warUpBtn">강화·발전</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
-<div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
+<div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
 <div class="ov" id="warEnd" hidden><div class="box"><h1 id="warEndT" style="font-size:32px"></h1><p>다시 한 번 싸워 볼까요?</p><button class="big" id="warAgain">다시 하기</button></div></div>
 <div class="ov" id="stage" hidden>
   <div class="box">
@@ -266,10 +269,15 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
 #ctimer.win{background:#2f7d2a}#ctimer.bad{background:#a8423a}
 #ctx{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd166;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #b9824a;z-index:4}
 #ctx[hidden]{display:none}
+#bFish{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#7fd3f0;color:#123a4a;font-size:19px;box-shadow:0 4px 0 #3d8fb0;z-index:4}
+#bFish[hidden]{display:none}#bFish.wait{background:#d9eef5;color:#335}#bFish.bite{background:#ff5a4a;color:#fff;box-shadow:0 4px 0 #a8302a;font-size:22px;animation:bite .25s infinite alternate}
+@keyframes bite{to{transform:translateX(-50%) scale(1.08)}}
+#giftDex .gh small{font-size:12px;opacity:.7;margin-left:4px}.dex{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.fd{background:#f3e6cf;border-radius:9px;padding:4px 5px;font-size:12px;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:5px}.fd i{width:10px;height:10px;border-radius:50%;flex:none}.fd b{margin-left:auto;font-weight:400;color:#b9824a}.fd.no{opacity:.5}
+body:not([data-mode=creative]) #songRoad{display:none}
 body[data-mode=war] #bGift,body[data-mode=war] #giftBox{display:none!important}
 @media (orientation:landscape) and (max-height:520px){
   #trHint{font-size:11px;padding:2px 7px}#giftN{top:-5px;right:-5px;min-width:16px;height:16px;font-size:11px;line-height:16px}
-  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}
+  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}#bFish{bottom:52px;height:42px;font-size:16px}
 }
 </style>
 <div id="rot">휴대폰을 가로로 돌리면 더 넓게 할 수 있어요</div>
@@ -282,7 +290,7 @@ body[data-mode=war] #bGift,body[data-mode=war] #giftBox{display:none!important}
 .wc b{font-weight:400;font-size:19px}.wc small{font-size:13px;line-height:1.3;opacity:.95;flex:1}
 .wc.k{background:#3f8f3a}.wc.c{background:#2f7d9a}.wc.w{background:#a8423a}
 .wc .big{height:44px;font-size:17px;background:rgba(255,255,255,.95);color:#3b2414;box-shadow:0 4px 0 rgba(0,0,0,.25)}
-.wc .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.wc .two .big{font-size:15px}
+.wc .two{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}.wc .two .big{font-size:14px;padding-left:4px;padding-right:4px}
 #bChat{background:#5a6b8c}
 #chatLog{position:fixed;left:max(8px,env(safe-area-inset-left));top:38%;display:flex;flex-direction:column;gap:4px;pointer-events:none;max-width:60vw}
 .cl{background:rgba(255,248,236,.94);border-radius:10px;padding:3px 10px;font-size:15px;transition:opacity 1s;box-shadow:0 2px 0 rgba(0,0,0,.15);word-break:break-all}
@@ -322,18 +330,19 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=d29e2977b7"></script>
-<script src="js/world.js?v=d29e2977b7"></script>
-<script src="js/player.js?v=d29e2977b7"></script>
-<script src="js/buildings.js?v=d29e2977b7"></script>
-<script src="js/city.js?v=d29e2977b7"></script>
-<script src="js/monsters.js?v=d29e2977b7"></script>
-<script src="js/net.js?v=d29e2977b7"></script>
-<script src="js/war.js?v=d29e2977b7"></script>
-<script src="js/fx.js?v=d29e2977b7"></script>
-<script src="js/nature.js?v=d29e2977b7"></script>
-<script src="js/fun.js?v=d29e2977b7"></script>
-<script src="js/game.js?v=d29e2977b7"></script>
+<script src="js/textures.js?v=c63051ebb4"></script>
+<script src="js/world.js?v=c63051ebb4"></script>
+<script src="js/player.js?v=c63051ebb4"></script>
+<script src="js/buildings.js?v=c63051ebb4"></script>
+<script src="js/city.js?v=c63051ebb4"></script>
+<script src="js/monsters.js?v=c63051ebb4"></script>
+<script src="js/net.js?v=c63051ebb4"></script>
+<script src="js/war.js?v=c63051ebb4"></script>
+<script src="js/fx.js?v=c63051ebb4"></script>
+<script src="js/nature.js?v=c63051ebb4"></script>
+<script src="js/sound.js?v=c63051ebb4"></script>
+<script src="js/fun.js?v=c63051ebb4"></script>
+<script src="js/game.js?v=c63051ebb4"></script>
 
 </body>
 </html>

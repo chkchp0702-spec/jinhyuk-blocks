@@ -1,4 +1,5 @@
 // J-City — 새 놀이: 강아지 친구 · 선물 상자 우편함 · 점프 코스 시계 · 보물 찾기 · 금 왕관
+//           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감
 (function (G) {
   const W = G.W, P = G.P, C = G.City, B = W.B, INFO = W.INFO;
   const $ = id => document.getElementById(id);
@@ -150,11 +151,12 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
     if (g.k === 'heart') return { id: g.id, from: g.from, k: 'heart' };
+    if (g.k === 'f') return { id: g.id, from: g.from, k: 'f', f: Math.max(0, Math.min(7, g.f | 0)) };
     return { id: g.id, from: g.from, k: 'fw' };
   }
   F.onGift = function (d) {
@@ -162,23 +164,33 @@
     let n = 0;
     for (const g of d.list) {
       if (!g || typeof g.id !== 'string' || seen[g.id]) continue;
-      if ((mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
+      if (g.k !== 'f' && (mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
       seen[g.id] = 1; mail.push(clean(Object.assign({}, g, { from: d.from }))); n++;
     }
     if (n) { giftSave(); badge(); G.toast('🎁 ' + name(d.from) + '가 선물 상자를 ' + (n > 1 ? n + '개 ' : '') + '보냈어요! [선물]을 눌러 열어요'); }
   };
   function badge() { const b = $('giftN'); if (b) { b.textContent = mail.length; b.hidden = !mail.length; } }
-  const what = g => g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
+  const what = g => g.k === 'f' ? FISH[g.f].e + ' ' + FISH[g.f].n + ' 1마리' : g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
   function sendOptions() {
-    if (mode === 'creative') return [{ k: 'fw', t: '🎆 불꽃놀이 상자', s: '열면 하늘에 폭죽이 펑펑!' }, { k: 'heart', t: '💖 하트 상자', s: '열면 하트가 퐁퐁!' }];
-    const a = [{ k: 'c', n: 10, t: '코인 10', s: '가진 코인 ' + Math.floor(C.coins) }, { k: 'c', n: 50, t: '코인 50', s: '한 상자에 50까지' }];
+    const fs = [];
+    FISH.forEach((f, i) => { if (fishData && fishData.c[i] > 0) fs.push({ k: 'f', f: i, t: f.e + ' ' + f.n + ' 1마리', s: '가진 것 ' + fishData.c[i] + '마리' }); });
+    if (mode === 'creative') return [{ k: 'fw', t: '🎆 불꽃놀이 상자', s: '열면 하늘에 폭죽이 펑펑!' }, { k: 'heart', t: '💖 하트 상자', s: '열면 하트가 퐁퐁!' }].concat(fs);
+    const a = fs.length ? fs.slice() : [];
+    a.push({ k: 'c', n: 10, t: '코인 10', s: '가진 코인 ' + Math.floor(C.coins) }, { k: 'c', n: 50, t: '코인 50', s: '한 상자에 50까지' });
     for (const b of OKB) if (G.inv[b] > 0) a.push({ k: 'b', b, n: Math.min(5, G.inv[b]), t: INFO[b].name + ' ' + Math.min(5, G.inv[b]) + '개', s: '가진 것 ' + G.inv[b] });
     return a;
+  }
+  function renderDex() {
+    if (!fishData) return '';
+    return `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
+      ? `<span class="fd" title="${f.n}"><i style="background:#${f.c.toString(16).padStart(6, '0')}"></i>${f.n}<b>${fishData.c[i]}</b></span>`
+      : `<span class="fd no">❓ ???</span>`).join('') + '</div>';
   }
   function renderGift() {
     $('giftMail').innerHTML = mail.length
       ? mail.map((g, i) => `<button class="card gm" data-open="${i}"><b>🎁 ${name(g.from)}의 선물</b><small>눌러서 열어요!</small><em>열기</em></button>`).join('')
       : `<p class="gh">받은 상자가 없어요</p>`;
+    $('giftDex').innerHTML = renderDex();
     const opts = sendOptions();
     $('giftTo').textContent = name(other()) + '에게 보내기 (주기만 해요)';
     $('giftSend').innerHTML = opts.map((o, i) => {
@@ -192,7 +204,8 @@
     if (G.Net.off) { G.toast('여기서는 함께하기가 안 돼서 선물을 보낼 수 없어요'); return; }
     if (o.k === 'c') { if (C.coins < o.n) { G.toast('코인이 ' + Math.ceil(o.n - C.coins) + ' 모자라요'); return; } C.coins -= o.n; }
     if (o.k === 'b') { const n = Math.min(o.n, G.inv[o.b]); if (n <= 0) { G.toast(INFO[o.b].name + '이 없어요'); return; } G.inv[o.b] -= n; o = Object.assign({}, o, { n }); }
-    const g = { id: who + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k: o.k, n: o.n, b: o.b, ts: Date.now() };
+    if (o.k === 'f') { if (!(fishData.c[o.f] > 0)) { G.toast('그 물고기가 없어요'); return; } fishData.c[o.f]--; fishSave(); }
+    const g = { id: who + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k: o.k, n: o.n, b: o.b, f: o.f, ts: Date.now() };
     out.push(g); out = out.slice(-8); giftSave(); pubOut(); outT = 30;
     G.FX.pop(P.x, P.y + 1.2, P.z, 0xffd166, 18, 3);
     G.toast('🎁 ' + what(g) + ' 상자를 ' + name(other()) + ' 우편함에 쏙! ' + (G.Net.peerOnline(other()) ? '' : '(' + name(other()) + '가 들어오면 받아요)'));
@@ -203,6 +216,7 @@
     mail.splice(i, 1); giftSave(); badge();
     if (g.k === 'c') C.coins += g.n;
     if (g.k === 'b') G.inv[g.b] += g.n;
+    if (g.k === 'f') { const isNew = addFish(g.f, 1); if (isNew) G.toastOnce('fishgift', '도감에 새 물고기가 생겼어요!', 5); }
     if (g.k === 'heart') { for (let k = 0; k < 6; k++) setTimeout(() => G.FX.pop(P.x + (Math.random() - .5) * 3, P.y + 1.5 + Math.random() * 2, P.z + (Math.random() - .5) * 3, 0xff6fa8, 16, 3), k * 200); }
     else G.FX.fireworks(P.x, P.y + 3, P.z, g.k === 'fw' ? 10 : 5);
     G.toast('🎁 펑! ' + name(g.from) + '가 보낸 ' + what(g) + (g.k === 'c' || g.k === 'b' ? '를 받았어요!' : '!'));
@@ -215,6 +229,11 @@
     const s = e.target.closest('[data-send]'); if (s && F._opts) sendGift(F._opts[+s.dataset.send]);
   });
   $('ctx').addEventListener('click', e => { e.stopPropagation(); givebone(); });
+  $('bFish').addEventListener('click', e => { e.stopPropagation(); F.fishPress(); });
+  $('songRoad').addEventListener('click', e => { e.stopPropagation(); $('resume').click(); F.songRoad(); });
+  const sndLabel = () => { $('soundBtn').textContent = G.Snd.muted() ? '🔇 소리 꺼짐 (눌러서 켜기)' : '🔊 소리 켜짐 (눌러서 끄기)'; };
+  $('soundBtn').addEventListener('click', e => { e.stopPropagation(); G.Snd.setMuted(!G.Snd.muted()); sndLabel(); });
+  sndLabel();
 
   // ================= 점프 코스 시계 (창조) =================
   let course = null, recs = {}, showT = 0;
@@ -323,11 +342,173 @@
     el.innerHTML = `🗺 보물 ${left}개 · ${word} <i style="transform:rotate(${deg}deg)">⬆</i>`;
   }
 
+
+  // ================= 통통 블록 · 도레미 소리 블록 =================
+  const SN = () => G.Snd;
+  const isNote = v => v >= B.NOTE && v <= B.NOTE + 6;
+  let noteKey = null, noteLands = 0;
+  const peerNote = {};
+  // 발밑(가운데 → 네 귀퉁이)의 소리 블록
+  function noteUnder(x, y, z, r) {
+    const yy = Math.floor(y + 0.01) - 1;
+    for (const [ox, oz] of [[0, 0], [-r, -r], [r, -r], [-r, r], [r, r]]) {
+      const bx2 = Math.floor(x + ox), bz2 = Math.floor(z + oz), v = W.get(bx2, yy, bz2);
+      if (isNote(v)) return { key: bx2 + ',' + yy + ',' + bz2, n: v - B.NOTE, x: bx2 + 0.5, y: yy + 1, z: bz2 + 0.5 };
+    }
+    return null;
+  }
+  function ding(h, vol) {
+    SN().note(h.n, vol);
+    G.FX.pop(h.x, h.y + 0.1, h.z, SN().COLORS[h.n], vol < 1 ? 5 : 8, 1.6);
+  }
+  function soundTick(dt, o) {
+    if (P.bounceEv) {
+      P.bounceEv = 0; SN().boing(); G.FX.pop(P.x, P.y + 0.1, P.z, 0x5fd3ee, 10, 2.2);
+      G.toastOnce('boing', '🪀 통통! 높이 튀어 올라요. [숙이기]를 하고 내려오면 멈춰요', 90);
+    }
+    if (o.cityView) return;
+    // 내가 밟은 소리 블록
+    const h = (P.ground && !P.fly) ? noteUnder(P.x, P.y, P.z, 0.27) : null;
+    if (h && (h.key !== noteKey || P.lands !== noteLands)) {
+      ding(h, 1);
+      if (!course) { timerText(`🎵 <b>${SN().NAMES[h.n]}</b>`, 'ready'); showT = 1.2; }
+      G.toastOnce('note', '🎹 소리 블록! 밟으면 도레미 소리가 나요. 메뉴 → "나비야 소리 길 깔기"도 해 봐요', 120);
+    }
+    noteKey = h ? h.key : null; noteLands = P.lands;
+    // 형제가 밟는 소리 블록도 내 화면에서 들려요 (가까우면)
+    for (const w in G.Net.peers) {
+      const p = G.Net.peers[w];
+      if (!p.mesh || !p.mesh.visible || Math.hypot(p.x - P.x, p.z - P.z) > 28) { peerNote[w] = null; continue; }
+      const ph = noteUnder(p.tx ?? p.x, p.ty ?? p.y, p.tz ?? p.z, 0.2);
+      if (ph && ph.key !== peerNote[w]) ding(ph, 0.6);
+      peerNote[w] = ph ? ph.key : null;
+    }
+  }
+  // '나비야' 소리 길: 내 앞으로 쭉 깔아요 (창조 세상)
+  const SONG = [[4, 2, 2, 3, 1, 1, 0, 1, 2, 3, 4, 4, 4], [4, 2, 2, 2, 3, 1, 1, 1, 0, 2, 4, 4, 2, 2, 2]];
+  const SHEET = '솔미미 파레레 도레미파 솔솔솔 · 솔미미미 파레레레 도미솔솔 미미미';
+  F.songRoad = function () {
+    if (mode !== 'creative') { G.toast('"나비야" 소리 길은 창조 세상에서 깔 수 있어요'); return; }
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const dx = Math.abs(fx) >= Math.abs(fz) ? Math.sign(fx) : 0, dz = dx ? 0 : Math.sign(fz);
+    const list = SONG[0].concat([-1, -1], SONG[1]);
+    let x = Math.floor(P.x) + dx * 2, z = Math.floor(P.z) + dz * 2, n = 0;
+    for (const k of list) {
+      if (k >= 0 && x > 0 && z > 0 && x < W.SX - 1 && z < W.SZ - 1) {
+        const y = W.topSolid(x, z);
+        if (y >= 1 && y < W.SY - 2) { W.setBlock(x, y, z, B.NOTE + k); G.Net.edit(x, y, z, B.NOTE + k); n++; }
+      }
+      x += dx; z += dz;
+    }
+    if (!n) { G.toast('여기는 길을 깔 자리가 없어요'); return; }
+    G.FX.sparkle(Math.floor(P.x) + dx * 2, W.topSolid(Math.floor(P.x) + dx * 2, Math.floor(P.z) + dz * 2) + 1, Math.floor(P.z) + dz * 2, 2, 2);
+    SN().yay();
+    timerText('🎹 나비야 악보: <small>' + SHEET + '</small>', 'ready'); showT = 12;
+    G.toast('🎹 "나비야" 소리 길을 깔았어요! 앞으로 한 칸씩 걸어가 봐요');
+    G.ui.queueSave();
+  };
+
+  // ================= 낚시와 물고기 도감 (왕국·창조) =================
+  const FISH = [
+    { n: '붕어', e: '🐟', c: 0x9a8f5a }, { n: '금붕어', e: '🐠', c: 0xff8a2a }, { n: '메기', e: '🐟', c: 0x5b5b66 }, { n: '연어', e: '🐟', c: 0xf08070 },
+    { n: '복어', e: '🐡', c: 0xf2d16b }, { n: '무지개송어', e: '🐟', c: 0x7fc8a9 }, { n: '파랑 열대어', e: '🐠', c: 0x3fa7f0 }, { n: '황금 잉어', e: '🐟', c: 0xf2c230 }];
+  F.FISH = FISH;
+  let fishData = null, fish = null, fishBtnT = 0, flying = [];
+  const fishLoad = () => { const d = ls.get('jc-fish-' + who) || {}; fishData = { c: (d.c || []).slice(0, 8), d: (d.d || []).slice(0, 8) }; for (let i = 0; i < 8; i++) { fishData.c[i] = fishData.c[i] | 0; fishData.d[i] = fishData.d[i] ? 1 : 0; } };
+  const fishSave = () => ls.set('jc-fish-' + who, fishData);
+  const dexN = () => fishData ? fishData.d.reduce((a, b) => a + b, 0) : 0;
+  function addFish(i, n) {
+    const isNew = !fishData.d[i];
+    fishData.c[i] += n; fishData.d[i] = 1; fishSave();
+    return isNew;
+  }
+  function fishMesh(c) {
+    const g = new THREE.Group(), m = L(c), w = new THREE.MeshBasicMaterial({ color: 0xffffff }), k = new THREE.MeshBasicMaterial({ color: 0x111111 });
+    g.add(bx(0.18, 0.3, 0.5, m, 0, 0, 0), bx(0.06, 0.26, 0.18, m, 0, 0, -0.32), bx(0.2, 0.08, 0.08, w, 0, 0.06, 0.18), bx(0.21, 0.04, 0.04, k, 0, 0.06, 0.19), bx(0.04, 0.12, 0.2, m, 0, 0.19, -0.02));
+    G.scene.add(g); return g;
+  }
+  let bobber = null, line = null;
+  function gear() {
+    if (bobber) return;
+    bobber = new THREE.Group();
+    bobber.add(bx(0.2, 0.12, 0.2, L(0xe74c3c), 0, 0.08, 0), bx(0.2, 0.1, 0.2, new THREE.MeshLambertMaterial({ color: 0xffffff }), 0, -0.03, 0), bx(0.04, 0.12, 0.04, L(0x333333), 0, 0.2, 0));
+    const ex = textSprite('❗ 톡!', 1.1); ex.position.y = 0.8; bobber.add(ex); bobber.userData.ex = ex;
+    G.scene.add(bobber);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+    line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf6f0e0 })); line.frustumCulled = false; G.scene.add(line);
+  }
+  // 바라보는 곳의 물 (물 위가 비어 있어야 해요)
+  function waterSpot() {
+    if (!G.cam) return null;
+    const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
+    const h = W.raycast(P.eye(), d, 12, true);
+    if (!h || W.get(h.x, h.y, h.z) !== B.WATER) return null;
+    let y = h.y; while (W.get(h.x, y + 1, h.z) === B.WATER && y < W.SY - 1) y++;
+    if (W.get(h.x, y + 1, h.z)) return null;
+    return { x: h.x + 0.5, y: y + 0.92, z: h.z + 0.5 };
+  }
+  function fishBtn(text, cls) { const b = $('bFish'); if (b.dataset.t !== text + cls) { b.innerHTML = text; b.className = cls || ''; b.dataset.t = text + cls; } b.hidden = false; }
+  function stopFish(msg) { fish = null; if (bobber) { bobber.visible = false; line.visible = false; } if (msg) G.toast(msg); }
+  function cast(sp) {
+    gear();
+    fish = { st: 'wait', x: sp.x, y: sp.y, z: sp.z, t: 1.8 + Math.random() * 3.5, px: P.x, pz: P.z };
+    bobber.position.set(sp.x, sp.y, sp.z); bobber.visible = true; bobber.userData.ex.visible = false; line.visible = true;
+    SN().splash(); G.FX.pop(sp.x, sp.y, sp.z, 0xbfe6f7, 8, 1.5);
+    G.toastOnce('fish', '🎣 찌가 물에 떴어요! 기다렸다가 "❗"가 뜨면 [톡!]을 눌러요', 120);
+  }
+  function reel() {
+    if (fish.st === 'bite') {
+      const i = Math.random() * FISH.length | 0, f = FISH[i], isNew = addFish(i, 1);
+      if (mode === 'kingdom') { C.coins += 5; G.ui.updateHud(); }
+      const g = fishMesh(f.c); g.position.set(fish.x, fish.y, fish.z);
+      flying.push({ g, sx: fish.x, sy: fish.y, sz: fish.z, t: 0 });
+      SN().yay();
+      const n = dexN();
+      G.toast(`${f.e} ${f.n}${'를'} 잡았다!` + (isNew ? ` 새 물고기! 도감 ${n}/8` : ` (${fishData.c[i]}마리)`) + (mode === 'kingdom' ? ' · 코인 +5' : '') + (isNew && n === 8 ? ' 🎉 도감 완성!' : ''));
+      if (isNew && n === 8) G.FX.fireworks(P.x, P.y + 4, P.z, 10);
+      stopFish();
+    } else { SN().oops(); stopFish('앗, 너무 빨리 당겼어요! 물고기가 놀랐어요. 다시 던져요'); }
+  }
+  F.fishPress = function () {
+    if (fish) { reel(); return; }
+    const sp = waterSpot();
+    if (sp) cast(sp); else G.toast('🎣 물을 바라보고 [낚시]를 눌러요');
+  };
+  function fishTick(dt, o) {
+    // 잡은 물고기가 폴짝 날아와요
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const f = flying[i]; f.t += dt / 0.75; const k = Math.min(1, f.t);
+      f.g.position.set(f.sx + (P.x - f.sx) * k, f.sy + (P.y + 1.3 - f.sy) * k + Math.sin(k * Math.PI) * 2.2, f.sz + (P.z - f.sz) * k);
+      f.g.rotation.x = k * 9; f.g.rotation.y = time * 6;
+      if (f.t >= 1) { G.FX.pop(P.x, P.y + 1.3, P.z, 0xffe27a, 12, 2); G.scene.remove(f.g); flying.splice(i, 1); }
+    }
+    const b = $('bFish');
+    if (mode === 'war' || o.cityView || !$('ctx').hidden) { b.hidden = true; if (fish && o.cityView) stopFish(); return; }
+    if (fish) {
+      if (Math.hypot(P.x - fish.px, P.z - fish.pz) > 4 || P.fly) { stopFish('낚싯줄을 걷었어요'); b.hidden = true; return; }
+      fish.t -= dt;
+      const bob = fish.st === 'bite' ? -0.14 + Math.sin(time * 30) * 0.05 : Math.sin(time * 3) * 0.04;
+      bobber.position.set(fish.x, fish.y + bob, fish.z);
+      if (fish.st === 'wait' && fish.t <= 0) { fish.st = 'bite'; fish.t = 1.5; bobber.userData.ex.visible = true; SN().bite(); G.FX.pop(fish.x, fish.y, fish.z, 0xffffff, 6, 1.2); }
+      else if (fish.st === 'bite' && fish.t <= 0) { SN().oops(); stopFish('물고기가 도망갔어요~ 다시 던져요'); b.hidden = true; return; }
+      // 낚싯줄: 내 오른손 앞 → 찌
+      const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
+      const e = P.eye(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), a = line.geometry.attributes.position.array;
+      a[0] = e.x + d.x * 0.8 + rx * 0.35; a[1] = e.y + d.y * 0.8 - 0.25; a[2] = e.z + d.z * 0.8 + rz * 0.35;
+      a[3] = fish.x; a[4] = fish.y + bob + 0.25; a[5] = fish.z; line.geometry.attributes.position.needsUpdate = true;
+      fishBtn(fish.st === 'bite' ? '❗ 지금 톡!' : '🎣 기다려요…', fish.st === 'bite' ? 'bite' : 'wait');
+      return;
+    }
+    fishBtnT -= dt; if (fishBtnT > 0) return; fishBtnT = 0.2;
+    if (waterSpot()) fishBtn('🎣 낚시', ''); else b.hidden = true;
+  }
+
   // ================= 시작 · 매 프레임 =================
   F.init = function (w, m) {
     who = w; mode = m;
     recs = ls.get('jc-course-' + who) || {};
     if (m !== 'war') { giftLoad(); badge(); }
+    fishLoad();
     petInit();
   };
   F.update = function (dt, o) {
@@ -335,6 +516,7 @@
     time += dt;
     if (mode === 'kingdom') { petTick(dt, o); treasureTick(dt, o); }
     courseTick(dt, o);
+    if (mode !== 'war') { soundTick(dt, o); fishTick(dt, o); }
     if (mode !== 'war') { outT -= dt; if (outT <= 0) { outT = 45; pubOut(); } }
     // 왕관: 도시 보기의 내 캐릭터 · 친구 캐릭터
     wearCrown(G.meModel, F.hasCrown());
