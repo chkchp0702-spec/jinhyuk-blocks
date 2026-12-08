@@ -112,8 +112,30 @@
     for (let i = 0; i < Math.min(budget, want.length); i++) rebuild(want[i][1]);
   }
   // 하늘: 해, 달, 별, 구름
-  const sun = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0xfff1a8, fog: false }));
-  const moon = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: 0xeef3ff, fog: false }));
+  // 해: 둥근 빛 원판 + 둘레 빛무리 / 달: 크레이터 무늬 + 은은한 빛무리 (캔버스로 그려요)
+  function skyTex(draw) { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); }
+  const sunTex = skyTex(x => {
+    let g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.3, 'rgba(255,246,190,1)'); g.addColorStop(0.36, 'rgba(255,222,120,0.75)');
+    g.addColorStop(0.55, 'rgba(255,200,90,0.25)'); g.addColorStop(1, 'rgba(255,190,80,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  });
+  const moonTex = skyTex(x => {
+    let g = x.createRadialGradient(64, 64, 20, 64, 64, 64);
+    g.addColorStop(0, 'rgba(200,220,255,0.35)'); g.addColorStop(1, 'rgba(200,220,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.save(); x.beginPath(); x.arc(64, 64, 30, 0, Math.PI * 2); x.clip();
+    g = x.createRadialGradient(56, 54, 4, 64, 64, 32); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d7deef');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    for (const [cx, cy, r] of [[52, 52, 7], [74, 60, 5], [62, 78, 8], [80, 44, 3.5], [46, 70, 4], [70, 84, 3]]) {
+      x.fillStyle = 'rgba(150,160,190,0.55)'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.5)'; x.beginPath(); x.arc(cx + r * 0.25, cy + r * 0.25, r * 0.7, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(170,180,205,0.5)'; x.beginPath(); x.arc(cx - r * 0.15, cy - r * 0.15, r * 0.65, 0, Math.PI * 2); x.fill();
+    }
+    x.restore();
+  });
+  const sun = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const moon = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, depthWrite: false, fog: false }));
   scene.add(sun, moon);
   const starG = new THREE.BufferGeometry(), sp = [];
   for (let i = 0; i < 400; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 1.3 + 0.15; sp.push(Math.cos(a) * Math.cos(b) * 180, Math.sin(b) * 180, Math.sin(a) * Math.cos(b) * 180); }
@@ -121,7 +143,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -319,6 +341,10 @@
   function bolt() {
     if (!(C.s && C.s.skill)) { G.toast('마법탑을 지으면 번개를 쓸 수 있어요'); return; }
     if (boltCd > 0) { G.toast('번개 충전 중… ' + Math.ceil(boltCd) + '초'); return; }
+    // 번개 줄기: 몬스터마다 하늘에서 꽝! (없으면 둘레에 세 번)
+    const tg = M.list.map(m => [m.x, m.y + 0.5, m.z]);
+    if (!tg.length) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = 7 + Math.random() * 7, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; tg.push([x, W.topSolid(x | 0, z | 0) + 1, z]); }
+    G.Nature.strike(tg);
     const n = M.lightning(); boltCd = 45;
     const f = $('flash'); f.style.background = 'rgba(255,255,255,.85)'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 250);
     G.toast(n ? '번개! 몬스터 ' + n + '마리를 한 번에 물리쳤어요!' : '번개! 지금은 몬스터가 없어요');
@@ -558,7 +584,7 @@
   }
 
   // ---------- 낮과 밤 ----------
-  const SKY_D = new THREE.Color(0x8fd3ff), SKY_N = new THREE.Color(0x0d1633), SKY_E = new THREE.Color(0xff9e6b), sky = new THREE.Color();
+  const FLASH_C = new THREE.Color(0xe8f2ff), SKY_D = new THREE.Color(0x8fd3ff), SKY_N = new THREE.Color(0x0d1633), SKY_E = new THREE.Color(0xff9e6b), sky = new THREE.Color();
   function light(t) {
     if (t < DAY - 20) return 1;
     if (t < DAY) return 1 - (t - (DAY - 20)) / 20 * 0.62;
@@ -608,11 +634,13 @@
 
     // 하늘과 빛
     const L = light(C.t);
-    matS.color.setScalar(L); matW.color.setScalar(L);
+    const LF = L + G.Nature.flash * 0.7; // 번개 칠 때 세상이 번쩍
+    matS.color.setScalar(LF); matW.color.setScalar(LF);
     amb.intensity = 0.3 + 0.4 * L; sunL.intensity = 0.1 + 0.55 * L;
     sky.copy(SKY_N).lerp(SKY_D, (L - 0.38) / 0.62);
     const dusk = Math.max(0, 1 - Math.abs(C.t - (DAY - 8)) / 18) + Math.max(0, 1 - Math.abs(C.t - (DAY + NIGHT - 5)) / 12);
     if (dusk > 0) sky.lerp(SKY_E, Math.min(0.55, dusk * 0.55));
+    if (G.Nature.flash > 0) sky.lerp(FLASH_C, G.Nature.flash * 0.75);
     scene.fog.color.copy(sky);
     scene.fog.near = cityView ? cvc.h + 40 : 40; scene.fog.far = cityView ? cvc.h * 2.6 + 90 : 100;
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
@@ -630,6 +658,7 @@
     stars.position.copy(cam.position);
     me.visible = cityView; if (cityView) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
     G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
+    G.Nature.update(dt, { cam, sky, L, time, cityView, me: P, night: nightU.value });
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;

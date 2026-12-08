@@ -5,8 +5,16 @@
   const L = c => new THREE.MeshLambertMaterial({ color: c });
   const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
   const EYE = new THREE.MeshBasicMaterial({ color: 0x111111 }), GLOW = new THREE.MeshBasicMaterial({ color: 0xffe066, fog: false });
+  // 말랑한 젤리 슬라임: 살짝 비치고 윗부분에 반짝 빛 (재질 하나를 모두 같이 써요)
+  const jc = document.createElement('canvas'); jc.width = jc.height = 32;
+  { const x = jc.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 32);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e4e4e4'); g.addColorStop(1, '#b8b8b8'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    x.fillStyle = 'rgba(255,255,255,0.95)'; x.fillRect(4, 4, 8, 4); x.fillRect(4, 8, 4, 4); x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(14, 4, 3, 3); }
+  const jT = new THREE.CanvasTexture(jc); jT.magFilter = THREE.NearestFilter;
+  const JELLY = new THREE.MeshLambertMaterial({ color: 0x55d36b, map: jT, transparent: true, opacity: 0.84, emissive: 0x0d3a14 });
+  const KJELLY = new THREE.MeshLambertMaterial({ color: 0x3fc25a, map: jT, transparent: true, opacity: 0.88, emissive: 0x0b3312 });
   const TYPES = {
-    slime: { hp: 3, spd: 2.1, r: 0.5, coin: 2, make() { const g = new THREE.Group(); g.add(box(0.9, 0.8, 0.9, L(0x55d36b), 0, 0.4, 0), box(0.16, 0.16, 0.05, EYE, -0.2, 0.55, 0.46), box(0.16, 0.16, 0.05, EYE, 0.2, 0.55, 0.46)); return g; } },
+    slime: { hp: 3, spd: 2.1, r: 0.5, coin: 2, make() { const g = new THREE.Group(); g.add(box(0.9, 0.8, 0.9, JELLY, 0, 0.4, 0), box(0.16, 0.16, 0.05, EYE, -0.2, 0.55, 0.46), box(0.16, 0.16, 0.05, EYE, 0.2, 0.55, 0.46)); return g; } },
     bat: { hp: 2, spd: 3.3, r: 0.45, coin: 2, fly: true, make() { const g = new THREE.Group(), m = L(0x5b4a7a); g.add(box(0.45, 0.4, 0.4, m, 0, 0, 0), box(0.1, 0.1, 0.05, GLOW, -0.1, 0.05, 0.21), box(0.1, 0.1, 0.05, GLOW, 0.1, 0.05, 0.21)); const a = box(0.6, 0.06, 0.35, m, -0.5, 0, 0), b = box(0.6, 0.06, 0.35, m, 0.5, 0, 0); g.add(a, b); g.userData.wings = [a, b]; return g; } },
     golem: { hp: 8, spd: 1.35, r: 0.8, coin: 6, smash: true, make() { const g = new THREE.Group(), m = L(0x7f8c8d); g.add(box(1.1, 1.1, 0.7, m, 0, 1.2, 0), box(0.7, 0.6, 0.6, m, 0, 2.05, 0), box(0.35, 1.1, 0.35, m, -0.75, 1.05, 0), box(0.35, 1.1, 0.35, m, 0.75, 1.05, 0), box(0.4, 0.7, 0.4, m, -0.3, 0.35, 0), box(0.4, 0.7, 0.4, m, 0.3, 0.35, 0), box(0.14, 0.1, 0.05, GLOW, -0.15, 2.1, 0.31), box(0.14, 0.1, 0.05, GLOW, 0.15, 2.1, 0.31)); return g; } }
   };
@@ -14,7 +22,7 @@
   const GOLD = L(0xf2c230), JEWEL = new THREE.MeshBasicMaterial({ color: 0xff4d6d });
   TYPES.king = { hp: 24, spd: 1.25, r: 1.3, coin: 40, king: true, make() {
     const g = new THREE.Group();
-    g.add(box(2.6, 2.2, 2.6, L(0x3fc25a), 0, 1.1, 0), box(1.9, 1.5, 0.1, L(0x7be08c), 0, 1.25, 1.31));
+    g.add(box(2.6, 2.2, 2.6, KJELLY, 0, 1.1, 0), box(1.9, 1.5, 0.1, L(0x7be08c), 0, 1.25, 1.31));
     g.add(box(0.36, 0.36, 0.08, EYE, -0.55, 1.5, 1.37), box(0.36, 0.36, 0.08, EYE, 0.55, 1.5, 1.37), box(0.7, 0.14, 0.08, EYE, 0, 0.95, 1.37));
     g.add(box(1.5, 0.3, 1.5, GOLD, 0, 2.35, 0));
     for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6], [0, 0.66], [0, -0.66]]) g.add(box(0.26, 0.36, 0.26, GOLD, x, 2.66, z));
@@ -78,6 +86,7 @@
     G.scene.remove(m.g); M.list.splice(M.list.indexOf(m), 1);
     const green = m.t === 'slime' || m.t === 'mini' || m.t === 'king';
     puff(m.x, m.y + 0.6, m.z, green ? 0x55d36b : m.t === 'bat' ? 0x8a6fb5 : 0xb0b8bd, m.t === 'king' ? 24 : 8);
+    if (G.FX) { G.FX.pop(m.x, m.y + 0.8, m.z, 0xffe066, m.t === 'king' ? 40 : 14, m.t === 'king' ? 7 : 4); G.FX.pop(m.x, m.y + 0.8, m.z, 0xffffff, 6, 3); } // 쓰러질 때 별이 팡!
     if (reward) { C.coins += m.T.coin; M.kills++; }
     if (m === M.king) {
       M.king = null;

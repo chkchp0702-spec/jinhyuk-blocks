@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '47e97faae5';
+{ const JCV = 'd29e2977b7';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -322,17 +322,18 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=47e97faae5"></script>
-<script src="js/world.js?v=47e97faae5"></script>
-<script src="js/player.js?v=47e97faae5"></script>
-<script src="js/buildings.js?v=47e97faae5"></script>
-<script src="js/city.js?v=47e97faae5"></script>
-<script src="js/monsters.js?v=47e97faae5"></script>
-<script src="js/net.js?v=47e97faae5"></script>
-<script src="js/war.js?v=47e97faae5"></script>
-<script src="js/fx.js?v=47e97faae5"></script>
-<script src="js/fun.js?v=47e97faae5"></script>
-<script src="js/game.js?v=47e97faae5"></script>
+<script src="js/textures.js?v=d29e2977b7"></script>
+<script src="js/world.js?v=d29e2977b7"></script>
+<script src="js/player.js?v=d29e2977b7"></script>
+<script src="js/buildings.js?v=d29e2977b7"></script>
+<script src="js/city.js?v=d29e2977b7"></script>
+<script src="js/monsters.js?v=d29e2977b7"></script>
+<script src="js/net.js?v=d29e2977b7"></script>
+<script src="js/war.js?v=d29e2977b7"></script>
+<script src="js/fx.js?v=d29e2977b7"></script>
+<script src="js/nature.js?v=d29e2977b7"></script>
+<script src="js/fun.js?v=d29e2977b7"></script>
+<script src="js/game.js?v=d29e2977b7"></script>
 
 </body>
 </html>
