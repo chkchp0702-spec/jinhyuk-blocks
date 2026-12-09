@@ -6,9 +6,9 @@
    ③ 횃불 빛 속에 먼지 알갱이가 천천히 반짝이며 내려옴.
    얼음 방은 웅덩이 대신 먼지만. 그리기: 웅덩이 Mesh 1 + 물방울 Points 1 + 먼지 Points 1 = +3 (미궁 안에서만).
    PointLight 없음. 미궁 규칙·함정·저장 그대로. */
-const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, drops=[], sndT=0; const U={uTime:TIME};
+const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drops=[], sndT=0; const U={uTime:TIME};
   const PER=k=>2.4+(k*0.37)%1.4;          /* 웅덩이마다 물방울 주기(초) — 셰이더와 같은 식 */
-  function clear(){ [pud,drp,dust].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=null; grp=null; drops=[]; }
+  function clear(){ [pud,drp,dust,fall].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=fall=null; grp=null; drops=[]; }
   function build(){ clear(); grp=DG.grp; const F=DG.plan.floors[DG.f]; const ice=F.k==="ice"; const cx=DGX, cz=dgZ(DG.f);
     let sd=(DG.plan.day|0)*31+DG.f*977+7; const r=()=>{ sd=(sd*16807)%2147483647; return (sd&0xffff)/65536; };
     const glow=new THREE.Color(DG_THEME[F.realm]?DG_THEME[F.realm].glow:0xffaa55);
@@ -67,6 +67,44 @@ const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, drops=[], sndT=
           " vec3 c=mix(vec3(.6,.82,1.),vec3(1.),smoothstep(.3,0.,length(q+vec2(.08,.1))));",
           " gl_FragColor=vec4(c,a*vA*.95); }"].join("\n")}));
       drp.frustumCulled=false; drp.renderOrder=6; drp.userData.noLod=true; scene.add(drp); }
+    /* ④ v239: 벽 틈 물줄기 — 옆벽 기둥 사이 틈에서 물이 졸졸 흘러내려 젖은 짙은 띠를 만들고, 바닥에 닿는 자리엔 작은 물거품·물결. Mesh 1개(+1). */
+    if(!ice){ const zs=[]; for(let z=cz-DG_D/2+12;z<cz+DG_D/2-8;z+=12) zs.push(z);
+      const L=[]; const ns=Math.min(HIGH()?4:3,zs.length); for(let i=0;i<ns;i++){ const zi=zs.splice(Math.floor(r()*zs.length),1)[0]; L.push({s:(i%2)?1:-1,z:zi+(r()*2-1)*2.2}); }
+      L.push({n:1,x:cx-13-r()*3},{n:1,x:cx+13+r()*3});                       /* 북쪽 벽(정면으로 보이는 벽) 둘 — 문(포털) 양옆 */
+      const NF=L.length, fp=new Float32Array(NF*8*3), fq=new Float32Array(NF*8*2), fk=new Float32Array(NF*8*2), fi=[];
+      L.forEach((o,i)=>{ const top=6.4+r()*1.8, hw=1.3+r()*.4, sd=r()*10, b=i*8;
+        /* 옆벽은 비스듬히 보여 폭이 줄어 보임 → 더 넓게 */
+        const W2=o.n?hw*1.05:hw*1.5; const P3=(a,y)=>o.n?[o.x+a*W2,y,cz-DG_D/2+.06]:[cx+o.s*(DG_W/2-.05),y,o.z+a*W2];
+        [[-1,0],[1,0],[1,1],[-1,1]].forEach((c,k)=>{ fp.set(P3(c[0],c[1]*top),(b+k)*3); fq.set([c[0],c[1]],(b+k)*2); fk.set([0,sd],(b+k)*2); });
+        const fx=o.n?o.x:cx+o.s*(DG_W/2-.9), fz=o.n?cz-DG_D/2+.9:o.z; [[-1,-1],[1,-1],[1,1],[-1,1]].forEach((c,k)=>{ fp.set([fx+c[0]*1.25,.07,fz+c[1]*1.25],(b+4+k)*3); fq.set(c,(b+4+k)*2); fk.set([1,sd],(b+4+k)*2); });
+        fi.push(b,b+1,b+2,b,b+2,b+3, b+4,b+6,b+5,b+4,b+7,b+6); });
+      const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(fp,3)); g.setAttribute("q",new THREE.BufferAttribute(fq,2)); g.setAttribute("fk",new THREE.BufferAttribute(fk,2)); g.setIndex(fi);
+      fall=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:Object.assign({uG:{value:glow}},U),transparent:true,depthWrite:false,side:THREE.DoubleSide,
+        vertexShader:"attribute vec2 q; attribute vec2 fk; varying vec2 vQ; varying vec2 vK; void main(){ vQ=q; vK=fk; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+        fragmentShader:[
+          "uniform float uTime; uniform vec3 uG; varying vec2 vQ; varying vec2 vK;",
+          "float h(float n){ return fract(sin(n)*43758.5453); }",
+          "void main(){ vec3 c; float a; float sd=vK.y;",
+          " if(vK.x<.5){ float v=vQ.y; float u=vQ.x;",
+          "  float wig=sin(v*7.+sd)*.12+sin(v*15.+sd*2.)*.05;",                               // 물줄기가 벽 따라 살짝 구불
+          "  float ww=mix(1.,.45,v); float wet=smoothstep(ww,ww*.35,abs(u-wig*.6))*smoothstep(1.,.93,v);",   // 젖은 띠(아래로 갈수록 넓게)
+          "  float cw=mix(.34,.18,v); float du=abs(u-wig); float core=smoothstep(cw,cw*.25,du)*smoothstep(1.,.95,v);",
+          "  float fl=fract(v*3.2+uTime*1.9+sd)*.6+fract(v*7.1+uTime*3.3+sd*1.7)*.4; float st=smoothstep(.45,.95,fl);",  // 흘러내리는 물빛 줄무늬
+          "  float gl=pow(max(0.,sin(v*26.+uTime*9.+u*4.+sd)),8.);",
+          "  float crack=smoothstep(.12,0.,abs(u-wig))*smoothstep(.9,.99,v)*smoothstep(1.,.985,v);",
+          "  c=vec3(.05,.06,.09); a=wet*.38;",
+          "  vec3 wc=mix(vec3(.62,.82,1.),uG,.2); float rim2=smoothstep(cw*.25,cw,du)*core; c=mix(c,wc*(.75+st*.8)+vec3(1.)*gl*.8+vec3(.9,.97,1.)*rim2*.5,core); a=max(a,core*(.72+st*.25+gl*.3));",
+          "  c=mix(c,vec3(.02),crack); a=max(a,crack*.85);",
+          "  a*=smoothstep(0.,.03,v);",
+          " } else { float L=length(vQ); if(L>1.) discard;",
+          "  float r1=fract(uTime*.9+sd), r2=fract(uTime*.9+sd+.5);",
+          "  float ring=smoothstep(.07,0.,abs(L-r1*.95))*(1.-r1)+smoothstep(.07,0.,abs(L-r2*.95))*(1.-r2);",   // 퍼지는 물결
+          "  float an=atan(vQ.y,vQ.x); float fo=smoothstep(.38,.1,L+.06*sin(an*5.+uTime*6.+sd))*(.6+.4*sin(an*9.-uTime*8.));",   // 떨어지는 자리 물거품
+          "  float pool=smoothstep(1.,.6,L);",
+          "  c=vec3(.05,.07,.11)+vec3(.8,.92,1.)*(ring*.9+fo*.9); a=pool*.4+ring*.45+fo*.55;",
+          " }",
+          " gl_FragColor=vec4(c,clamp(a,0.,.92)); }"].join("\n")}));
+      fall.frustumCulled=false; fall.renderOrder=2; fall.userData.noLod=true; fall.userData.noOutline=true; scene.add(fall); }
     /* ③ 먼지 알갱이 */
     const m=ECO()?36:(HIGH()?80:54), fp=new Float32Array(m*3), fs=new Float32Array(m*4);
     for(let i=0;i<m;i++){ fp.set([cx+(r()*2-1)*(DG_W/2-1.5),0,cz+(r()*2-1)*(DG_D/2-2)],i*3); fs.set([r(),r(),r(),r()],i*4); }
