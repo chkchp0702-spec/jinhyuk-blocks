@@ -119,6 +119,7 @@ window.G = window.G || {};
     dome.position.copy(cam.position);
     domeU.hor.value.copy(o.sky);
     tc.copy(SKY_TOP_N).lerp(SKY_TOP_D, Math.max(0, Math.min(1, (o.L - 0.38) / 0.62)));
+    if (G.Weather && G.Weather.dark > 0) tc.lerp(o.sky, G.Weather.dark * 0.6);
     domeU.top.value.copy(tc);
     domeU.dusk.value = Math.min(1, o.dusk);
     domeU.night.value = Math.max(0, Math.min(1, (0.8 - o.L) / 0.42));
@@ -130,6 +131,7 @@ window.G = window.G || {};
       cloudMesh.position.set(Math.floor((cam.position.x - off) / CT) * CT + off - CT, 0, Math.floor(cam.position.z / CT) * CT - CT);
       tc.setRGB(1, 1, 1).lerp(CL_N, domeU.night.value * 0.85);
       if (o.dusk > 0) tc.lerp(CL_E, Math.min(0.6, o.dusk * 0.6));
+      if (G.Weather && G.Weather.dark > 0) tc.multiplyScalar(1 - G.Weather.dark * 0.4); // 비구름은 회색으로
       cloudMat.color.copy(tc);
     }
     // 그림자

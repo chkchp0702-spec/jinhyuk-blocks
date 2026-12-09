@@ -143,7 +143,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -584,7 +584,7 @@
   }
 
   // ---------- 낮과 밤 ----------
-  const FLASH_C = new THREE.Color(0xe8f2ff), SKY_D = new THREE.Color(0x8fd3ff), SKY_N = new THREE.Color(0x0d1633), SKY_E = new THREE.Color(0xff9e6b), sky = new THREE.Color();
+  const FLASH_C = new THREE.Color(0xe8f2ff), SKY_D = new THREE.Color(0x8fd3ff), SKY_N = new THREE.Color(0x0d1633), SKY_E = new THREE.Color(0xff9e6b), RAIN_C = new THREE.Color(), sky = new THREE.Color();
   function light(t) {
     if (t < DAY - 20) return 1;
     if (t < DAY) return 1 - (t - (DAY - 20)) / 20 * 0.62;
@@ -634,15 +634,17 @@
 
     // 하늘과 빛
     const L = light(C.t);
-    const LF = L + G.Nature.flash * 0.7; // 번개 칠 때 세상이 번쩍
+    const WD = G.Weather.dark; // 비·눈 올 땐 살짝 어둑하게
+    const LF = L * (1 - WD * 0.28) + G.Nature.flash * 0.7; // 번개 칠 때 세상이 번쩍
     matS.color.setScalar(LF); matW.color.setScalar(LF);
     amb.intensity = 0.3 + 0.4 * L; sunL.intensity = 0.1 + 0.55 * L;
     sky.copy(SKY_N).lerp(SKY_D, (L - 0.38) / 0.62);
     const dusk = Math.max(0, 1 - Math.abs(C.t - (DAY - 8)) / 18) + Math.max(0, 1 - Math.abs(C.t - (DAY + NIGHT - 5)) / 12);
     if (dusk > 0) sky.lerp(SKY_E, Math.min(0.55, dusk * 0.55));
+    if (WD > 0) sky.lerp(RAIN_C.setScalar(0.62 * Math.min(1, L + 0.1)), WD * 0.55);
     if (G.Nature.flash > 0) sky.lerp(FLASH_C, G.Nature.flash * 0.75);
     scene.fog.color.copy(sky);
-    scene.fog.near = cityView ? cvc.h + 40 : 40; scene.fog.far = cityView ? cvc.h * 2.6 + 90 : 100;
+    scene.fog.near = (cityView ? cvc.h + 40 : 40) * (1 - WD * 0.3); scene.fog.far = (cityView ? cvc.h * 2.6 + 90 : 100) * (1 - WD * 0.25);
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
     nightU.value = isK() ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0;
@@ -659,6 +661,8 @@
     me.visible = cityView; if (cityView) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
     G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
     G.Nature.update(dt, { cam, sky, L, time, cityView, me: P, night: nightU.value });
+    G.Weather.update(dt, { cam, L, time, cityView, on: started });
+    G.Life.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD, kingdom: isK() });
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;
