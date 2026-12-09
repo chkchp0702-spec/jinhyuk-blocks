@@ -1,0 +1,77 @@
+<script>
+/* ================= v236: 미궁 천장 물방울·먼지 + 바닥 물웅덩이 반짝 (모습만) =================
+   미궁 층마다
+   ① 바닥 여기저기 모양이 제각각인 작은 물웅덩이 — 짙게 젖은 색, 물빛 반짝이가 천천히 흐름,
+   ② 천장에서 물방울이 똑 떨어져 웅덩이에 닿으면 동그란 물결 고리가 퍼지고 하얀 물보라가 번쩍(가까우면 「똑」 작은 소리),
+   ③ 횃불 빛 속에 먼지 알갱이가 천천히 반짝이며 내려옴.
+   얼음 방은 웅덩이 대신 먼지만. 그리기: 웅덩이 Mesh 1 + 물방울 Points 1 + 먼지 Points 1 = +3 (미궁 안에서만).
+   PointLight 없음. 미궁 규칙·함정·저장 그대로. */
+const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, drops=[], sndT=0; const U={uTime:TIME};
+  const PER=k=>2.4+(k*0.37)%1.4;          /* 웅덩이마다 물방울 주기(초) — 셰이더와 같은 식 */
+  function clear(){ [pud,drp,dust].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=null; grp=null; drops=[]; }
+  function build(){ clear(); grp=DG.grp; const F=DG.plan.floors[DG.f]; const ice=F.k==="ice"; const cx=DGX, cz=dgZ(DG.f);
+    let sd=(DG.plan.day|0)*31+DG.f*977+7; const r=()=>{ sd=(sd*16807)%2147483647; return (sd&0xffff)/65536; };
+    const glow=new THREE.Color(DG_THEME[F.realm]?DG_THEME[F.realm].glow:0xffaa55);
+    /* ① 웅덩이 */
+    const n=ice?0:(HIGH()?9:7);
+    if(n){ const pos=new Float32Array(n*12), q=new Float32Array(n*8), s=new Float32Array(n*4*2), idx=[];
+      for(let i=0;i<n;i++){ const x=cx+(r()*2-1)*(DG_W/2-4.5), z=cz+(r()*2-1)*(DG_D/2-7), R=1.7+r()*1.2, ex=.75+r()*.5, ang=r()*3.14;
+        const ca=Math.cos(ang), sa=Math.sin(ang);
+        [[-1,-1],[1,-1],[1,1],[-1,1]].forEach((c,k)=>{ const o=i*4+k, lx=c[0]*R*ex, lz=c[1]*R; pos.set([x+lx*ca-lz*sa,.05,z+lx*sa+lz*ca],o*3); q.set(c,o*2); s.set([i*1.913,i],o*2); });
+        const b=i*4; idx.push(b,b+2,b+1,b,b+3,b+2); drops.push({x,z,k:i,ph:(i*1.913)%1}); }
+      const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.setAttribute("q",new THREE.BufferAttribute(q,2)); g.setAttribute("sd",new THREE.BufferAttribute(s,2)); g.setIndex(idx);
+      pud=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:Object.assign({uG:{value:glow}},U),transparent:true,depthWrite:false,
+        vertexShader:"attribute vec2 q; attribute vec2 sd; uniform float uTime; varying vec2 vQ; varying vec2 vS; varying float vR; void main(){ vQ=q; vS=sd; float P=2.4+mod(sd.y*.37,1.4); vR=fract(uTime/P+fract(sd.x)); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+        fragmentShader:[
+          "uniform float uTime; uniform vec3 uG; varying vec2 vQ; varying vec2 vS; varying float vR;",
+          "void main(){ float L=length(vQ); float an=atan(vQ.y,vQ.x); float r0=.8+.08*sin(an*2.+vS.x*5.)+.05*sin(an*3.+vS.x*9.)+.02*sin(an*7.+vS.x);",
+          " float inside=smoothstep(r0,r0-.16,L); if(inside<=.001) discard; float rim=smoothstep(r0-.22,r0-.04,L)*inside;",
+          " vec3 c=vec3(.07,.09,.14)+vec3(.22,.3,.42)*smoothstep(-1.,1.,vQ.y*.8+vQ.x*.4)*.6; float a=.6*inside;",                 // 젖은 짙은 색 + 위쪽 하늘빛 비침
+          " float sh=pow(max(0.,sin(vQ.x*1.6+vQ.y*1.1-uTime*.6+vS.x*3.)),6.)*.45+pow(max(0.,sin(vQ.x*-1.2+vQ.y*2.+uTime*.4+vS.x)),9.)*.3;",
+          " c+=mix(vec3(.7,.85,1.),uG,.3)*sh*1.2*inside; a+=sh*.35*inside;",                        // 물빛 반짝이(흐름)
+          " c+=uG*rim*.22; a+=rim*.12;",                                                          // 가장자리 횃불빛
+          " float rr=(vR-.3)/.7; if(rr>0.){ float ring=smoothstep(.1,0.,abs(L-rr*r0*.92))*(1.-rr); float ring2=smoothstep(.08,0.,abs(L-rr*r0*.55))*(1.-rr)*.7;",
+          "  c+=vec3(.85,.95,1.)*(ring+ring2)*1.1; a+=(ring+ring2)*.45; float sp=smoothstep(.22,0.,L)*smoothstep(.12,0.,rr); c+=vec3(1.)*sp*1.3; a+=sp*.5; }", // 물결 고리·물보라
+          " gl_FragColor=vec4(c,clamp(a,0.,.95)); }"].join("\n")}));
+      pud.frustumCulled=false; pud.renderOrder=1; pud.userData.noLod=true; pud.userData.noOutline=true; scene.add(pud);
+      /* ② 물방울(웅덩이마다 하나 + 물보라 튐 3개) */
+      const SP=4, dp=new Float32Array(n*SP*3), ds=new Float32Array(n*SP*4);
+      drops.forEach((d,i)=>{ for(let k=0;k<SP;k++){ const o=i*SP+k; dp.set([d.x,0,d.z],o*3); ds.set([i*1.913,i,k,k*2.1+i],o*4); } });
+      const dg=new THREE.BufferGeometry(); dg.setAttribute("position",new THREE.BufferAttribute(dp,3)); dg.setAttribute("s",new THREE.BufferAttribute(ds,4));
+      drp=new THREE.Points(dg,new THREE.ShaderMaterial({uniforms:Object.assign({uH:{value:800}},U),transparent:true,depthWrite:false,
+        vertexShader:[
+          "attribute vec4 s; uniform float uTime; uniform float uH; varying float vA; varying float vK;",
+          "void main(){ vec3 p=position; float P=2.4+mod(s.y*.37,1.4); float ph=fract(uTime/P+fract(s.x)); float sz; vK=s.z;",
+          " if(s.z<.5){ float f=clamp(ph/.3,0.,1.); p.y=9.5-f*f*9.4; vA=step(ph,.3)*smoothstep(0.,.04,ph); sz=.95; }",            // 떨어지는 물방울
+          " else { float t=(ph-.3)/.22; float a=s.w; p.x+=cos(a)*t*.7; p.z+=sin(a)*t*.7; p.y=.08+t*(1.-t)*1.6; vA=step(.3,ph)*step(t,1.)*(1.-t); sz=.28; }", // 물보라 튐
+          " vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=sz*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z); }"].join("\n"),
+        fragmentShader:[
+          "varying float vA; varying float vK;",
+          "void main(){ if(vA<=.01) discard; vec2 q=gl_PointCoord-.5;",
+          " if(vK<.5){ q.x*=2.6; q.y=q.y*1.15+.08*q.y*q.y; } float d=length(q); float a=smoothstep(.5,.25,d);",           // 세로로 긴 물방울
+          " vec3 c=mix(vec3(.6,.82,1.),vec3(1.),smoothstep(.3,0.,length(q+vec2(.08,.1))));",
+          " gl_FragColor=vec4(c,a*vA*.95); }"].join("\n")}));
+      drp.frustumCulled=false; drp.renderOrder=6; drp.userData.noLod=true; scene.add(drp); }
+    /* ③ 먼지 알갱이 */
+    const m=ECO()?36:(HIGH()?80:54), fp=new Float32Array(m*3), fs=new Float32Array(m*4);
+    for(let i=0;i<m;i++){ fp.set([cx+(r()*2-1)*(DG_W/2-1.5),0,cz+(r()*2-1)*(DG_D/2-2)],i*3); fs.set([r(),r(),r(),r()],i*4); }
+    const fg=new THREE.BufferGeometry(); fg.setAttribute("position",new THREE.BufferAttribute(fp,3)); fg.setAttribute("s",new THREE.BufferAttribute(fs,4));
+    const dc=glow.clone().lerp(new THREE.Color(1,.92,.75),.6);
+    dust=new THREE.Points(fg,new THREE.ShaderMaterial({uniforms:Object.assign({uH:{value:800},uC:{value:dc}},U),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:[
+        "attribute vec4 s; uniform float uTime; uniform float uH; varying float vA;",
+        "void main(){ vec3 p=position; float sp=.18+s.w*.22; float y=mod(s.z*9.-uTime*sp,9.); p.y=.3+y; p.x+=sin(uTime*.37+s.x*40.)*.8; p.z+=cos(uTime*.29+s.y*40.)*.8;",
+        " vA=smoothstep(0.,1.,y)*smoothstep(9.,7.,y)*(.45+.55*pow(.5+.5*sin(uTime*(1.5+s.x*2.)+s.y*30.),3.));",
+        " vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(.13+s.x*.1)*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z); }"].join("\n"),
+      fragmentShader:"uniform vec3 uC; varying float vA; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d); a*=a; gl_FragColor=vec4(uC*a*vA*1.2,1.); }"}));
+    dust.frustumCulled=false; dust.renderOrder=7; dust.userData.noLod=true; scene.add(dust); }
+  XTICK.push(dt=>{ const on=typeof DG!=="undefined"&&DG.on&&DG.grp&&DG.plan;
+    if(!on){ if(grp) clear(); return; }
+    if(grp!==DG.grp) build();
+    const H=renderer.domElement.height; if(drp) drp.material.uniforms.uH.value=H; if(dust) dust.material.uniforms.uH.value=H;
+    /* 가까운 물방울이 웅덩이에 닿는 순간 「똑」(작게, 1.2초에 한 번까지) */
+    sndT-=dt||0; if(sndT<=0&&drops.length){ const tt=TIME.value; for(const d of drops){ const P=PER(d.k), ph=(tt/P+d.ph)%1; if(ph>.3&&ph<.36&&Math.hypot(d.x-P_x(),d.z-P_z())<9){ try{ tone(1700+d.k*90,.05,"sine",0,.025); setTimeout(()=>tone(2300+d.k*60,.03,"sine",0,.015),45); }catch(e){} sndT=1.2; break; } } } });
+  function P_x(){ return P.x; } function P_z(){ return P.z; }
+  return {clear,get n(){ return drops.length; },get drops(){ return drops; }};
+})();
+</script>
