@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '11c8c98df8';
+{ const JCV = 'cef66222cb';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -330,21 +330,22 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=11c8c98df8"></script>
-<script src="js/world.js?v=11c8c98df8"></script>
-<script src="js/player.js?v=11c8c98df8"></script>
-<script src="js/buildings.js?v=11c8c98df8"></script>
-<script src="js/city.js?v=11c8c98df8"></script>
-<script src="js/monsters.js?v=11c8c98df8"></script>
-<script src="js/net.js?v=11c8c98df8"></script>
-<script src="js/war.js?v=11c8c98df8"></script>
-<script src="js/fx.js?v=11c8c98df8"></script>
-<script src="js/nature.js?v=11c8c98df8"></script>
-<script src="js/life.js?v=11c8c98df8"></script>
-<script src="js/weather.js?v=11c8c98df8"></script>
-<script src="js/sound.js?v=11c8c98df8"></script>
-<script src="js/fun.js?v=11c8c98df8"></script>
-<script src="js/game.js?v=11c8c98df8"></script>
+<script src="js/textures.js?v=cef66222cb"></script>
+<script src="js/world.js?v=cef66222cb"></script>
+<script src="js/player.js?v=cef66222cb"></script>
+<script src="js/buildings.js?v=cef66222cb"></script>
+<script src="js/city.js?v=cef66222cb"></script>
+<script src="js/monsters.js?v=cef66222cb"></script>
+<script src="js/net.js?v=cef66222cb"></script>
+<script src="js/war.js?v=cef66222cb"></script>
+<script src="js/fx.js?v=cef66222cb"></script>
+<script src="js/nature.js?v=cef66222cb"></script>
+<script src="js/life.js?v=cef66222cb"></script>
+<script src="js/weather.js?v=cef66222cb"></script>
+<script src="js/deco.js?v=cef66222cb"></script>
+<script src="js/sound.js?v=cef66222cb"></script>
+<script src="js/fun.js?v=cef66222cb"></script>
+<script src="js/game.js?v=cef66222cb"></script>
 
 </body>
 </html>
