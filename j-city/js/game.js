@@ -143,7 +143,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -664,6 +664,7 @@
     G.Weather.update(dt, { cam, L, time, cityView, on: started });
     G.Life.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD, kingdom: isK() });
     G.Deco.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Splash.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;
