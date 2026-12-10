@@ -1,7 +1,7 @@
 // 블록 왕국 — 픽셀 블록 무늬(텍스처 아틀라스) 직접 그리기
 window.G = window.G || {};
 (function (G) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; // 16칸 × 4줄
   const g = cv.getContext('2d');
   let s = 1234;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -49,6 +49,17 @@ window.G = window.G || {};
     const head = (x - 5.5) ** 2 / 2.6 + (y - 11) ** 2 / 1.7 <= 1, stem = x === 7 && y >= 3 && y <= 11, flag = (y === 3 && x >= 7 && x <= 10) || (y === 4 && x >= 9 && x <= 11) || (y === 5 && x === 11);
     p(x, y, head || stem || flag ? 0xffffff : c, head || stem || flag ? 0 : e ? -.3 : (rnd() - .5) * .08);
   })));
+
+  // 딩동 문: 아래 칸(세로 나무판 + 동그란 손잡이) · 위 칸(작은 유리창) · 초인종(벽돌 판 위 노란 종 + 빨간 단추)
+  const doorWood = (x, y) => { const e = x === 0 || x === 15 || y === 0 || y === 15; let f = (rnd() - .5) * .1; if (x % 5 === 0) f -= .22; if (e) f -= .32; return f; };
+  T(31, p => each((x, y) => { const knob = (x - 12) ** 2 + (y - 4) ** 2 <= 2.2, panel = (x === 3 || x === 12) && y >= 7 && y <= 13 || (y === 7 || y === 13) && x >= 3 && x <= 12; p(x, y, knob ? 0xf2c230 : 0x9a6232, knob ? ((x - 11.5) + (y - 3.5) < 0 ? .3 : 0) : doorWood(x, y) - (panel ? .18 : 0)); }));
+  T(32, p => each((x, y) => { const win = x >= 4 && x <= 11 && y >= 3 && y <= 11, bar = x === 7 || x === 8 || y === 7; p(x, y, win && !bar ? 0xbfe6f7 : 0x9a6232, win && !bar ? ((x + y) % 7 === 0 ? .2 : 0) : doorWood(x, y)); }));
+  T(33, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15, bell = (y >= 3 && y <= 10 && Math.abs(x - 7.5) <= 2 + (y - 3) * 0.45) || (y === 2 && x >= 7 && x <= 8), btn = (x - 7.5) ** 2 + (y - 12.5) ** 2 <= 2.3;
+    if (btn) p(x, y, 0xe74c3c, (x < 7 && y < 12) ? .3 : 0);
+    else if (bell) p(x, y, 0xf2c230, x < 7 ? .22 : x > 9 ? -.18 : 0);
+    else { const off = (y >> 2) % 2 ? 4 : 0, m = y % 4 === 3 || (x + off) % 8 === 7; p(x, y, m ? 0xd8d0c0 : 0xb5462f, (e ? -.3 : 0) + (rnd() - .5) * .12); }
+  }));
 
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];

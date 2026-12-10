@@ -1,5 +1,5 @@
 // J-City — 새 놀이: 강아지 친구 · 선물 상자 우편함 · 점프 코스 시계 · 보물 찾기 · 금 왕관
-//           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감
+//           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감 · 딩동 문과 초인종
 (function (G) {
   const W = G.W, P = G.P, C = G.City, B = W.B, INFO = W.INFO;
   const $ = id => document.getElementById(id);
@@ -151,7 +151,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -503,6 +503,72 @@
     if (waterSpot()) fishBtn('🎣 낚시', ''); else b.hidden = true;
   }
 
+  // ================= 딩동 문과 초인종 =================
+  // 문: 바라보고 [놓기](또는 아래 단추) → 열림↔닫힘. 왕국에서 형제 문은 못 열고 초인종만 눌러요
+  // 초인종: 누르면 딩동! 형제 화면에 "딩동! ○○가 왔어요" (한 번 누르면 5초 쉬기)
+  F.doorCells = function (x, y, z) {
+    const a = [[x, y, z]];
+    for (let yy = y - 1; yy >= 0 && W.isDoor(W.get(x, yy, z)); yy--) a.push([x, yy, z]);
+    for (let yy = y + 1; yy < W.SY && W.isDoor(W.get(x, yy, z)); yy++) a.push([x, yy, z]);
+    return a;
+  };
+  let bellCd = 0, useT = 0, useHit = null;
+  const dingSeen = {};
+  function toggleDoor(t) {
+    const w = G.isProtected && G.isProtected(t.x, t.y, t.z);
+    if (w) { G.toastOnce('doorno', '🚪 ' + name(w) + '네 문이라 열 수 없어요. 옆에 초인종이 있으면 눌러 봐요 🔔', 3); return; }
+    const cells = F.doorCells(t.x, t.y, t.z), open = W.get(t.x, t.y, t.z) === B.DOOR;
+    if (!open && cells.some(c => P.overlaps(c[0], c[1], c[2]))) { G.toastOnce('doorin', '문 가운데에 서 있으면 닫을 수 없어요. 한 걸음 비켜요', 2); return; }
+    const v = open ? B.DOOR_OPEN : B.DOOR;
+    for (const [x, y, z] of cells) { W.setBlock(x, y, z, v); G.Net.edit(x, y, z, v); }
+    SN().door(open); G.queueSave && G.queueSave();
+  }
+  function ringBell(t) {
+    if (bellCd > 0) { G.toastOnce('bellcd', '🔔 딩동 소리가 울리는 중… ' + Math.ceil(bellCd) + '초 뒤에 다시 눌러요', 1); return; }
+    bellCd = 5; SN().dingdong();
+    G.FX.pop(t.x + 0.5, t.y + 1, t.z + 0.5, 0xffe27a, 12, 2);
+    const o = other(), mine = mode === 'kingdom' && G.isMine && G.isMine(t.x, t.y, t.z);
+    if (mine) { G.toast('🔔 딩동! 우리 집 초인종이에요'); return; }
+    if (!G.Net.peerOnline(o)) { G.toast('🔔 딩동! 그런데 ' + name(o) + '가 지금 없어요'); return; }
+    G.Net.pub('ding/' + who, { from: who, to: o, x: t.x, y: t.y, z: t.z }, false);
+    G.toast('🔔 딩동! ' + name(o) + '에게 알렸어요');
+  }
+  // 바라보는 블록이 문·초인종이면 쓰고 true
+  F.useBlock = function (t) {
+    if (mode === 'war' || !t) return false;
+    const v = W.get(t.x, t.y, t.z);
+    if (W.isDoor(v)) { toggleDoor(t); return true; }
+    if (v === B.BELL) { ringBell(t); return true; }
+    return false;
+  };
+  F.onDing = function (d) {
+    if (!d || d.to !== who || d.from === who || !G.Net.peerOnline(d.from)) return;
+    const k = d.from + ':' + d.q; if (dingSeen[k]) return; dingSeen[k] = 1; // 중계 서버 4곳에서 같은 신호가 여러 번 와요
+    SN().dingdong();
+    if (W.inB(d.x | 0, d.y | 0, d.z | 0)) G.FX.pop((d.x | 0) + 0.5, (d.y | 0) + 1, (d.z | 0) + 0.5, 0xffe27a, 14, 2.2);
+    const near = Math.hypot(P.x - d.x, P.z - d.z) < 24;
+    G.toast('🔔 딩동! ' + name(d.from) + '가 ' + (near ? '왔어요! 문 열어 줄까요?' : '초인종을 눌렀어요! [메뉴] → ' + name(d.from) + ' 옆으로 가기'));
+  };
+  function useTick(dt, o) {
+    bellCd = Math.max(0, bellCd - dt);
+    const b = $('bUse'); if (!b) return;
+    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden) { b.hidden = true; return; }
+    useT -= dt;
+    if (useT <= 0) {
+      useT = 0.15; useHit = null;
+      const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
+      const h = W.raycast(P.eye(), d, 6), v = h && W.get(h.x, h.y, h.z);
+      if (h && (W.isDoor(v) || v === B.BELL)) useHit = h;
+    }
+    if (!useHit) { b.hidden = true; return; }
+    const v = W.get(useHit.x, useHit.y, useHit.z);
+    const text = v === B.BELL ? '🔔 딩동' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
+    if (!text) { b.hidden = true; return; }
+    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : ''; b.dataset.t = text; }
+    b.hidden = false; $('bFish').hidden = true;
+  }
+  $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });
+
   // ================= 시작 · 매 프레임 =================
   F.init = function (w, m) {
     who = w; mode = m;
@@ -517,6 +583,7 @@
     if (mode === 'kingdom') { petTick(dt, o); treasureTick(dt, o); }
     courseTick(dt, o);
     if (mode !== 'war') { soundTick(dt, o); fishTick(dt, o); }
+    useTick(dt, o);
     if (mode !== 'war') { outT -= dt; if (outT <= 0) { outT = 45; pubOut(); } }
     // 왕관: 도시 보기의 내 캐릭터 · 친구 캐릭터
     wearCrown(G.meModel, F.hasCrown());
@@ -526,6 +593,7 @@
 
   // 함께하기 신호: 선물 상자 · 왕 슬라임
   G.Net.on('gift/', 'gift/+', d => F.onGift(d));
+  G.Net.on('ding/', 'ding/+', d => F.onDing(d));
   G.Net.on('boss/', 'boss/+', (d, rest) => G.Mon.onBoss(d, rest));
   G.Net.on('bhit/', 'bhit/+', (d, rest) => G.Mon.onBossHit(d, rest));
 })(window.G);

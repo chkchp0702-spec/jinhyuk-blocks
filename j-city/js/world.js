@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */ };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32 };
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
     { name: '잔디', t: [0, 1, 2] }, { name: '흙', t: [2, 2, 2] }, { name: '돌', t: [3, 3, 3] }, { name: '모래', t: [4, 4, 4] },
@@ -15,7 +15,10 @@ window.G = window.G || {};
     { name: '조약돌', t: [14, 14, 14] }, { name: '건초', t: [15, 15, 15] }, { name: '철판', t: [16, 16, 16] }, { name: '금', t: [17, 17, 17] },
     { name: '물', t: [18, 18, 18] }, { name: '밭', t: [19, 2, 2] }, { name: '수정', t: [20, 20, 20] },
     { name: '출발 깃발', t: [21, 21, 21] }, { name: '도착 깃발', t: [22, 22, 22] }, { name: '통통 블록', t: [23, 23, 23] },
-    ...['도', '레', '미', '파', '솔', '라', '시'].map((n, i) => ({ name: n + ' 소리 블록', t: [24 + i, 24 + i, 24 + i], note: i }))];
+    ...['도', '레', '미', '파', '솔', '라', '시'].map((n, i) => ({ name: n + ' 소리 블록', t: [24 + i, 24 + i, 24 + i], note: i })),
+    // 딩동 문(위·아래 두 칸, 열면 얇은 판이 옆으로 비켜서 지나갈 수 있어요) · 초인종
+    { name: '문', t: [8, 31, 8], door: 1 }, { name: '열린 문', t: [8, 31, 8], door: 1 }, { name: '초인종', t: [33, 33, 33] }];
+  const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
 
   let data = new Uint8Array(SX * SY * SZ);
   let edits = {};
@@ -27,9 +30,9 @@ window.G = window.G || {};
     if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
     if (y >= SY) return false;
     const v = data[id(x, y, z)];
-    return v > 0 && v !== B.WATER;
+    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN;
   }
-  const opaque = (x, y, z) => { const v = get(x, y, z); return v > 0 && v !== B.WATER ? 1 : 0; };
+  const opaque = (x, y, z) => { const v = get(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN ? 1 : 0; };
   const GROUND = new Set([1, 2, 3, 4, 12, 13, 17, 18]);
   // 주민이 걷는 땅 높이 (건물 지붕이 아닌 바닥)
   function ground(x, z) {
@@ -169,9 +172,25 @@ window.G = window.G || {};
     { d: [0, 0, -1], ax: [0, 1], s: 0.7, v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }];
   const AOL = [0.42, 0.62, 0.8, 1];
   const UVS = [];
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 64; i++) { // 무늬 그림: 16칸 × 4줄
     const c = i % 16, r = Math.floor(i / 16);
-    UVS.push([c / 16 + 0.5 / 256, (c + 1) / 16 - 0.5 / 256, 1 - (r + 1) / 2 + 0.5 / 32, 1 - r / 2 - 0.5 / 32]);
+    UVS.push([c / 16 + 0.5 / 256, (c + 1) / 16 - 0.5 / 256, 1 - (r + 1) / 4 + 0.5 / 64, 1 - r / 4 - 0.5 / 64]);
+  }
+  // 열린 문: 문틀 한쪽에 붙은 얇은 판 (양옆이 벽이면 그 벽과 직각으로 비켜서요)
+  function openDoor(A, x, y, z) {
+    const along = opaque(x - 1, y, z) || opaque(x + 1, y, z), T = 0.14;
+    const x0 = x, z0 = z, x1 = along ? x + T : x + 1, z1 = along ? z + 1 : z + T;
+    const tile = UVS[isDoor(get(x, y - 1, z)) ? 32 : 31], [u0, u1, vb, vt] = tile;
+    const uvq = [u0, vb, u0, vt, u1, vt, u1, vb];
+    for (const f of FACES) {
+      for (let k = 0; k < 4; k++) {
+        const v = f.v[k];
+        A.p.push(v[0] ? x1 : x0, y + v[1], v[2] ? z1 : z0);
+        A.u.push(uvq[k * 2], uvq[k * 2 + 1]);
+        A.c.push(f.s, f.s, f.s);
+      }
+      const n = A.n; A.i.push(n, n + 1, n + 2, n, n + 2, n + 3); A.n += 4;
+    }
   }
   function makeGeo(p, u, c, i) {
     const geo = new THREE.BufferGeometry();
@@ -188,13 +207,15 @@ window.G = window.G || {};
       const t = data[id(x, y, z)];
       if (!t) continue;
       const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
+      if (t === B.DOOR_OPEN) { openDoor(S, x, y, z); continue; }
+      const doorTop = t === B.DOOR && isDoor(get(x, y - 1, z));
       for (const f of FACES) {
         const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
         if (ny < 0) continue;
         const nb = get(nx, ny, nz);
         if (water) { if (nb) continue; }
-        else if (nb && nb !== B.WATER && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
-        const [u0, u1, vb, vt] = UVS[inf.t[f.d[1] > 0 ? 0 : f.d[1] < 0 ? 2 : 1]];
+        else if (nb && nb !== B.WATER && nb !== B.DOOR_OPEN && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
+        const [u0, u1, vb, vt] = UVS[doorTop && !f.d[1] ? 32 : inf.t[f.d[1] > 0 ? 0 : f.d[1] < 0 ? 2 : 1]];
         const sh = f.s * (0.94 + 0.06 * hash(x, y, z));
         const ao = [1, 1, 1, 1];
         if (!water) {
@@ -246,5 +267,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
 })(window.G);

@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '21bb7e4c38';
+{ const JCV = '049ff41cd2';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -33,7 +33,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:'Jua',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 button{font:inherit;color:inherit;cursor:pointer}
-.sw{--s:26px;display:inline-block;width:var(--s);height:var(--s);border-radius:4px;background-image:var(--atlas);background-repeat:no-repeat;background-size:calc(var(--s) * 16) calc(var(--s) * 2);background-position:calc(var(--c,0) * var(--s) * -1) calc(var(--r,0) * var(--s) * -1);image-rendering:pixelated;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
+.sw{--s:26px;display:inline-block;width:var(--s);height:var(--s);border-radius:4px;background-image:var(--atlas);background-repeat:no-repeat;background-size:calc(var(--s) * 16) calc(var(--s) * 4);background-position:calc(var(--c,0) * var(--s) * -1) calc(var(--r,0) * var(--s) * -1);image-rendering:pixelated;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
 </style>
 </head>
 <body>
@@ -90,6 +90,7 @@ body.touch .slot em{display:none}
 <div id="ctimer" hidden></div>
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <button id="bFish" hidden>🎣 낚시</button>
+<button id="bUse" hidden>🚪 열기</button>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="selname"></div><div id="bar"></div></div>
 
 <style>
@@ -270,6 +271,7 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
 #ctx{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd166;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #b9824a;z-index:4}
 #ctx[hidden]{display:none}
 #bFish{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#7fd3f0;color:#123a4a;font-size:19px;box-shadow:0 4px 0 #3d8fb0;z-index:4}
+#bUse{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#f6c66b;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #a8742e;z-index:4}#bUse[hidden]{display:none}#bUse.bell{background:#ffe27a;box-shadow:0 4px 0 #c9a227}
 #bFish[hidden]{display:none}#bFish.wait{background:#d9eef5;color:#335}#bFish.bite{background:#ff5a4a;color:#fff;box-shadow:0 4px 0 #a8302a;font-size:22px;animation:bite .25s infinite alternate}
 @keyframes bite{to{transform:translateX(-50%) scale(1.08)}}
 #giftDex .gh small{font-size:12px;opacity:.7;margin-left:4px}.dex{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.fd{background:#f3e6cf;border-radius:9px;padding:4px 5px;font-size:12px;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:5px}.fd i{width:10px;height:10px;border-radius:50%;flex:none}.fd b{margin-left:auto;font-weight:400;color:#b9824a}.fd.no{opacity:.5}
@@ -277,7 +279,7 @@ body:not([data-mode=creative]) #songRoad{display:none}
 body[data-mode=war] #bGift,body[data-mode=war] #giftBox{display:none!important}
 @media (orientation:landscape) and (max-height:520px){
   #trHint{font-size:11px;padding:2px 7px}#giftN{top:-5px;right:-5px;min-width:16px;height:16px;font-size:11px;line-height:16px}
-  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}#bFish{bottom:52px;height:42px;font-size:16px}
+  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}#bFish{bottom:52px;height:42px;font-size:16px}#bUse{bottom:52px;height:42px;font-size:16px}
 }
 </style>
 <div id="rot">휴대폰을 가로로 돌리면 더 넓게 할 수 있어요</div>
@@ -330,23 +332,23 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=21bb7e4c38"></script>
-<script src="js/world.js?v=21bb7e4c38"></script>
-<script src="js/player.js?v=21bb7e4c38"></script>
-<script src="js/buildings.js?v=21bb7e4c38"></script>
-<script src="js/city.js?v=21bb7e4c38"></script>
-<script src="js/monsters.js?v=21bb7e4c38"></script>
-<script src="js/net.js?v=21bb7e4c38"></script>
-<script src="js/war.js?v=21bb7e4c38"></script>
-<script src="js/fx.js?v=21bb7e4c38"></script>
-<script src="js/nature.js?v=21bb7e4c38"></script>
-<script src="js/life.js?v=21bb7e4c38"></script>
-<script src="js/weather.js?v=21bb7e4c38"></script>
-<script src="js/deco.js?v=21bb7e4c38"></script>
-<script src="js/splash.js?v=21bb7e4c38"></script>
-<script src="js/sound.js?v=21bb7e4c38"></script>
-<script src="js/fun.js?v=21bb7e4c38"></script>
-<script src="js/game.js?v=21bb7e4c38"></script>
+<script src="js/textures.js?v=049ff41cd2"></script>
+<script src="js/world.js?v=049ff41cd2"></script>
+<script src="js/player.js?v=049ff41cd2"></script>
+<script src="js/buildings.js?v=049ff41cd2"></script>
+<script src="js/city.js?v=049ff41cd2"></script>
+<script src="js/monsters.js?v=049ff41cd2"></script>
+<script src="js/net.js?v=049ff41cd2"></script>
+<script src="js/war.js?v=049ff41cd2"></script>
+<script src="js/fx.js?v=049ff41cd2"></script>
+<script src="js/nature.js?v=049ff41cd2"></script>
+<script src="js/life.js?v=049ff41cd2"></script>
+<script src="js/weather.js?v=049ff41cd2"></script>
+<script src="js/deco.js?v=049ff41cd2"></script>
+<script src="js/splash.js?v=049ff41cd2"></script>
+<script src="js/sound.js?v=049ff41cd2"></script>
+<script src="js/fun.js?v=049ff41cd2"></script>
+<script src="js/game.js?v=049ff41cd2"></script>
 
 </body>
 </html>

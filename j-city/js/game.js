@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(32).fill(0);
+  const inv = G.inv = new Array(48).fill(0);
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -61,6 +61,7 @@
   }
   let saveT = null;
   const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(doSave, 1500); };
+  G.queueSave = queueSave;
 
   // ---------- 3D 화면 ----------
   const cv = $('cv');
@@ -81,9 +82,11 @@
     sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
       if (uNight > 0.0) {
         float gl = 0.0; vec3 gc = vec3(0.0);
-        if (vUv.y > 0.5) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
-        else if (vUv.x > 0.25 && vUv.x < 0.3125) { gl = 0.9; gc = vec3(1.0, 0.7, 1.3); }
-        else if (vUv.x > 0.0625 && vUv.x < 0.125) { gl = 0.55; gc = vec3(1.1, 0.9, 0.45); }
+        if (vUv.y > 0.75) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
+        else if (vUv.y > 0.5) {
+          if (vUv.x > 0.25 && vUv.x < 0.3125) { gl = 0.9; gc = vec3(1.0, 0.7, 1.3); }
+          else if (vUv.x > 0.0625 && vUv.x < 0.125) { gl = 0.55; gc = vec3(1.1, 0.9, 0.45); }
+        }
         if (gl > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(map, vUv).rgb * gc, gl * uNight);
       }
       #include <fog_fragment>`);
@@ -180,7 +183,7 @@
   const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = mode === 'creative' ? PLACEABLE.concat([B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE]);
+    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.DOOR, B.BELL]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
@@ -245,7 +248,8 @@
     { o: B.PLANK, n: 4, need: { [B.LOG]: 1 } }, { o: B.BRICK, n: 2, need: { [B.STONE]: 2 } }, { o: B.COBBLE, n: 2, need: { [B.STONE]: 1 } },
     { o: B.ROAD, n: 4, need: { [B.STONE]: 1 } }, { o: B.GLASS, n: 1, need: { [B.SAND]: 2 } }, { o: B.WALL, n: 4, need: { [B.SAND]: 1, [B.STONE]: 1 } },
     { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
-    { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } }];
+    { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } },
+    { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
@@ -315,7 +319,9 @@
     let t = target();
     if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER && !guard(w.x, w.y, w.z)) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
     if (guard(t.x, t.y, t.z)) return;
-    const b = W.get(t.x, t.y, t.z);
+    let b = W.get(t.x, t.y, t.z);
+    // 문은 위·아래 두 칸이 한 번에 빠지고 문 1개로 돌아와요
+    if (W.isDoor(b)) { for (const [x, y, z] of G.Fun.doorCells(t.x, t.y, t.z)) if (!(x === t.x && y === t.y && z === t.z)) { W.setBlock(x, y, z, 0); G.Net.edit(x, y, z, 0); } b = B.DOOR; }
     W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
     inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
@@ -326,11 +332,16 @@
       return;
     }
     const t = target(); if (!t) return;
+    if (G.Fun.useBlock(t)) return; // 문 열기·닫기 / 초인종 딩동
     if (!infB(sel) && inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
     const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
     if (guard(x, y, z)) return;
-    W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[sel]--; renderBar(); queueSave();
+    W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[sel]--;
+    // 문은 두 칸 높이로 서요 (위가 비어 있으면)
+    if (sel === B.DOOR && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, B.DOOR); G.Net.edit(x, y + 1, z, B.DOOR); }
+    if (sel === B.DOOR || sel === B.BELL) G.toastOnce('doorhelp' + sel, sel === B.DOOR ? '🚪 문을 바라보고 [놓기]나 아래 단추를 누르면 열리고 닫혀요' : '🔔 초인종을 바라보고 누르면 딩동! 형제에게 알려 줘요', 60);
+    renderBar(); queueSave();
   }
   const held = { dig: 0, place: 0 }, REPEAT = 0.28;
   function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build ? 0 : REPEAT; place(); } }

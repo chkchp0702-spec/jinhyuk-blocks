@@ -1,4 +1,4 @@
-// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시. 파일 없이 브라우저가 직접 소리를 만들어요
+// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문. 파일 없이 브라우저가 직접 소리를 만들어요
 // 메뉴에서 끌 수 있어요 (jc-mute)
 (function (G) {
   let ctx = null, master = null, muted = false;
@@ -42,6 +42,10 @@
     },
     bite() { tone(880, 0, 0.09, 'square', 0.08); tone(1175, 0.11, 0.12, 'square', 0.08); },
     yay() { [0, 2, 4].forEach((k, i) => tone(NOTE[k] * 2, i * 0.09, 0.3, 'triangle', 0.22)); tone(NOTE[0] * 4, 0.27, 0.5, 'triangle', 0.22); },
+    // 딩동 초인종: 미~ 도~ (종소리처럼 길게)
+    dingdong() { [[NOTE[2] * 2, 0], [NOTE[0] * 2, 0.42]].forEach(([f, t]) => { tone(f, t, 1.1, 'sine', 0.3); tone(f * 2.01, t, 0.5, 'sine', 0.08); tone(f * 3, t, 0.18, 'triangle', 0.05); }); },
+    // 문: 열 때 끼익(올라감) · 닫을 때 탁
+    door(open) { if (open) { tone(180, 0, 0.18, 'triangle', 0.14, 300); tone(90, 0, 0.1, 'square', 0.05); } else { tone(140, 0, 0.09, 'square', 0.12, 70); tone(70, 0.02, 0.14, 'sine', 0.2); } },
     oops() { tone(330, 0, 0.18, 'triangle', 0.2, 200); },
     muted: () => muted,
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
