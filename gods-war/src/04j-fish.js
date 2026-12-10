@@ -13,7 +13,7 @@ const FISH_W={1:30,2:20,3:10,4:4,5:1.6};
 const STARC=["","#9fb0c8","#5fd0ff","#3a8dff","#b061ff","#ffcf4a"];
 const FS={spots:null,near:null,game:null};
 function fishSpots(){ if(FS.spots) return FS.spots; const L=[]; try{ scene.updateMatrixWorld(true); const v=new THREE.Vector3(), sc=new THREE.Vector3();
-  scene.traverse(o=>{ if(!o.isMesh||(o.material!==WATER&&o.material!==M.water)) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldPosition(v); o.getWorldScale(sc); if(Math.abs(v.x)>WORLD_HALF||Math.abs(v.z)>WORLD_HALF) return; const r=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.z); if(r<1.5||r>60) return; L.push({x:v.x,z:v.z,r}); }); }catch(e){ console.warn(e); }
+  scene.traverse(o=>{ if(!o.isMesh||(o.material!==WATER&&o.material!==M.water)) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldPosition(v); o.getWorldScale(sc); if(Math.abs(v.x)>WORLD_HALF||Math.abs(v.z)>WORLD_HALF) return; const r=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.z); if(r<1.5||r>60) return; L.push({x:v.x,z:v.z,r,y:v.y}); }); }catch(e){ console.warn(e); }
   FS.spots=L; return L; }
 function fishRealmAt(x,z){ return x>=0?(z<0?0:2):(z<0?1:3); }
 function nearWater(){ if(Math.abs(P.x)>WORLD_HALF||Math.abs(P.z)>WORLD_HALF) return null; let best=null,bd=1e9; fishSpots().forEach(s=>{ const d=Math.hypot(P.x-s.x,P.z-s.z)-s.r; if(d<3.2&&d<bd){ bd=d; best=s; } }); return best; }

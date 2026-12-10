@@ -37,11 +37,14 @@ const FISHSH=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK;
     if(fade<.02){ mesh.visible=false; return; } mesh.visible=true;
     for(let i=0;i<N;i++){ const f=F[i]; if(f.lk<0){ al[i]=0; m4.makeScale(0,0,0); mesh.setMatrixAt(i,m4); continue; } const L=lakes[f.lk];
       const pdx=f.x-P.x, pdz=f.z-P.z, pd=Math.hypot(pdx,pdz);
-      if(pd<4.5&&f.scare<=0){ f.scare=1.6; const a=Math.atan2(pdx,pdz)+(Math.random()-.5)*.8, r=Math.min(L[3]*.7,Math.hypot(f.x-L[0],f.z-L[2])+5);   // 놀라서 내 반대쪽으로 휙
+      const lu=(typeof FISHBOB!=="undefined")?FISHBOB.lure:null, lured=lu&&Math.hypot(lu.x-L[0],lu.z-L[2])<L[3];   /* v245: 낚시 찌가 이 호수에 있으면 찌 둘레로 모여듦 */
+      if(lured){ const j=i%PER, biter=lu.bite&&j===0; const a=ph[i]*1.7+U.t.value*(.35+j*.06)*(j%2?1:-1), rr=biter?0:(lu.bite?1.6:.9)+j*.42+.15*Math.sin(U.t.value*.8+ph[i]);
+        f.tx=lu.x+Math.sin(a)*rr; f.tz=lu.z+Math.cos(a)*rr; f.rest=0; f.scare=biter?1:0; }
+      else if(pd<4.5&&f.scare<=0){ f.scare=1.6; const a=Math.atan2(pdx,pdz)+(Math.random()-.5)*.8, r=Math.min(L[3]*.7,Math.hypot(f.x-L[0],f.z-L[2])+5);   // 놀라서 내 반대쪽으로 휙
         f.tx=f.x+Math.sin(a)*6; f.tz=f.z+Math.cos(a)*6; const ox=f.tx-L[0], oz=f.tz-L[2], od=Math.hypot(ox,oz)||1; if(od>L[3]*.72){ f.tx=L[0]+ox/od*L[3]*.72; f.tz=L[2]+oz/od*L[3]*.72; } f.rest=0; }
       f.scare=Math.max(0,f.scare-dt);
       const dx=f.tx-f.x, dz=f.tz-f.z, d=Math.hypot(dx,dz);
-      let tgt=0; if(f.rest>0){ f.rest-=dt; } else if(d>.4){ tgt=f.scare>0?6.5:(.7+.25*Math.sin(U.t.value*.7+ph[i])); } else { f.rest=Math.random()<.45?1+Math.random()*2.5:0; pick(f,L); }
+      let tgt=0; if(lured){ tgt=d>.25?Math.min(f.scare>0?5:2.4,.5+d*.7):.15; } else if(f.rest>0){ f.rest-=dt; } else if(d>.4){ tgt=f.scare>0?6.5:(.7+.25*Math.sin(U.t.value*.7+ph[i])); } else { f.rest=Math.random()<.45?1+Math.random()*2.5:0; pick(f,L); }
       f.sp+=(tgt-f.sp)*Math.min(1,dt*(f.scare>0?6:1.5));
       if(d>.05){ const ty=Math.atan2(dx,dz); let dy=ty-f.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); f.yaw+=dy*Math.min(1,dt*(f.scare>0?9:1.4)); }
       f.x+=Math.sin(f.yaw)*f.sp*dt; f.z+=Math.cos(f.yaw)*f.sp*dt;

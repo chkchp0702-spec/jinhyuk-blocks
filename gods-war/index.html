@@ -231,6 +231,9 @@ body.lowhpEco #hpBar{animation:none}
 .looks{display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.08);padding:10px 12px;border-radius:16px;width:100%}
 .lookrow{display:flex;align-items:center;gap:5px;color:#fff;font-size:14px;flex-wrap:wrap} .lookrow span{width:34px;text-align:left}
 .sw{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.5);cursor:pointer;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.3)} .sw.on{border-color:#fff;transform:scale(1.18);box-shadow:0 0 0 3px var(--gold)}
+/* v245 낚시 창은 옆으로 비켜 물 위 찌가 보이게 */
+.layer.fishdock{background:rgba(8,4,20,.12);backdrop-filter:none;align-items:flex-end} .layer.fishdock .card{max-height:56%}
+@media (orientation:landscape){ .layer.fishdock{align-items:center} .layer.fishdock.fdR{justify-content:flex-end} .layer.fishdock.fdL{justify-content:flex-start} .layer.fishdock .card{max-width:330px;max-height:92%;gap:6px} .layer.fishdock .fsbob{display:none} }
 .layer.sheet{align-items:flex-end;background:rgba(8,4,20,.25);backdrop-filter:none;padding-bottom:max(10px,env(safe-area-inset-bottom))} .layer.sheet .card{max-height:52%}
 .chips{display:flex;flex-wrap:wrap;gap:5px;flex:1} .chip{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:4px 9px;font-size:12.5px;cursor:pointer} .chip.on{background:var(--gold);color:#1b1430;border-color:var(--gold)}
 .lookrow span{width:34px;flex:none;font-size:13px}
@@ -981,7 +984,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v244";
+const VER="v245";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -4715,7 +4718,7 @@ const FISH_W={1:30,2:20,3:10,4:4,5:1.6};
 const STARC=["","#9fb0c8","#5fd0ff","#3a8dff","#b061ff","#ffcf4a"];
 const FS={spots:null,near:null,game:null};
 function fishSpots(){ if(FS.spots) return FS.spots; const L=[]; try{ scene.updateMatrixWorld(true); const v=new THREE.Vector3(), sc=new THREE.Vector3();
-  scene.traverse(o=>{ if(!o.isMesh||(o.material!==WATER&&o.material!==M.water)) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldPosition(v); o.getWorldScale(sc); if(Math.abs(v.x)>WORLD_HALF||Math.abs(v.z)>WORLD_HALF) return; const r=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.z); if(r<1.5||r>60) return; L.push({x:v.x,z:v.z,r}); }); }catch(e){ console.warn(e); }
+  scene.traverse(o=>{ if(!o.isMesh||(o.material!==WATER&&o.material!==M.water)) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldPosition(v); o.getWorldScale(sc); if(Math.abs(v.x)>WORLD_HALF||Math.abs(v.z)>WORLD_HALF) return; const r=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.z); if(r<1.5||r>60) return; L.push({x:v.x,z:v.z,r,y:v.y}); }); }catch(e){ console.warn(e); }
   FS.spots=L; return L; }
 function fishRealmAt(x,z){ return x>=0?(z<0?0:2):(z<0?1:3); }
 function nearWater(){ if(Math.abs(P.x)>WORLD_HALF||Math.abs(P.z)>WORLD_HALF) return null; let best=null,bd=1e9; fishSpots().forEach(s=>{ const d=Math.hypot(P.x-s.x,P.z-s.z)-s.r; if(d<3.2&&d<bd){ bd=d; best=s; } }); return best; }
@@ -15008,11 +15011,14 @@ const FISHSH=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK;
     if(fade<.02){ mesh.visible=false; return; } mesh.visible=true;
     for(let i=0;i<N;i++){ const f=F[i]; if(f.lk<0){ al[i]=0; m4.makeScale(0,0,0); mesh.setMatrixAt(i,m4); continue; } const L=lakes[f.lk];
       const pdx=f.x-P.x, pdz=f.z-P.z, pd=Math.hypot(pdx,pdz);
-      if(pd<4.5&&f.scare<=0){ f.scare=1.6; const a=Math.atan2(pdx,pdz)+(Math.random()-.5)*.8, r=Math.min(L[3]*.7,Math.hypot(f.x-L[0],f.z-L[2])+5);   // 놀라서 내 반대쪽으로 휙
+      const lu=(typeof FISHBOB!=="undefined")?FISHBOB.lure:null, lured=lu&&Math.hypot(lu.x-L[0],lu.z-L[2])<L[3];   /* v245: 낚시 찌가 이 호수에 있으면 찌 둘레로 모여듦 */
+      if(lured){ const j=i%PER, biter=lu.bite&&j===0; const a=ph[i]*1.7+U.t.value*(.35+j*.06)*(j%2?1:-1), rr=biter?0:(lu.bite?1.6:.9)+j*.42+.15*Math.sin(U.t.value*.8+ph[i]);
+        f.tx=lu.x+Math.sin(a)*rr; f.tz=lu.z+Math.cos(a)*rr; f.rest=0; f.scare=biter?1:0; }
+      else if(pd<4.5&&f.scare<=0){ f.scare=1.6; const a=Math.atan2(pdx,pdz)+(Math.random()-.5)*.8, r=Math.min(L[3]*.7,Math.hypot(f.x-L[0],f.z-L[2])+5);   // 놀라서 내 반대쪽으로 휙
         f.tx=f.x+Math.sin(a)*6; f.tz=f.z+Math.cos(a)*6; const ox=f.tx-L[0], oz=f.tz-L[2], od=Math.hypot(ox,oz)||1; if(od>L[3]*.72){ f.tx=L[0]+ox/od*L[3]*.72; f.tz=L[2]+oz/od*L[3]*.72; } f.rest=0; }
       f.scare=Math.max(0,f.scare-dt);
       const dx=f.tx-f.x, dz=f.tz-f.z, d=Math.hypot(dx,dz);
-      let tgt=0; if(f.rest>0){ f.rest-=dt; } else if(d>.4){ tgt=f.scare>0?6.5:(.7+.25*Math.sin(U.t.value*.7+ph[i])); } else { f.rest=Math.random()<.45?1+Math.random()*2.5:0; pick(f,L); }
+      let tgt=0; if(lured){ tgt=d>.25?Math.min(f.scare>0?5:2.4,.5+d*.7):.15; } else if(f.rest>0){ f.rest-=dt; } else if(d>.4){ tgt=f.scare>0?6.5:(.7+.25*Math.sin(U.t.value*.7+ph[i])); } else { f.rest=Math.random()<.45?1+Math.random()*2.5:0; pick(f,L); }
       f.sp+=(tgt-f.sp)*Math.min(1,dt*(f.scare>0?6:1.5));
       if(d>.05){ const ty=Math.atan2(dx,dz); let dy=ty-f.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); f.yaw+=dy*Math.min(1,dt*(f.scare>0?9:1.4)); }
       f.x+=Math.sin(f.yaw)*f.sp*dt; f.z+=Math.cos(f.yaw)*f.sp*dt;
@@ -15021,6 +15027,63 @@ const FISHSH=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK;
     mesh.instanceMatrix.needsUpdate=true; geo.attributes.fal.needsUpdate=true; geo.attributes.fsw.needsUpdate=true; }
   XTICK.push(dt=>{ try{ tick(dt); }catch(err){ console.warn(err); } });
   return {get lakes(){ return lakes; }, F, mesh};
+})();
+</script>
+<script>
+/* ================= v245: 🎣 낚시할 때 물 위에 진짜 찌·낚싯대 + 물고기 그림자가 찌 둘레로 모여듦 (모습만) =================
+   - 「🎣 낚시」를 누르면 내 손에 낚싯대가 생기고, 낚싯줄이 늘어져 물 위 빨간·흰 찌까지 이어짐. 찌는 물결 따라 살랑 흔들리고 가끔 톡 건드림(작은 물결).
+   - 쏙! 걸리면 찌가 물속으로 쑥 들어가 떨리며 물보라·큰 물결 고리. 낚시가 끝나면 줄을 감아 찌가 사라짐.
+   - 낮 호수의 물고기 그림자(v244 FISHSH)가 찌 둘레를 빙글빙글 돌며 모여들고, 걸릴 땐 한 마리가 찌로 돌진.
+   - 낚시 창은 화면 옆(찌 반대쪽)으로 비켜 찌·물이 보이게. 그리기: 낚시하는 동안만 +4(찌·물결·줄·낚싯대). PointLight 없음. 낚시 규칙 그대로. */
+const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(grp);
+  const U={t:{value:0},rp:{value:9},rb:{value:0}};
+  const bob=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),new THREE.ShaderMaterial({uniforms:U,vertexShader:"varying vec3 vP; varying vec3 vN; void main(){ vP=position; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader:"varying vec3 vP; varying vec3 vN; void main(){ float y=vP.y/.15; vec3 c=y>.12?vec3(.95,.12,.1):vec3(.97,.96,.92); c=mix(c,vec3(.1,.08,.1),smoothstep(.04,0.,abs(y-.12))); if(y>.82) c=vec3(1.,.85,.2);"+
+      " float l=.55+.5*max(0.,dot(vN,normalize(vec3(.3,.9,.4)))); float rim=pow(1.-abs(vN.z),2.)*.35; gl_FragColor=vec4(c*l+rim,1.); }"}));
+  bob.scale.set(1.45,1.9,1.45); grp.add(bob);
+  const ring=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
+    vertexShader:"varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader:["uniform float t,rp,rb; varying vec2 vU; void main(){ float d=length(vU-.5)*5.;",
+      " float a=smoothstep(.07,0.,abs(d-.22-.03*sin(t*3.)))*.55;",                                                    // 찌 둘레 물 테
+      " float w=fract(t*.45); a+=smoothstep(.06,0.,abs(d-.25-w*1.1))*(1.-w)*.35;",                                   // 잔잔히 퍼지는 물결
+      " float r1=rp*(1.1+rb*1.2); a+=smoothstep(.09+rb*.06,0.,abs(d-.2-r1))*max(0.,1.-rp*.9)*(.8+rb*.6);",           // 톡/쏙 물결
+      " float r2=rp*.65*(1.1+rb*1.2); a+=smoothstep(.07,0.,abs(d-.15-r2))*max(0.,1.-rp*.9)*.6;",
+      " if(a<.01) discard; gl_FragColor=vec4(vec3(.92,.98,1.),min(a,.95)); }"].join("\n")}));
+  ring.rotation.x=-Math.PI/2; ring.renderOrder=3; grp.add(ring);
+  const NL=14, lp=new Float32Array(NL*3), lg=new THREE.BufferGeometry(); lg.setAttribute("position",new THREE.BufferAttribute(lp,3));
+  const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xf4f8ff,transparent:true,opacity:.9})); line.frustumCulled=false; scene.add(line); line.visible=false;
+  const rodG=new THREE.CylinderGeometry(.012,.03,1.7,6); rodG.translate(0,.85,0);
+  const rod=new THREE.Mesh(rodG,new THREE.MeshLambertMaterial({color:0x7a4a22})); rod.visible=false; scene.add(rod);
+  [grp,line,rod,bob,ring].forEach(o=>{ o.userData.noLod=true; o.userData.noOutline=true; });
+  let spot=null, on=0, ph="", nib=1.2, lure=null, out=0;
+  const hand=new THREE.Vector3(), tip=new THREE.Vector3(), up=new THREE.Vector3(0,1,0), dv=new THREE.Vector3(), qq=new THREE.Quaternion();
+  function begin(){ const s=nearWater(); if(!s) return; const dx=P.x-s.x, dz=P.z-s.z, D=Math.hypot(dx,dz)||1, k=Math.max(0,Math.min(s.r*.55,D-3.2))/D;
+    let y=(s.y!==undefined?s.y:hAt(s.x,s.z)); const bx0=s.x+dx*k, bz0=s.z+dz*k;
+    try{ (typeof SHORE!=="undefined"?SHORE.lakes():[]).forEach(L=>{ if(Math.hypot(L[0]-bx0,L[2]-bz0)<L[3]+.5) y=L[1]; }); }catch(e){} y+=.03; spot={x:s.x+dx*k,z:s.z+dz*k,y}; on=1; ph=""; out=0; U.rp.value=0; U.rb.value=0; lure={x:spot.x,z:spot.z,bite:0};
+    grp.position.set(spot.x,y,spot.z); [grp,line,rod].forEach(o=>o.visible=true); dock(); }
+  function dock(){ try{ const L=layers.querySelector(".layer:not(.out)"); if(!L||!spot) return; dv.set(spot.x,spot.y,spot.z).project(camera); L.classList.add("fishdock",dv.x>0?"fdL":"fdR"); }catch(e){} }
+  function tick(dt){ U.t.value+=dt; const g=(typeof FS!=="undefined")?FS.game:null;
+    if(on&&!g){ out+=dt; lure=null; if(out>.45){ on=0; spot=null; [grp,line,rod].forEach(o=>o.visible=false); } }
+    if(!spot) return; U.rp.value+=dt;
+    const p=g?g.phase:"done"; if(g&&p!==ph){ if(p==="bite"){ U.rp.value=0; U.rb.value=1; fxSpark(spot.x,spot.y-hAt(spot.x,spot.z)+.1,spot.z,0xdff4ff,16); } ph=p; }
+    let by=Math.sin(U.t.value*2.2)*.03, bx=0, bz=0;
+    if(g&&p==="wait"){ nib-=dt; if(nib<0){ nib=.9+Math.random()*1.8; U.rp.value=0; U.rb.value=0; } by-=Math.max(0,.4-U.rp.value)*.25; }
+    if(g&&p==="bite"){ by=-.2+Math.sin(U.t.value*31)*.04; bx=Math.sin(U.t.value*23)*.05; bz=Math.cos(U.t.value*19)*.05; if(U.rp.value>1.1){ U.rp.value=0; } }
+    if(out>0){ by+=out*2.2; }                                                     // 줄 감기 — 찌가 휙 들려 사라짐
+    if(lure) lure.bite=(g&&p==="bite")?1:0;
+    bob.position.set(bx,by,bz); bob.rotation.z=bx*3; ring.visible=out===0;
+    /* 낚싯대: 손 → 앞·위로 */
+    const hb=player&&(player.getObjectByName("handslotr")||player.getObjectByName("handslot.r"));
+    if(hb) hb.getWorldPosition(hand); else hand.set(P.x,P.y+1.1+hAt(P.x,P.z),P.z);
+    const fx=Math.sin(P.rot), fz=Math.cos(P.rot); dv.set(fx*.72,.7+(p==="bite"?-.25+Math.sin(U.t.value*27)*.06:0),fz*.72).normalize();
+    rod.position.copy(hand); qq.setFromUnitVectors(up,dv); rod.quaternion.copy(qq); tip.copy(hand).addScaledVector(dv,1.7);
+    /* 낚싯줄: 끝 → 찌 (처짐) */
+    const ex=spot.x+bx, ey=spot.y+by+.2, ez=spot.z+bz, sag=p==="bite"?.05:.8;
+    for(let i=0;i<NL;i++){ const u=i/(NL-1); lp[i*3]=tip.x+(ex-tip.x)*u; lp[i*3+1]=tip.y+(ey-tip.y)*u-Math.sin(u*Math.PI)*sag*(1-u*.3); lp[i*3+2]=tip.z+(ez-tip.z)*u; }
+    lg.attributes.position.needsUpdate=true; }
+  const _sf=startFish; startFish=function(){ _sf.apply(this,arguments); try{ if(FS.game) begin(); }catch(e){ console.warn(e); } };
+  XTICK.push(dt=>{ try{ tick(dt); }catch(err){ console.warn(err); } });
+  return {get lure(){ return lure; }, get spot(){ return spot; }, begin};
 })();
 </script>
 <script>
@@ -15355,7 +15418,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="8f875294";
+(function(){ var CUR="d29c56cf";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
