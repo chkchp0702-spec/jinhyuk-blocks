@@ -48,7 +48,8 @@ function MiniMQTT(url,opt){
   }
   function avatar(w) {
     const g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
-    [[0.5, 0.65, 0.3, 0x2c3e50, 0.33], [0.6, 0.65, 0.35, SHIRT[w] || 0x27ae60, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.16, 0.5, 0x3b2414, 1.82]]
+    if (G.Looks) G.Looks.dress(g, w); // 새 모양 (모자·얼굴·가방, 걸으면 팔다리 흔들기)
+    else [[0.5, 0.65, 0.3, 0x2c3e50, 0.33], [0.6, 0.65, 0.35, SHIRT[w] || 0x27ae60, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.16, 0.5, 0x3b2414, 1.82]]
       .forEach(([a, b, d, c, y]) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), L(c)); o.position.y = y; g.add(o); });
     g.add(label(NAMES[w] || w, w === 'jy' ? '#d64a86' : '#2f6fd6'));
     g.visible = false; G.scene.add(g); return g;

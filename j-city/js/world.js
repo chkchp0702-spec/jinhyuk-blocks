@@ -200,6 +200,18 @@ window.G = window.G || {};
     geo.setIndex(i);
     return geo;
   }
+  // 숲 색 다양하게 (색만 바꿔요, 블록은 그대로): 연두·진초록 숲이 섞이고, 군데군데 분홍 벚꽃 숲 · 노란 단풍 숲
+  const _lt = [1, 1, 1];
+  function leafTint(x, y, z) {
+    const n = Math.sin(x * 0.21 + z * 0.13) * 0.5 + Math.sin(x * 0.07 - z * 0.17 + 1.3) * 0.5;
+    const ch = Math.sin(x * 0.11 + 2.0) * Math.sin(z * 0.093 + 1.0), au = Math.sin(x * 0.083 - 0.7) * Math.sin(z * 0.121 + 2.4);
+    let r = 1 + n * 0.16, g = 1 + n * 0.08, bl = 1 - n * 0.1;
+    const k = Math.max(0, Math.min(1, (ch - 0.72) / 0.12)); // 벚꽃
+    const a = Math.max(0, Math.min(1, (au - 0.8) / 0.1)) * (1 - k); // 단풍
+    const tip = (y + x + z) & 1 ? 1.06 : 0.97; // 잎마다 살짝 다른 밝기
+    _lt[0] = (r + k * 2.7 + a * 1.9) * tip; _lt[1] = (g - k * 0.15 + a * 0.02) * tip; _lt[2] = (bl + k * 2.0 - a * 0.5) * tip;
+    return _lt;
+  }
   function buildChunk(cx, cz) {
     const S = { p: [], u: [], c: [], i: [], n: 0 }, Wt = { p: [], u: [], c: [], i: [], n: 0 };
     const o = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
@@ -231,6 +243,7 @@ window.G = window.G || {};
           }
         }
         const uvq = [u0, vb, u0, vt, u1, vt, u1, vb], top = water && f.d[1] > 0 ? -0.12 : 0;
+        const lt = t === B.LEAF ? leafTint(x, y, z) : null;
         for (let k = 0; k < 4; k++) {
           const v = f.v[k];
           A.p.push(x + v[0], y + v[1] + (v[1] ? top : 0), z + v[2]);
@@ -238,7 +251,7 @@ window.G = window.G || {};
           let b = sh * ao[k];
           // 물가 반짝이는 띠: 물 윗면 꼭짓점 옆이 땅이면 밝게
           if (water && f.d[1] > 0) { const ex = v[0] ? 1 : -1, ez = v[2] ? 1 : -1; b = opaque(x + ex, y, z) || opaque(x, y, z + ez) || opaque(x + ex, y, z + ez) ? 1.45 : 1; }
-          A.c.push(b, b, b);
+          if (lt) A.c.push(b * lt[0], b * lt[1], b * lt[2]); else A.c.push(b, b, b);
         }
         const n = A.n;
         if (ao[0] + ao[2] < ao[1] + ao[3]) A.i.push(n + 1, n + 2, n + 3, n + 1, n + 3, n);

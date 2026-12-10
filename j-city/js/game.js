@@ -146,7 +146,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -155,7 +155,7 @@
   ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
   // 도시 보기에서 보이는 내 캐릭터
   const me = new THREE.Group();
-  [[0.5, 0.65, 0.3, 0x2c3e8f, 0.33], [0.6, 0.65, 0.35, 0xf2c230, 0.98], [0.45, 0.45, 0.45, 0xf6d2b0, 1.52], [0.5, 0.18, 0.5, 0xc0392b, 1.82]].forEach(([w, h, d, c, y]) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); o.position.y = y; me.add(o); });
+  // 모양은 G.Looks 가 넣어요 (내가 진혁이/진율이인지에 따라 모자·옷 색)
   me.visible = false; scene.add(me); G.meModel = me;
 
   function resize() { const w = innerWidth, h = innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -676,6 +676,8 @@
     G.Life.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD, kingdom: isK() });
     G.Deco.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Splash.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Garden.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Looks.update(dt);
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;
