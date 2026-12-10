@@ -33,7 +33,15 @@ const DFLY=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK, RN=6;
   body.instanceColor.needsUpdate=true;
   const R=[]; for(let i=0;i<RN;i++) R.push({age:9,x:0,y:0,z:0});
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(0,0,0,"YXZ"), v=new THREE.Vector3(), s1=new THREE.Vector3(1,1,1), s2=new THREE.Vector3();
-  let lakes=[], scanT=99, ri=0, tt=0, fade=0;
+  let lakes=[], scanT=99, ri=0, tt=0, fade=0, perchT=6+Math.random()*6, headH=0;
+  /* v241: 가끔 한 마리가 내 머리 위에 살포시 앉았다가(날개 접고 쉼) 움직이면 휙 날아감 */
+  const hv=new THREE.Vector3();
+  let headR=1, cyaw=0;
+  function head(){ if(!headH){ try{ const b=new THREE.Box3().setFromObject(player); headH=Math.max(2.6,Math.min(5,b.max.y-player.position.y)); headR=Math.max(.5,Math.min(1.4,Math.min(b.max.x-b.min.x,b.max.z-b.min.z)*.5)); }catch(err){ headH=3.6; } }
+    /* 이름표가 머리 위를 가리므로 머리 꼭대기에서 카메라 쪽·오른쪽으로 비켜 앉음(옆으로 누운 몸이 잘 보이게) */
+    const cx=camera.position.x-player.position.x, cz=camera.position.z-player.position.z, cl=Math.hypot(cx,cz)||1; cyaw=Math.atan2(cx,cz);
+    const fx=cx/cl, fz=cz/cl, rx=fz, rz=-fx;
+    hv.set(player.position.x+fx*headR*.42+rx*headR*.5,player.position.y+headH*.9,player.position.z+fz*headR*.42+rz*headR*.5); return hv; }
   function pick(f,L){ const a=Math.random()*6.283, r=L[3]*(.15+Math.random()*.85); f.tx=L[0]+Math.cos(a)*r; f.tz=L[2]+Math.sin(a)*r; f.ty=L[1]+.7+Math.random()*1.3; f.hold=.5+Math.random()*1.8; f.dip=Math.random()<.3?1:0; }
   function ring(x,y,z){ const r=R[ri]; ri=(ri+1)%RN; r.age=0; r.x=x; r.y=y+.03; r.z=z; }
   function tick(dt){ tt+=dt; scanT+=dt;
@@ -45,7 +53,17 @@ const DFLY=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK, RN=6;
     const want=(!dg&&lakes.length&&day>.35)?1:0; fade+=(want-fade)*Math.min(1,dt*1.5);
     const on=fade>.02; body.visible=wing.visible=on; if(!on){ rings.visible=false; return; }
     wm.opacity=.85*fade;
+    /* 앉을 친구 고르기: 가까운 호숫가(물가에서 16m 안)·가만히 있을 때·밤·싸움 중 아님 */
+    perchT-=dt; const busy=P.moving||P.atkAnim>0||P.dead||P.ride||Math.abs(P.y)>.3||P.combat>0;
+    if(perchT<=0){ perchT=14+Math.random()*12; const L0=lakes[0]; if(L0&&!busy&&Math.hypot(L0[0]-P.x,L0[2]-P.z)-L0[3]<16&&!F.some(f=>f.perch)){ const c=F.filter(f=>f.lk===0); if(c.length){ const f=c[Math.floor(Math.random()*c.length)]; f.perch=1; f.sit=2.5+Math.random()*2.5; f.pyaw=Math.random()<.5?1.35:-1.35; } } }
     for(let i=0;i<N;i++){ const f=F[i]; if(f.lk<0){ m4.makeScale(0,0,0); body.setMatrixAt(i,m4); wing.setMatrixAt(i,m4); continue; } const L=lakes[f.lk];
+      if(f.perch){ const h=head(); if(busy&&f.perch<3){ f.perch=3; pick(f,L); f.ty=Math.max(f.ty,h.y+1.2); } }
+      if(f.perch===1){ const h=head(); f.tx=h.x; f.ty=h.y; f.tz=h.z; f.hold=9; if(Math.hypot(f.x-h.x,f.y-h.y,f.z-h.z)<.12){ f.perch=2; } }
+      if(f.perch===2){ const h=head(); f.x=f.tx=h.x; f.y=f.ty=h.y; f.z=f.tz=h.z; f.sit-=dt; { let dy=cyaw+f.pyaw-f.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); f.yaw+=dy*Math.min(1,dt*4); }
+        if(f.sit<=0){ f.perch=3; pick(f,L); f.ty=Math.max(f.ty,h.y+1); }
+        const br=Math.sin(tt*1.6+f.ph); e.set(-.04,f.yaw,0); q.setFromEuler(e); v.set(f.x,f.y+br*.008,f.z); s2.set(fade,fade,fade); m4.compose(v,q,s2); body.setMatrixAt(i,m4);
+        const fl=.92+.08*br; /* 날개 접고 숨 쉬듯 천천히 */ s2.set(fade*fl,fade,fade*.9); e.set(.12,f.yaw,0); q.setFromEuler(e); m4.compose(v,q,s2); wing.setMatrixAt(i,m4); continue; }
+      if(f.perch===3&&Math.hypot(f.tx-f.x,f.ty-f.y,f.tz-f.z)<.5) f.perch=0;
       const dx=f.tx-f.x, dy=f.ty-f.y, dz=f.tz-f.z, d=Math.hypot(dx,dy,dz);
       if(d>.08){ const sp=Math.min(d,dt*(5+d*1.6)); f.x+=dx/d*sp; f.y+=dy/d*sp; f.z+=dz/d*sp; const ty=Math.atan2(dx,dz); let dyaw=ty-f.yaw; dyaw=Math.atan2(Math.sin(dyaw),Math.cos(dyaw)); f.yaw+=dyaw*Math.min(1,dt*14); }
       else { f.hold-=dt; if(f.dip===1&&f.hold<.6){ f.dip=2; f.ty=L[1]+.12; } else if(f.dip===2&&Math.abs(f.y-f.ty)<.1){ ring(f.x,L[1],f.z); f.dip=0; f.ty=L[1]+.8+Math.random(); } if(f.hold<=0) pick(f,L); }
