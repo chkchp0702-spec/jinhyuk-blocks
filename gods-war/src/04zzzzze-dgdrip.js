@@ -6,9 +6,9 @@
    ③ 횃불 빛 속에 먼지 알갱이가 천천히 반짝이며 내려옴.
    얼음 방은 웅덩이 대신 먼지만. 그리기: 웅덩이 Mesh 1 + 물방울 Points 1 + 먼지 Points 1 = +3 (미궁 안에서만).
    PointLight 없음. 미궁 규칙·함정·저장 그대로. */
-const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drops=[], sndT=0; const U={uTime:TIME};
+const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drops=[], sndT=0, falls=[], gurT=0, hisT=0, nbuf=null; const U={uTime:TIME};
   const PER=k=>2.4+(k*0.37)%1.4;          /* 웅덩이마다 물방울 주기(초) — 셰이더와 같은 식 */
-  function clear(){ [pud,drp,dust,fall].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=fall=null; grp=null; drops=[]; }
+  function clear(){ [pud,drp,dust,fall].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=fall=null; grp=null; drops=[]; falls=[]; }
   function build(){ clear(); grp=DG.grp; const F=DG.plan.floors[DG.f]; const ice=F.k==="ice"; const cx=DGX, cz=dgZ(DG.f);
     let sd=(DG.plan.day|0)*31+DG.f*977+7; const r=()=>{ sd=(sd*16807)%2147483647; return (sd&0xffff)/65536; };
     const glow=new THREE.Color(DG_THEME[F.realm]?DG_THEME[F.realm].glow:0xffaa55);
@@ -77,7 +77,7 @@ const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drop
         const W2=o.n?hw*1.05:hw*1.5; const P3=(a,y)=>o.n?[o.x+a*W2,y,cz-DG_D/2+.06]:[cx+o.s*(DG_W/2-.05),y,o.z+a*W2];
         [[-1,0],[1,0],[1,1],[-1,1]].forEach((c,k)=>{ fp.set(P3(c[0],c[1]*top),(b+k)*3); fq.set([c[0],c[1]],(b+k)*2); fk.set([0,sd],(b+k)*2); });
         const fx=o.n?o.x:cx+o.s*(DG_W/2-.9), fz=o.n?cz-DG_D/2+.9:o.z; [[-1,-1],[1,-1],[1,1],[-1,1]].forEach((c,k)=>{ fp.set([fx+c[0]*1.25,.07,fz+c[1]*1.25],(b+4+k)*3); fq.set(c,(b+4+k)*2); fk.set([1,sd],(b+4+k)*2); });
-        fi.push(b,b+1,b+2,b,b+2,b+3, b+4,b+6,b+5,b+4,b+7,b+6); });
+        fi.push(b,b+1,b+2,b,b+2,b+3, b+4,b+6,b+5,b+4,b+7,b+6); falls.push({x:fx,z:fz,k:i}); });
       const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(fp,3)); g.setAttribute("q",new THREE.BufferAttribute(fq,2)); g.setAttribute("fk",new THREE.BufferAttribute(fk,2)); g.setIndex(fi);
       fall=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:Object.assign({uG:{value:glow}},U),transparent:true,depthWrite:false,side:THREE.DoubleSide,
         vertexShader:"attribute vec2 q; attribute vec2 fk; varying vec2 vQ; varying vec2 vK; void main(){ vQ=q; vK=fk; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
@@ -125,7 +125,18 @@ const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drop
     const H=renderer.domElement.height; if(drp) drp.material.uniforms.uH.value=H; if(dust) dust.material.uniforms.uH.value=H;
     /* 가까운 물방울이 웅덩이에 닿는 순간 「똑」(작게, 1.2초에 한 번까지) */
     sndT-=dt||0; if(sndT<=0&&drops.length){ const tt=TIME.value; for(const d of drops){ const P=PER(d.k), ph=(tt/P+d.ph)%1; if(ph>.3&&ph<.36&&Math.hypot(d.x-P_x(),d.z-P_z())<9){ try{ tone(1700+d.k*90,.05,"sine",0,.025); setTimeout(()=>tone(2300+d.k*60,.03,"sine",0,.015),45); }catch(e){} sndT=1.2; break; } } } });
+  /* v246: 물줄기 가까이 가면 「졸졸」 — 짧은 물방울 소리(음이 휙 올라가는 사인파)가 불규칙하게 + 가끔 작게 「쏴」(걸러진 바람 소리). 10m 안에서만, 가까울수록 크게. 코드 합성음. */
+  function bubble(f,v){ if(!soundOn||!actx) return; audioWake(); const t=actx.currentTime, o=actx.createOscillator(), g=actx.createGain(); o.type="sine";
+    o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*(1.7+Math.random()*.6),t+.045); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.006); g.gain.exponentialRampToValueAtTime(.0001,t+.06);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t+.08); }
+  function hiss(v){ if(!soundOn||!actx) return; audioWake(); if(!nbuf){ const n=Math.floor(actx.sampleRate*.5); nbuf=actx.createBuffer(1,n,actx.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; }
+    const t=actx.currentTime, src=actx.createBufferSource(), bp=actx.createBiquadFilter(), g=actx.createGain(); src.buffer=nbuf; bp.type="bandpass"; bp.frequency.value=1400+Math.random()*900; bp.Q.value=1.4;
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.12); g.gain.exponentialRampToValueAtTime(.0001,t+.48); src.connect(bp).connect(g).connect(actx.destination); src.start(t,Math.random()*.1); src.stop(t+.5); }
+  XTICK.push(dt=>{ if(!falls.length||!soundOn||!actx||typeof DG==="undefined"||!DG.on) return; let dn=1e9; for(const f of falls){ const d=Math.hypot(f.x-P.x,f.z-P.z); if(d<dn) dn=d; }
+    if(dn>10) return; const c=1-dn/10, k=c*c; gurT-=dt||0; hisT-=dt||0;
+    if(gurT<=0){ gurT=.07+Math.random()*.16; try{ bubble(380+Math.random()*520,.004+.03*k); if(Math.random()<.35) setTimeout(()=>bubble(600+Math.random()*500,.003+.02*k),25+Math.random()*40); }catch(e){} }
+    if(hisT<=0){ hisT=.42+Math.random()*.3; try{ hiss(.003+.016*k); }catch(e){} } });
   function P_x(){ return P.x; } function P_z(){ return P.z; }
-  return {clear,get n(){ return drops.length; },get drops(){ return drops; }};
+  return {clear,get n(){ return drops.length; },get drops(){ return drops; },get falls(){ return falls; }};
 })();
 </script>
