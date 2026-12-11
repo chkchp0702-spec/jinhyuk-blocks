@@ -61,6 +61,15 @@ window.G = window.G || {};
     else { const off = (y >> 2) % 2 ? 4 : 0, m = y % 4 === 3 || (x + off) % 8 === 7; p(x, y, m ? 0xd8d0c0 : 0xb5462f, (e ? -.3 : 0) + (rnd() - .5) * .12); }
   }));
 
+  // 쓩 승강기: 철판 테두리 + 노란 위·아래 화살표 (가운데 초록 불빛)
+  T(34, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15, rim = x === 1 || y === 1 || x === 14 || y === 14;
+    const up = y >= 2 && y <= 6 && Math.abs(x - 7.5) <= y - 1.5, dn = y >= 9 && y <= 13 && Math.abs(x - 7.5) <= 13.5 - y, mid = y >= 7 && y <= 8 && x >= 6 && x <= 9;
+    if (up || dn) p(x, y, 0xffd23f, (up ? y < 4 : y > 11) ? .15 : 0);
+    else if (mid) p(x, y, 0x5dff8a, 0);
+    else p(x, y, 0x4d6b8a, (e ? -.35 : rim ? .18 : 0) + (rnd() - .5) * .08);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

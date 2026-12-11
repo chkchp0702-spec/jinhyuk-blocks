@@ -275,6 +275,7 @@
     shots.forEach(s => G.scene.remove(s.o)); shots = [];
     corpses.forEach(c => disposeUnit(c.u)); corpses = [];
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
+    fixN = 0; fixCd = 0; hitAt = [0, 0];
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
@@ -317,6 +318,37 @@
     if (coop && !host && w === myW) coopSend({ c: 'ord', o });
   };
 
+  // ---------- 🔨 성 고치기 망치 (컴퓨터랑·연합군) ----------
+  // 내 성 가까이에서 [고치기] → 성 체력 +40. 5초 쉬기 · 한 판 10번 · 처음 체력을 넘지 않아요 · 맞은 지 3초 안엔 못 고쳐요
+  const FIX = { hp: 40, cd: 5, max: 10, near: 12, calm: 3000 };
+  let fixN = 0, fixCd = 0, hitAt = [0, 0];
+  Wr.fixInfo = () => ({ on: !pvp, left: FIX.max - fixN, cd: fixCd, near: Math.hypot(G.P.x - castleC(me).x, G.P.z - castleC(me).z) <= FIX.near });
+  function fixFx() {
+    const c = castleC(me), y = W.topSolid(Math.floor(c.x), Math.floor(c.z));
+    if (G.FX && G.FX.pop) { G.FX.pop(c.x, y + 1.5, c.z, 0xffd23f, 16, 3); G.FX.pop(G.P.x, G.P.y + 1.2, G.P.z, 0xfff3b0, 6, 1.5); }
+    if (G.FX && G.FX.sparkle) G.FX.sparkle(castleX(me), y - 9, W.SZ / 2 - 5, 11, 11);
+    G.Snd && G.Snd.hammer && G.Snd.hammer();
+  }
+  // 방장(또는 혼자)이 실제로 성 체력을 올려요
+  function applyFix(side) {
+    if (ended || performance.now() - hitAt[side] < FIX.calm) return false;
+    const mx = Wr.maxHp(side); if (S[side].hp >= mx) return false;
+    S[side].hp = Math.min(mx, S[side].hp + FIX.hp); return true;
+  }
+  Wr.repair = function () {
+    if (pvp || ended) return;
+    const f = Wr.fixInfo();
+    if (fixN >= FIX.max) { G.toastOnce('fixmax', '🔨 이번 판에는 망치를 다 썼어요 (한 판 ' + FIX.max + '번)', 2); return; }
+    if (fixCd > 0) { G.toastOnce('fixcd', '🔨 망치 쉬는 중… ' + Math.ceil(fixCd) + '초', 1); return; }
+    if (!f.near) { G.toastOnce('fixfar', '🔨 ' + (coop ? '우리' : '내') + ' 성 가까이 가야 고칠 수 있어요', 2); return; }
+    if (S[me].hp >= Wr.maxHp(me)) { G.toastOnce('fixfull', '🔨 성이 튼튼해요! 다치면 고쳐 줘요', 2); return; }
+    if (performance.now() - hitAt[me] < FIX.calm) { G.toastOnce('fixhit', '🔨 성이 지금 공격받고 있어요! 적을 먼저 물리쳐요', 2); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'fix' }); S[me].hp = Math.min(Wr.maxHp(me), S[me].hp + FIX.hp); }
+    else if (!applyFix(me)) return;
+    fixN++; fixCd = FIX.cd; fixFx();
+    G.toast('🔨 뚝딱뚝딱! ' + (coop ? '우리' : '내') + ' 성 +' + FIX.hp + ' (남은 망치 ' + (FIX.max - fixN) + '번)');
+  };
+
   // ---------- 싸우기 ----------
   const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.w].lv.weapon);
   function hurt(u, d, by) {
@@ -333,6 +365,7 @@
   function hurtCastle(side, d) {
     if (ended) return;
     if (pvp && side === foe) { hitQ.c += Math.round(d); return; }
+    hitAt[side] = performance.now();
     S[side].hp = Math.max(0, S[side].hp - d);
     if (S[side].hp <= 0) finish(side === me ? 'lose' : 'win');
   }
@@ -454,9 +487,9 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); }
+    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
-    if (d.h) { S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
+    if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
     for (const [id, t, x, z, hp, mx, sw, w] of d.u || []) {
       if (!UT[t] || !S[w]) continue;
@@ -477,6 +510,7 @@
     else if (d.c === 'ord' && ORD[d.o]) Wr.order(w, d.o);
     else if (d.c === 'hit') { for (const [id, dmg] of d.h || []) { const u = units.find(v => v.id === id && v.side === 1); if (u) hurt(u, Math.min(40, +dmg || 0), w); } }
     else if (d.c === 'reset') { reset(true); G.toast(G.Net.name(from) + '가 새 전쟁을 시작했어요!'); }
+    else if (d.c === 'fix') { if (applyFix(0)) { const c = castleC(0); if (G.FX && G.FX.pop) G.FX.pop(c.x, W.topSolid(Math.floor(c.x), Math.floor(c.z)) + 1.5, c.z, 0xffd23f, 16, 3); G.toastOnce('fixby', '🔨 ' + G.Net.name(from) + '가 우리 성을 고쳤어요! +' + FIX.hp, 2); } }
   }
   function coopTick(dt) {
     const now = performance.now();
@@ -507,6 +541,7 @@
   // ---------- 매 프레임 ----------
   Wr.update = function (dt, time) {
     if (!Wr.on || !S.length) return;
+    if (fixCd > 0) fixCd = Math.max(0, fixCd - dt);
     if (coop) coopTick(dt);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {

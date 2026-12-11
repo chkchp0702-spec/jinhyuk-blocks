@@ -183,7 +183,7 @@
   const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.DOOR, B.BELL]);
+    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.LIFT, B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.DOOR, B.BELL, B.LIFT]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
@@ -249,7 +249,8 @@
     { o: B.ROAD, n: 4, need: { [B.STONE]: 1 } }, { o: B.GLASS, n: 1, need: { [B.SAND]: 2 } }, { o: B.WALL, n: 4, need: { [B.SAND]: 1, [B.STONE]: 1 } },
     { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
     { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } },
-    { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } }];
+    { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } },
+    { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
@@ -340,6 +341,7 @@
     W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[sel]--;
     // 문은 두 칸 높이로 서요 (위가 비어 있으면)
     if (sel === B.DOOR && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, B.DOOR); G.Net.edit(x, y + 1, z, B.DOOR); }
+    if (sel === B.LIFT) G.toastOnce('lifthelp', '🛗 승강기를 위층에도 똑같은 줄에 놓아요. 위에서 [점프]면 위층으로, [숙이기]면 아래층으로 쓩!', 60);
     if (sel === B.DOOR || sel === B.BELL) G.toastOnce('doorhelp' + sel, sel === B.DOOR ? '🚪 문을 바라보고 [놓기]나 아래 단추를 누르면 열리고 닫혀요' : '🔔 초인종을 바라보고 누르면 딩동! 형제에게 알려 줘요', 60);
     renderBar(); queueSave();
   }
@@ -411,7 +413,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -419,7 +421,7 @@
     if (e.code === 'KeyQ') bolt();
     if (e.code === 'Enter') { e.preventDefault(); $('bChat').click(); }
     if (e.code === 'KeyF') toggleFly();
-    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !P.fly) toggleCrouch(true);
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !P.fly && !e.repeat) toggleCrouch(true);
     if (e.code === 'Escape') { if (!$('shop').hidden) closeShop(); else if (build) setBuild(null); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !P.fly && P.crouch) toggleCrouch(false); });
@@ -741,7 +743,17 @@
     $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · ${cnt}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '') + (WR.coop() ? `<small class="wait">🤝 ${WR.coopInfo()}</small>` : '');
     warPanel();
     if (!$('warUp').hidden) warUp();
+    // 🔨 성 고치기 단추 (컴퓨터랑·연합군만)
+    const f = WR.fixInfo(), fb = $('warFix');
+    fb.hidden = !f.on; fb.parentNode.classList.toggle('fix', f.on);
+    if (f.on) {
+      const t = f.left <= 0 ? '🔨 다 썼어요' : f.cd > 0 ? '🔨 ' + Math.ceil(f.cd) + '초' : '🔨 고치기 ' + f.left;
+      if (fb.textContent !== t) fb.textContent = t;
+      fb.classList.toggle('far', !f.near); fb.classList.toggle('wait', f.cd > 0 || f.left <= 0);
+      fb.classList.toggle('go', f.near && f.cd <= 0 && f.left > 0 && my.hp < WR.maxHp(me));
+    }
   };
+  $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   G.warEnd = function (r) {
     if (!r) { $('warEnd').hidden = true; return; }
     if (r === 'win') G.FX.fireworks(P.x, P.y + 4, P.z, 8);

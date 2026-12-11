@@ -1,4 +1,4 @@
-// J-City — 꾸미기: 밤하늘 은하수·반짝 별·별똥별 / 집 굴뚝과 몽글몽글 연기(공장·발전소 연기도) / 경비탑·성 꼭대기 깃발 펄럭 / 비 올 때 물·땅 위 동그란 물결
+// J-City — 꾸미기: 밤하늘 은하수·반짝 별·별똥별 / 집 굴뚝과 몽글몽글 연기(공장·발전소 연기도) / 경비탑·성 꼭대기 깃발 펄럭(형제가 그린 깃발·광장 깃대) / 비 올 때 물·땅 위 동그란 물결
 // 모두 블록이 아닌 장식이라 저장·함께하기·건물 모양과 상관없어요.
 // 그리기 호출: 은하수 1 · 별똥별 1 · 굴뚝 1 · 연기 1 · 깃발 1 · 빗물결 1 (모두 한 몸, 처음에 한 번 만들고 계속 재사용)
 window.G = window.G || {};
@@ -9,7 +9,8 @@ window.G = window.G || {};
   const uTime = { value: 0 };
   const WIND = 0.7, WX = Math.cos(WIND), WZ = -Math.sin(WIND); // 바람 방향 (깃발·연기가 같은 쪽으로)
   let galaxy, galU, shoot, shGeo, shPos, shCol, chim, smoke, smGeo, smPos, smSize, smAlpha, smGray, smU, flag, flagU, rip, ripMat;
-  const NSH = 4, NSM = 260, NCH = 40, NFL = 40, NRP = 110;
+  const NSH = 4, NSM = 260, NCH = 40, NFL = 40, NRP = 110, NOWN = 12;
+  const own = {}; // 형제가 그린 깃발 { jh, jy }
   const shots = [], puffs = [], rips = [];
   let emit = [], flags = [], chims = [];
 
@@ -23,6 +24,40 @@ window.G = window.G || {};
     return new THREE.CanvasTexture(c);
   }
   function gauss() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
+
+  // 깃발 재질: 막대·꼭지·펄럭이는 천 (plain = 제비꼬리 없이 네모)
+  function flagMat(map, plain) {
+    const fm = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+    fm.customProgramCacheKey = () => plain ? 'flag-plain' : 'flag';
+    fm.onBeforeCompile = sh => {
+      sh.uniforms.uTime = uTime;
+      sh.vertexShader = 'uniform float uTime; attribute float part; varying float vPart; varying float vShade;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPart = part; vShade = 1.0;
+        if (part > 0.5 && part < 1.5) {
+          float ph = 0.0;
+          #ifdef USE_INSTANCING
+          ph = instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.1;
+          #endif
+          float k = clamp(position.x / 1.45, 0.0, 1.0);
+          float s = position.x * 3.4 - uTime * 6.5 + ph;
+          transformed.z += sin(s) * 0.22 * k + sin(s * 1.7 + 1.0) * 0.05 * k;
+          transformed.y += sin(position.x * 2.1 - uTime * 4.0 + ph) * 0.04 * k - 0.08 * k * k;
+          vShade = 0.78 + 0.22 * cos(s);
+        }`);
+      sh.fragmentShader = 'varying float vPart; varying float vShade;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `
+          ${plain ? '' : 'if (vPart > 0.5 && vPart < 1.5 && vUv.x > 0.8 && abs(vUv.y - 0.5) < (vUv.x - 0.8) * 1.7) discard;'}
+          vec4 tx = texture2D(map, vUv);
+          vec3 fc = vec3(1.0);
+          #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+          fc = vColor;
+          #endif
+          vec3 bc = vPart < 0.5 ? vec3(0.46, 0.36, 0.26) : vPart > 1.5 ? vec3(1.0, 0.82, 0.25) : mix(fc, tx.rgb, tx.a) * vShade;
+          diffuseColor.rgb *= bc;`)
+        .replace('#include <color_fragment>', '');
+    };
+    return fm;
+  }
 
   D.init = function (scene) {
     const PR = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -143,37 +178,19 @@ window.G = window.G || {};
     });
     flagT.magFilter = THREE.LinearFilter;
     flagU = uTime;
-    const fm = new THREE.MeshBasicMaterial({ map: flagT, side: THREE.DoubleSide });
-    fm.onBeforeCompile = sh => {
-      sh.uniforms.uTime = uTime;
-      sh.vertexShader = 'uniform float uTime; attribute float part; varying float vPart; varying float vShade;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vPart = part; vShade = 1.0;
-        if (part > 0.5 && part < 1.5) {
-          float ph = 0.0;
-          #ifdef USE_INSTANCING
-          ph = instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 1.1;
-          #endif
-          float k = clamp(position.x / 1.45, 0.0, 1.0);
-          float s = position.x * 3.4 - uTime * 6.5 + ph;
-          transformed.z += sin(s) * 0.22 * k + sin(s * 1.7 + 1.0) * 0.05 * k;
-          transformed.y += sin(position.x * 2.1 - uTime * 4.0 + ph) * 0.04 * k - 0.08 * k * k;
-          vShade = 0.78 + 0.22 * cos(s);
-        }`);
-      sh.fragmentShader = 'varying float vPart; varying float vShade;\n' + sh.fragmentShader
-        .replace('#include <map_fragment>', `
-          if (vPart > 0.5 && vPart < 1.5 && vUv.x > 0.8 && abs(vUv.y - 0.5) < (vUv.x - 0.8) * 1.7) discard;
-          vec4 tx = texture2D(map, vUv);
-          vec3 fc = vec3(1.0);
-          #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
-          fc = vColor;
-          #endif
-          vec3 bc = vPart < 0.5 ? vec3(0.46, 0.36, 0.26) : vPart > 1.5 ? vec3(1.0, 0.82, 0.25) : mix(fc, tx.rgb, tx.a) * vShade;
-          diffuseColor.rgb *= bc;`)
-        .replace('#include <color_fragment>', '');
-    };
-    flag = new THREE.InstancedMesh(fg, fm, NFL);
+    flag = new THREE.InstancedMesh(fg, flagMat(flagT, false), NFL);
     for (let i = 0; i < NFL; i++) flag.setColorAt(i, col.setHex(0xe23b3b));
     flag.count = 0; flag.frustumCulled = false; scene.add(flag);
+    // 🚩 형제가 그린 마을 깃발: 사람마다 그림 1장 + 한 몸 (네모 깃발이라 그림이 다 보여요)
+    for (const w of ['jh', 'jy']) {
+      const cv = document.createElement('canvas'); cv.width = 10; cv.height = 6;
+      const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+      const m = new THREE.InstancedMesh(fg, flagMat(t, true), NOWN);
+      for (let i = 0; i < NOWN; i++) m.setColorAt(i, col.setHex(0xffffff));
+      m.count = 0; m.frustumCulled = false; scene.add(m);
+      own[w] = { cv, t, m, key: null, list: [] };
+    }
+
 
     // ---------- 빗물결: 물·땅 위에 퍼지는 동그라미 ----------
     const ringT = canvasTex(64, 64, x => {
@@ -196,10 +213,29 @@ window.G = window.G || {};
       const z0 = W.SZ / 2 - 5;
       for (const s of [0, 1]) list.push({ t: 'castle', x: s === 0 ? 6 : W.SX - 17, z: z0, war: s });
     } else {
-      if (G.City) for (const b of G.City.blds) list.push(b);
+      const meW = G.ui && G.ui.who ? G.ui.who() : null;
+      if (G.City) for (const b of G.City.blds) list.push(meW ? Object.assign({ who: meW }, b) : b);
       if (G.Net && G.Net.allBlds) for (const b of G.Net.allBlds()) list.push(b);
     }
     emit = []; flags = []; chims = [];
+    // 🚩 형제가 그린 깃발 (왕국만): 그림이 바뀌었으면 다시 그려요
+    const kingdom = W.mode === 'kingdom' && G.Fun && G.Fun.flagOf;
+    for (const w in own) {
+      const o = own[w]; o.list = [];
+      const f = kingdom ? G.Fun.flagOf(w) : null; o.on = !!f;
+      if (f && f !== o.key) {
+        const g = o.cv.getContext('2d');
+        for (let i = 0; i < 60; i++) { g.fillStyle = G.Fun.FLAG_COLS[+f[i]] || '#fff'; g.fillRect(i % 10, (i / 10) | 0, 1, 1); }
+        o.key = f; o.t.needsUpdate = true;
+      }
+    }
+    // 내 깃발 자리: 그 사람 깃발이 있으면 그 그림으로, 없으면 원래 별 깃발
+    const put = (f, b) => { const o = b && b.who && own[b.who]; if (o && o.on) o.list.push(f); else flags.push(f); };
+    // 마을 광장 깃대 (그린 깃발이 있는 사람만)
+    if (kingdom) for (const w in own) if (own[w].on) {
+      const t = W.TOWNS[w === 'jy' ? 1 : 0], x = t.x + W.TOWN / 2 - 4, z = t.z + W.TOWN / 2 - 4;
+      if (Math.abs(x - fx) < 70 && Math.abs(z - fz) < 70) own[w].list.push([x + 0.5, W.topSolid(x, z) + 1, z + 0.5, 1.6]);
+    }
     const near = b => Math.abs(b.x - fx) < 70 && Math.abs(b.z - fz) < 70;
     for (const b of list) {
       if (!near(b)) continue;
@@ -211,11 +247,11 @@ window.G = window.G || {};
       else if (b.t === 'lumber' && has(2, 5, 2) && !has(2, 6, 2)) { chims.push([X + 2.5, y + 6, Z + 2.5]); emit.push({ x: X + 2.5, y: y + 7.35, z: Z + 2.5, k: 0, t: hash(X, Z, 3) }); }
       else if (b.t === 'factory' && has(5, 10, 5)) emit.push({ x: X + 5.5, y: y + 11.2, z: Z + 5.5, k: 1, t: hash(X, Z, 3) });
       else if (b.t === 'power') { if (has(0, 9, 0)) emit.push({ x: X + 0.5, y: y + 10.2, z: Z + 0.5, k: 2, t: hash(X, Z, 3) }); if (has(5, 9, 5)) emit.push({ x: X + 5.5, y: y + 10.2, z: Z + 5.5, k: 2, t: hash(X, Z, 5) }); }
-      else if (b.t === 'tower' && has(1, 8, 1) && !has(1, 9, 1)) flags.push([X + 1.5, y + 9, Z + 1.5, 1, KC[(hash(X, Z, 9) * KC.length) | 0]]);
+      else if (b.t === 'tower' && has(1, 8, 1) && !has(1, 9, 1)) put([X + 1.5, y + 9, Z + 1.5, 1, KC[(hash(X, Z, 9) * KC.length) | 0]], b);
       else if (b.t === 'castle') {
         const c = b.war != null ? (b.war === 0 ? 0x2f6fd6 : 0xd64a4a) : null;
-        if (has(5, 11, 5)) flags.push([X + 5.5, y + 12, Z + 5.5, 1.5, c != null ? c : 0xe23b3b]);
-        for (const [x, z] of [[0, 0], [8, 0], [0, 8], [8, 8]]) if (has(x + 1, 9, z + 1)) flags.push([X + x + 1.5, y + 10, Z + z + 1.5, 1, c != null ? c : KC[(1 + ((x + z) >> 3)) % KC.length]]);
+        if (has(5, 11, 5)) put([X + 5.5, y + 12, Z + 5.5, 1.5, c != null ? c : 0xe23b3b], b);
+        for (const [x, z] of [[0, 0], [8, 0], [0, 8], [8, 8]]) if (has(x + 1, 9, z + 1)) put([X + x + 1.5, y + 10, Z + z + 1.5, 1, c != null ? c : KC[(1 + ((x + z) >> 3)) % KC.length]], b);
       }
     }
     // 가까운 것부터
@@ -231,7 +267,14 @@ window.G = window.G || {};
       flag.setMatrixAt(i, tmp.matrix); flag.setColorAt(i, col.setHex(f[4]));
     }
     flag.count = nf; flag.instanceMatrix.needsUpdate = true; if (flag.instanceColor) flag.instanceColor.needsUpdate = true;
+    for (const w in own) {
+      const o = own[w], L = o.list; L.sort((a, b) => d2(a) - d2(b));
+      const n = Math.min(NOWN, L.length);
+      for (let i = 0; i < n; i++) { tmp.position.set(L[i][0], L[i][1], L[i][2]); tmp.rotation.set(0, WIND, 0); tmp.scale.setScalar(L[i][3]); tmp.updateMatrix(); o.m.setMatrixAt(i, tmp.matrix); }
+      o.m.count = n; o.m.instanceMatrix.needsUpdate = true;
+    }
   }
+  D.refresh = () => { reT = 0; };
 
   function spawnShot() {
     const s = shots.find(q => !q.on); if (!s) return;
@@ -286,6 +329,7 @@ window.G = window.G || {};
     if (Math.abs(fx - lastX) > 6 || Math.abs(fz - lastZ) > 6 || reT <= 0) { lastX = fx; lastZ = fz; reT = 2; scanBlds(fx, fz); }
     const lit = Math.min(1, o.L + 0.08);
     chim.material.color.setScalar(lit); flag.material.color.setScalar(Math.min(1, o.L + 0.15));
+    for (const w in own) own[w].m.material.color.setScalar(Math.min(1, o.L + 0.15));
 
     // ----- 연기 -----
     for (const e of emit) {

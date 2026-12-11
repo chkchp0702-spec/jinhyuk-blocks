@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33 };
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
     { name: '잔디', t: [0, 1, 2] }, { name: '흙', t: [2, 2, 2] }, { name: '돌', t: [3, 3, 3] }, { name: '모래', t: [4, 4, 4] },
@@ -17,7 +17,9 @@ window.G = window.G || {};
     { name: '출발 깃발', t: [21, 21, 21] }, { name: '도착 깃발', t: [22, 22, 22] }, { name: '통통 블록', t: [23, 23, 23] },
     ...['도', '레', '미', '파', '솔', '라', '시'].map((n, i) => ({ name: n + ' 소리 블록', t: [24 + i, 24 + i, 24 + i], note: i })),
     // 딩동 문(위·아래 두 칸, 열면 얇은 판이 옆으로 비켜서 지나갈 수 있어요) · 초인종
-    { name: '문', t: [8, 31, 8], door: 1 }, { name: '열린 문', t: [8, 31, 8], door: 1 }, { name: '초인종', t: [33, 33, 33] }];
+    { name: '문', t: [8, 31, 8], door: 1 }, { name: '열린 문', t: [8, 31, 8], door: 1 }, { name: '초인종', t: [33, 33, 33] },
+    // 쓩 승강기: 위에서 [점프]면 바로 위층 승강기로, [숙이기]면 아래층 승강기로
+    { name: '승강기', t: [34, 34, 34] }];
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
 
   let data = new Uint8Array(SX * SY * SZ);

@@ -42,8 +42,45 @@
   P.overlaps = (bx, by, bz) =>
     bx + 1 > P.x - R && bx < P.x + R && by + 1 > P.y && by < P.y + hgt() && bz + 1 > P.z - R && bz < P.z + R;
 
+  // ---------- 쓩 승강기 ----------
+  // 발밑 승강기 블록 (가운데 → 네 귀퉁이)
+  function liftUnder() {
+    const y = Math.floor(P.y + 0.01) - 1;
+    for (const [ox, oz] of [[0, 0], [-R + 0.02, -R + 0.02], [R - 0.02, -R + 0.02], [-R + 0.02, R - 0.02], [R - 0.02, R - 0.02]]) {
+      const x = Math.floor(P.x + ox), z = Math.floor(P.z + oz);
+      if (W.get(x, y, z) === W.B.LIFT) return { x, y, z };
+    }
+    return null;
+  }
+  // 같은 줄 위(dir 1)·아래(dir -1) 16칸 안의 다음 승강기 → 그 위에 설 자리가 있으면 거기로 쓩!
+  const LIFT_RANGE = 16;
+  function liftGo(dir) {
+    const l = liftUnder(); if (!l) return 0;
+    for (let k = 1; k <= LIFT_RANGE; k++) {
+      const y = l.y + dir * k;
+      if (y < 0 || y >= W.SY) break;
+      if (W.get(l.x, y, l.z) !== W.B.LIFT) continue;
+      if (hit(l.x + 0.5, y + 1, l.z + 0.5, H)) { P.liftEv = { fail: dir, blocked: 1 }; return -1; } // 그 층 승강기 위가 막혔어요
+      const from = { x: P.x, y: P.y, z: P.z };
+      P.x = l.x + 0.5; P.z = l.z + 0.5; P.y = y + 1; P.vy = 0; P.ground = true; P.crouch = false;
+      P.liftEv = { dir, from, to: { x: P.x, y: P.y, z: P.z }, floors: k };
+      return 1;
+    }
+    P.liftEv = { fail: dir }; return -1;
+  }
+  let jumpPrev = false, crouchPrev = false, liftHold = false;
+
   P.update = function (dt, inp) {
     if (P.hurtT > 0) P.hurtT -= dt;
+    // 승강기 위에서 [점프]를 막 눌렀으면 위층으로, [숙이기]를 막 했으면 아래층으로 (날 때는 안 돼요)
+    const jumpEdge = inp.jump && !jumpPrev, crouchEdge = P.crouch && !crouchPrev;
+    jumpPrev = !!inp.jump; crouchPrev = P.crouch;
+    if (!inp.jump) liftHold = false;
+    if (!P.fly && P.ground && (jumpEdge || crouchEdge) && liftUnder()) {
+      const r = liftGo(jumpEdge ? 1 : -1);
+      if (r === 1) { crouchPrev = false; liftHold = jumpEdge; return; }
+    }
+    if (liftHold) inp = Object.assign({}, inp, { jump: false }); // 쓩 올라간 뒤 점프를 누르고 있어도 바로 뛰지 않아요
     const inWater = W.get(Math.floor(P.x), Math.floor(P.y + 0.4), Math.floor(P.z)) === W.B.WATER;
     const s = Math.sin(P.yaw), c = Math.cos(P.yaw);
     let fx = -s * inp.f + c * inp.r, fz = -c * inp.f - s * inp.r;

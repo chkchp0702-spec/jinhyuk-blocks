@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '8d2f9e25fd';
+{ const JCV = 'b7e1643f11';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -185,7 +185,7 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
         <div class="wc w"><b>3. 전쟁 세상</b><small>돈으로 병사를 만들고 발전시켜 상대 성을 무너뜨려요</small><div class="two"><button class="big" data-world="war" data-pvp="0">컴퓨터랑</button><button class="big" data-world="war" data-pvp="1">형제 대결</button><button class="big" data-world="war" data-pvp="2">🤝 연합군</button></div></div>
       </div>
     </div>
-    <div class="ver">J-City v9 · 세 개의 세계 · 소리 블록 · 낚시 · 형제 연합군 · 자동 저장</div>
+    <div class="ver">J-City v9 · 세 개의 세계 · 소리 블록 · 낚시 · 형제 연합군 · 승강기 · 마을 깃발 · 자동 저장</div>
   </div>
 </div>
 <div class="ov" id="menu" hidden>
@@ -197,14 +197,46 @@ body.touch .pc{display:none}body.touch .tc{display:contents}
     <button class="sub" id="goHome">우리 마을로 가기</button>
     <button class="sub" id="goFriend">친구 마을 구경 가기</button>
     <button class="sub" id="songRoad">🎹 "나비야" 소리 길 깔기</button>
+    <button class="sub" id="flagBtn">🚩 우리 마을 깃발 그리기</button>
     <button class="sub" id="soundBtn">🔊 소리 켜짐</button>
     <button class="sub" id="reset">새 세상 만들기</button>
+  </div>
+</div>
+<style>
+#flagBox .box{width:min(480px,100%);padding:18px 16px 16px}
+#flagBox h1{font-size:28px}
+#flagGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:10px auto 8px;width:min(400px,100%);aspect-ratio:10/6;background:#6b4423;padding:3px;border-radius:6px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#flagGrid i{display:block;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+#flagPal{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:6px 0 4px}
+#flagPal button{aspect-ratio:1;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 0 rgba(0,0,0,.25);padding:0}
+#flagPal button.on{border-color:#3b2414;transform:scale(1.18)}
+#flagBox .frow{display:grid;grid-template-columns:1fr 1fr;gap:8px}#flagBox .frow .sub{margin-top:8px}
+#flagFriend{font-size:14px;margin:6px 0 0;min-height:4px;display:flex;align-items:center;justify-content:center;gap:6px}
+#flagFriend .mini{display:inline-grid;grid-template-columns:repeat(10,6px);grid-auto-rows:6px;border:2px solid #6b4423}#flagFriend .mini i{display:block}
+body:not([data-mode=kingdom]) #flagBtn{display:none}
+@media (max-height:520px) and (orientation:landscape){
+  #flagBox .box{width:min(760px,100%);display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:center;padding:12px 14px}
+  #flagBox h1{font-size:22px}#flagBox .fl p{font-size:13px;margin:2px 0 0}
+  #flagGrid{margin:6px auto 0}#flagPal{grid-template-columns:repeat(5,1fr);gap:7px;margin:0 0 2px}
+  #flagBox .big{height:46px;font-size:19px}#flagBox .sub{height:38px;font-size:14px}
+}
+</style>
+<div class="ov" id="flagBox" hidden>
+  <div class="box">
+    <div class="fl"><h1>🚩 우리 마을 깃발</h1>
+    <p style="margin:4px 0 0">색을 고르고 칸을 톡톡 눌러요. 손가락으로 쭉 그어도 돼요!</p>
+    <div id="flagGrid"></div></div>
+    <div class="fr"><div id="flagPal"></div>
+    <div class="frow"><button class="sub" id="flagClear">하얗게 다 지우기</button><button class="sub" id="flagReset">처음 무늬로</button></div>
+    <button class="big" id="flagSave" style="margin-top:10px">다 그렸어요!</button>
+    <button class="sub" id="flagClose">그만두기</button>
+    <div id="flagFriend"></div></div>
   </div>
 </div>
 <div id="chatLog"></div>
 <div id="chatBox" hidden><div id="chatQuick"></div><div class="crow"><input id="chatIn" maxlength="60" placeholder="하고 싶은 말" autocomplete="off"><button id="chatSend">보내기</button><button id="chatClose">닫기</button></div></div>
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
-<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button id="warUpBtn">강화·발전</button></div></div>
+<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
 <div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
 <div class="ov" id="warEnd" hidden><div class="box"><h1 id="warEndT" style="font-size:32px"></h1><p>다시 한 번 싸워 볼까요?</p><button class="big" id="warAgain">다시 하기</button></div></div>
@@ -313,7 +345,8 @@ body[data-mode=war] #warBar{display:flex;flex-direction:column;gap:4px;position:
 #warUnits{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .wu{border:0;border-radius:9px;background:#fff8ec;padding:4px 2px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .wu b{font-weight:400;font-size:14px}.wu small{font-size:11px;color:#2f7d2a}.wu.poor small{color:#c0392b}.wu.lock{opacity:.45}
-.wrow{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:4px}
+.wrow{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:4px}.wrow.fix{grid-template-columns:1fr 1fr 1fr 1.3fr 1.4fr}
+#warFix{background:#c98a1e!important}#warFix[hidden]{display:none}#warFix.far,#warFix.wait{opacity:.55}#warFix.go{background:#e8a32a!important;box-shadow:0 0 0 2px #ffe27a inset}
 .wrow button{height:34px;border:0;border-radius:9px;color:#fff;font-size:15px;background:#6b5a4a}
 .wo[data-o=charge].on{background:#d64a4a}.wo[data-o=advance].on{background:#d98a2b}.wo[data-o=retreat].on{background:#2f6fd6}#warUpBtn{background:#8e44ad!important}
 #warUp{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:min(340px,92vw);max-height:80vh;overflow:auto;background:#fff8ec;border-radius:16px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:6}
@@ -332,25 +365,25 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=8d2f9e25fd"></script>
-<script src="js/world.js?v=8d2f9e25fd"></script>
-<script src="js/player.js?v=8d2f9e25fd"></script>
-<script src="js/buildings.js?v=8d2f9e25fd"></script>
-<script src="js/city.js?v=8d2f9e25fd"></script>
-<script src="js/monsters.js?v=8d2f9e25fd"></script>
-<script src="js/net.js?v=8d2f9e25fd"></script>
-<script src="js/war.js?v=8d2f9e25fd"></script>
-<script src="js/fx.js?v=8d2f9e25fd"></script>
-<script src="js/nature.js?v=8d2f9e25fd"></script>
-<script src="js/life.js?v=8d2f9e25fd"></script>
-<script src="js/weather.js?v=8d2f9e25fd"></script>
-<script src="js/deco.js?v=8d2f9e25fd"></script>
-<script src="js/splash.js?v=8d2f9e25fd"></script>
-<script src="js/looks.js?v=8d2f9e25fd"></script>
-<script src="js/garden.js?v=8d2f9e25fd"></script>
-<script src="js/sound.js?v=8d2f9e25fd"></script>
-<script src="js/fun.js?v=8d2f9e25fd"></script>
-<script src="js/game.js?v=8d2f9e25fd"></script>
+<script src="js/textures.js?v=b7e1643f11"></script>
+<script src="js/world.js?v=b7e1643f11"></script>
+<script src="js/player.js?v=b7e1643f11"></script>
+<script src="js/buildings.js?v=b7e1643f11"></script>
+<script src="js/city.js?v=b7e1643f11"></script>
+<script src="js/monsters.js?v=b7e1643f11"></script>
+<script src="js/net.js?v=b7e1643f11"></script>
+<script src="js/war.js?v=b7e1643f11"></script>
+<script src="js/fx.js?v=b7e1643f11"></script>
+<script src="js/nature.js?v=b7e1643f11"></script>
+<script src="js/life.js?v=b7e1643f11"></script>
+<script src="js/weather.js?v=b7e1643f11"></script>
+<script src="js/deco.js?v=b7e1643f11"></script>
+<script src="js/splash.js?v=b7e1643f11"></script>
+<script src="js/looks.js?v=b7e1643f11"></script>
+<script src="js/garden.js?v=b7e1643f11"></script>
+<script src="js/sound.js?v=b7e1643f11"></script>
+<script src="js/fun.js?v=b7e1643f11"></script>
+<script src="js/game.js?v=b7e1643f11"></script>
 
 </body>
 </html>

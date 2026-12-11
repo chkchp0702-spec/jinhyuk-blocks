@@ -1,5 +1,5 @@
 // J-City — 새 놀이: 강아지 친구 · 선물 상자 우편함 · 점프 코스 시계 · 보물 찾기 · 금 왕관
-//           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감 · 딩동 문과 초인종
+//           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감 · 딩동 문과 초인종 · 쓩 승강기 · 마을 깃발 그리기
 (function (G) {
   const W = G.W, P = G.P, C = G.City, B = W.B, INFO = W.INFO;
   const $ = id => document.getElementById(id);
@@ -151,7 +151,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -366,6 +366,7 @@
       P.bounceEv = 0; SN().boing(); G.FX.pop(P.x, P.y + 0.1, P.z, 0x5fd3ee, 10, 2.2);
       G.toastOnce('boing', '🪀 통통! 높이 튀어 올라요. [숙이기]를 하고 내려오면 멈춰요', 90);
     }
+    if (P.liftEv) liftFx(P.liftEv);
     if (o.cityView) return;
     // 내가 밟은 소리 블록
     const h = (P.ground && !P.fly) ? noteUnder(P.x, P.y, P.z, 0.27) : null;
@@ -383,6 +384,16 @@
       if (ph && ph.key !== peerNote[w]) ding(ph, 0.6);
       peerNote[w] = ph ? ph.key : null;
     }
+  }
+  // 쓩 승강기: 떠난 자리·도착한 자리에 반짝 + 쓩 소리
+  function liftFx(e) {
+    P.liftEv = null;
+    const cb = $('bCrouch'); if (cb) cb.classList.toggle('on', P.crouch);
+    if (e.fail) { G.toastOnce('liftno' + e.fail, e.blocked ? '🛗 ' + (e.fail > 0 ? '위' : '아래') + '층 승강기 위가 막혀서 갈 수 없어요' : e.fail > 0 ? '🛗 위에 승강기가 없어요. 같은 줄 위층에 승강기를 놓아 봐요' : '🛗 아래에 승강기가 없어요', 2.5); return; }
+    SN().lift(e.dir);
+    G.FX.pop(e.from.x, e.from.y + 0.6, e.from.z, 0xffd23f, 10, 1.8);
+    G.FX.pop(e.to.x, e.to.y + 0.3, e.to.z, 0x5dff8a, 14, 2.2);
+    G.toastOnce('liftok', '🛗 쓩! ' + (e.dir > 0 ? '위층' : '아래층') + '에 왔어요', 1.2);
   }
   // '나비야' 소리 길: 내 앞으로 쭉 깔아요 (창조 세상)
   const SONG = [[4, 2, 2, 3, 1, 1, 0, 1, 2, 3, 4, 4, 4], [4, 2, 2, 2, 3, 1, 1, 1, 0, 2, 4, 4, 2, 2, 2]];
@@ -568,6 +579,58 @@
     b.hidden = false; $('bFish').hidden = true;
   }
   $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });
+
+  // ================= 🚩 우리 마을 깃발 그리기 (왕국) =================
+  // 가로 10 × 세로 6 칸에 색을 톡톡! 내 성·경비탑·광장 깃대에서 펄럭이고 형제 화면에도 보여요 (형제 깃발은 보기만)
+  const FLAG_W = 10, FLAG_H = 6;
+  F.FLAG_COLS = ['#ffffff', '#e74c3c', '#f39c12', '#f7d038', '#2ecc71', '#5fd3ee', '#2f6fd6', '#9b59b6', '#ff7eb6', '#222222'];
+  const FLAG_NAMES = ['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'];
+  F.myFlag = () => (who ? G.Net.okFlag(ls.get('jc-flag-' + who)) : null);
+  F.flagOf = w => (w === who ? F.myFlag() : G.Net.peers[w] ? G.Net.peers[w].fl || null : null);
+  // 처음 그림: 진혁이는 파랑, 진율이는 분홍 바탕에 노란 별 모양
+  function flagStart() {
+    const bg = who === 'jy' ? 8 : 6, a = [];
+    for (let y = 0; y < FLAG_H; y++) for (let x = 0; x < FLAG_W; x++) {
+      const star = (y === 1 && x === 4) || (y === 2 && x >= 2 && x <= 6) || (y === 3 && x >= 3 && x <= 5) || (y === 4 && (x === 3 || x === 5));
+      a.push(star ? 3 : bg);
+    }
+    return a.join('');
+  }
+  let flagDraft = null, flagPen = 1, flagDrag = false;
+  function flagRender() {
+    const g = $('flagGrid');
+    g.innerHTML = [...flagDraft].map((c, i) => `<i data-i="${i}" style="background:${F.FLAG_COLS[c]}"></i>`).join('');
+    $('flagPal').innerHTML = F.FLAG_COLS.map((c, i) => `<button data-c="${i}" class="${i === flagPen ? 'on' : ''}" style="background:${c}" aria-label="${FLAG_NAMES[i]}"></button>`).join('');
+    const o = other(), of = F.flagOf(o);
+    $('flagFriend').innerHTML = of ? `${name(o)} 깃발 <span class="mini">${[...of].map(c => `<i style="background:${F.FLAG_COLS[c]}"></i>`).join('')}</span>` : '';
+  }
+  function flagPaint(el) {
+    const i = el && el.dataset && el.dataset.i; if (i == null) return;
+    if (flagDraft[i] === String(flagPen)) return;
+    flagDraft = flagDraft.slice(0, +i) + flagPen + flagDraft.slice(+i + 1);
+    el.style.background = F.FLAG_COLS[flagPen];
+    SN().note(flagPen % 7, 0.35);
+  }
+  F.openFlag = function () {
+    if (mode !== 'kingdom') return;
+    flagDraft = F.myFlag() || flagStart(); flagRender();
+    $('flagBox').hidden = false;
+  };
+  const fg = $('flagGrid');
+  fg.addEventListener('pointerdown', e => { e.preventDefault(); flagDrag = true; try { fg.setPointerCapture(e.pointerId); } catch (x) { } flagPaint(e.target); });
+  fg.addEventListener('pointermove', e => { if (flagDrag) flagPaint(document.elementFromPoint(e.clientX, e.clientY)); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => fg.addEventListener(ev, () => { flagDrag = false; }));
+  $('flagPal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; flagPen = +b.dataset.c; $('flagPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('flagClear').addEventListener('click', () => { flagDraft = '0'.repeat(FLAG_W * FLAG_H); flagRender(); });
+  $('flagReset').addEventListener('click', () => { flagDraft = flagStart(); flagRender(); });
+  $('flagClose').addEventListener('click', () => { $('flagBox').hidden = true; });
+  $('flagSave').addEventListener('click', () => {
+    ls.set('jc-flag-' + who, flagDraft); G.Net.dirty();
+    $('flagBox').hidden = true; SN().yay();
+    G.toast('🚩 우리 마을 깃발 완성! 광장 깃대·성·경비탑에서 펄럭여요' + (G.Net.peerOnline(other()) ? '. ' + name(other()) + '도 볼 수 있어요' : ''));
+    G.Deco && G.Deco.refresh && G.Deco.refresh();
+  });
+  $('flagBtn').addEventListener('click', () => F.openFlag());
 
   // ================= 시작 · 매 프레임 =================
   F.init = function (w, m) {

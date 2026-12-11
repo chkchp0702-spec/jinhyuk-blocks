@@ -1,4 +1,4 @@
-// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문. 파일 없이 브라우저가 직접 소리를 만들어요
+// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문 · 쓩 승강기 · 성 고치기 망치. 파일 없이 브라우저가 직접 소리를 만들어요
 // 메뉴에서 끌 수 있어요 (jc-mute)
 (function (G) {
   let ctx = null, master = null, muted = false;
@@ -46,6 +46,10 @@
     dingdong() { [[NOTE[2] * 2, 0], [NOTE[0] * 2, 0.42]].forEach(([f, t]) => { tone(f, t, 1.1, 'sine', 0.3); tone(f * 2.01, t, 0.5, 'sine', 0.08); tone(f * 3, t, 0.18, 'triangle', 0.05); }); },
     // 문: 열 때 끼익(올라감) · 닫을 때 탁
     door(open) { if (open) { tone(180, 0, 0.18, 'triangle', 0.14, 300); tone(90, 0, 0.1, 'square', 0.05); } else { tone(140, 0, 0.09, 'square', 0.12, 70); tone(70, 0.02, 0.14, 'sine', 0.2); } },
+    // 쓩 승강기: 올라가면 높아지는 쓩~, 내려가면 낮아지는 쓩~
+    lift(dir) { if (dir > 0) { tone(300, 0, 0.32, 'sine', 0.25, 1100); tone(600, 0.04, 0.26, 'triangle', 0.07, 1800); } else { tone(900, 0, 0.32, 'sine', 0.25, 260); tone(1500, 0.04, 0.24, 'triangle', 0.06, 500); } },
+    // 🔨 성 고치기: 뚝딱뚝딱 (나무 두드리는 소리 두 번 + 반짝)
+    hammer() { [0, 0.16].forEach(t => { tone(220, t, 0.07, 'square', 0.12, 120); tone(110, t, 0.1, 'sine', 0.22); }); tone(NOTE[4] * 2, 0.34, 0.3, 'triangle', 0.14); tone(NOTE[0] * 4, 0.42, 0.35, 'triangle', 0.1); },
     oops() { tone(330, 0, 0.18, 'triangle', 0.2, 200); },
     muted: () => muted,
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
