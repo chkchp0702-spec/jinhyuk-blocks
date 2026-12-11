@@ -927,6 +927,12 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 @keyframes brIn{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}10%{opacity:1;transform:translate(-50%,-50%) scale(.92)}18%{transform:translate(-50%,-50%) scale(1.06)}26%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-62%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(1.04)}}
 @keyframes brShk{0%{transform:translate(0,0) rotate(0)}20%{transform:translate(-2px,-3px) rotate(-6deg)}40%{transform:translate(2px,2px) rotate(5deg)}60%{transform:translate(-1px,1px) rotate(-3deg)}100%{transform:translate(0,0) rotate(0)}}
 @media (max-height:420px){ #bossRoar b{font-size:38px} #bossRoar.p2 b{font-size:43px} }
+/* v250: 모험가 명부 레벨 등급 색 테두리·배지 */
+.row .lvt{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:900;line-height:1;padding:4px 7px 3px;border-radius:9px;color:#fff;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 90%,#fff),color-mix(in srgb,var(--rc) 70%,#000));border:1px solid rgba(255,255,255,.45);box-shadow:0 1px 0 rgba(0,0,0,.5),0 0 6px color-mix(in srgb,var(--rc) 60%,transparent);text-shadow:0 1px 1px rgba(0,0,0,.6);white-space:nowrap}
+.row.lvr{padding-right:62px} .row.lvr.lv5 .lvt{background:linear-gradient(90deg,#ff6a8a,#ffcf4a,#6aff9a,#5fd0ff,#c08aff);color:#2a1440;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.row.lvr.lv5{box-shadow:inset 4px 0 0 #ffcf4a,inset 0 1px 0 rgba(255,255,255,.2),0 2px 0 rgba(0,0,0,.35),0 0 14px rgba(255,120,220,.45)}
+.row.lvr.me{outline:2px solid rgba(255,214,120,.75);outline-offset:-2px}
 </style>
 </head>
 <body>
