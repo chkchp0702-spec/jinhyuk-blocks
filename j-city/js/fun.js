@@ -47,22 +47,94 @@
   // ================= 강아지 친구 (왕국) =================
   const PET_COL = { jh: [0xb07a45, 0x6b4423], jy: [0xf3ece0, 0xb07a45] };
   F.hasPet = () => (who && ls.get('jc-pet-' + who)) ? 1 : 0;
+  // 강아지: 부위마다 상자를 한 몸으로 합쳐 그려요(색은 꼭짓점에) — 그리기 호출 16 → 10, 모양·재질은 한 번 만들어 같이 써요
+  const DOG_LOOK = {
+    jh: { c: 0xc58a4e, e: 0x6b4423, cream: 0xf7e4c4, spot: 0x8a5a2e, col: 0x2f6fd6 }, // 진혁이: 갈색 + 등에 진한 얼룩
+    jy: { c: 0xfaf3e6, e: 0xb07a45, cream: 0xffffff, spot: 0xc98f55, col: 0xe0508f } // 진율이: 하얀 + 갈색 점박이
+  };
+  let dogMat = null; const dogGeo = {};
+  function vbox(list) { // [w,h,d,x,y,z,color] 여러 개 → 색 꼭짓점 한 몸
+    const P = [], N = [], C = [], c3 = new THREE.Color();
+    for (const [w, h, d, x, y, z, c] of list) {
+      const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z);
+      P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array);
+      c3.setHex(c); for (let i = 0; i < g.attributes.position.count; i++) C.push(c3.r, c3.g, c3.b);
+      g.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    return g;
+  }
+  function dogParts(w) {
+    if (dogGeo[w]) return dogGeo[w];
+    const k = DOG_LOOK[w] || DOG_LOOK.jh, { c, e, cream, spot } = k, BK = 0x1a1412, WH = 0xffffff, PK = 0xff8fa8;
+    const body = [[0.44, 0.38, 0.74, 0, 0.5, 0, c], [0.36, 0.26, 0.04, 0, 0.47, 0.37, cream], [0.3, 0.06, 0.6, 0, 0.32, 0, cream], // 몸·가슴·배
+      [0.42, 0.09, 0.09, 0, 0.67, 0.3, k.col], [0.1, 0.1, 0.03, 0, 0.58, 0.36, 0xffd23f]]; // 목걸이·금 이름표
+    if (w === 'jy') body.push([0.2, 0.04, 0.18, -0.12, 0.7, -0.08, spot], [0.15, 0.04, 0.15, 0.14, 0.7, 0.16, spot], [0.04, 0.16, 0.16, 0.225, 0.5, -0.18, spot], [0.04, 0.14, 0.14, -0.225, 0.46, 0.1, spot]);
+    else body.push([0.36, 0.04, 0.4, 0, 0.705, -0.1, spot], [0.04, 0.2, 0.3, 0.225, 0.56, -0.12, spot], [0.04, 0.2, 0.3, -0.225, 0.56, -0.12, spot]);
+    const head = [[0.4, 0.36, 0.36, 0, 0, 0, c], [0.24, 0.16, 0.2, 0, -0.07, 0.25, cream], [0.1, 0.08, 0.06, 0, -0.01, 0.36, BK], [0.04, 0.03, 0.02, -0.02, 0.01, 0.39, WH], // 얼굴·주둥이·코(반짝)
+      [0.08, 0.09, 0.02, -0.1, 0.07, 0.18, BK], [0.08, 0.09, 0.02, 0.1, 0.07, 0.18, BK], [0.03, 0.03, 0.02, -0.08, 0.1, 0.19, WH], [0.03, 0.03, 0.02, 0.12, 0.1, 0.19, WH], // 눈·눈빛
+      [0.07, 0.04, 0.02, -0.15, -0.04, 0.18, PK], [0.07, 0.04, 0.02, 0.15, -0.04, 0.18, PK], [0.08, 0.02, 0.02, -0.1, 0.14, 0.18, e], [0.08, 0.02, 0.02, 0.1, 0.14, 0.18, e], // 볼·눈썹
+      [0.12, 0.02, 0.06, 0, -0.15, 0.3, 0x6b2b2b]]; // 입
+    if (w === 'jy') head.push([0.16, 0.12, 0.02, -0.1, 0.07, 0.185, spot]); // 한쪽 눈 둘레 얼룩 (눈은 위에 그려져요)
+    dogGeo[w] = {
+      body: vbox(body), head: vbox(head),
+      ear: vbox([[0.1, 0.24, 0.14, 0, -0.12, 0, e], [0.02, 0.16, 0.08, 0, -0.12, 0.071, 0xf2b4b4]]), // 축 늘어진 귀 (안쪽 분홍)
+      leg: vbox([[0.12, 0.3, 0.12, 0, -0.15, 0, c], [0.14, 0.07, 0.15, 0, -0.32, 0.01, cream]]), // 다리 + 흰 발
+      tail: vbox([[0.08, 0.08, 0.22, 0, 0.08, -0.08, c], [0.09, 0.09, 0.1, 0, 0.08, -0.23, cream]]),
+      tongue: vbox([[0.09, 0.03, 0.12, 0, 0, 0.05, 0xff6f91], [0.03, 0.031, 0.08, 0, 0.002, 0.04, 0xe0446b]])
+    };
+    return dogGeo[w];
+  }
   function makeDog(w) {
-    const [c, e] = PET_COL[w] || PET_COL.jh, m = L(c), m2 = L(e), blk = new THREE.MeshBasicMaterial({ color: 0x111111 });
+    if (!dogMat) dogMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const gp = dogParts(w), m = dogMat, M = (geo, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); return o; };
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    body.add(bx(0.42, 0.36, 0.72, m, 0, 0.5, 0));
+    body.add(M(gp.body));
     const head = new THREE.Group(); head.position.set(0, 0.8, 0.42); body.add(head);
-    head.add(bx(0.38, 0.34, 0.34, m, 0, 0, 0), bx(0.2, 0.14, 0.18, m2, 0, -0.06, 0.24), bx(0.08, 0.07, 0.05, blk, 0, -0.01, 0.34),
-      bx(0.06, 0.06, 0.02, blk, -0.1, 0.07, 0.175), bx(0.06, 0.06, 0.02, blk, 0.1, 0.07, 0.175),
-      bx(0.1, 0.2, 0.12, m2, -0.21, 0.08, -0.02), bx(0.1, 0.2, 0.12, m2, 0.21, 0.08, -0.02));
+    head.add(M(gp.head));
+    const ears = [];
+    for (const sx of [-1, 1]) { const ea = M(gp.ear, sx * 0.23, 0.15, -0.02); ea.rotation.z = sx * 0.25; head.add(ea); ears.push(ea); }
+    const tongue = M(gp.tongue, 0, -0.17, 0.32); tongue.visible = false; head.add(tongue);
     const legs = [];
-    for (const [x, z] of [[-0.13, 0.24], [0.13, 0.24], [-0.13, -0.24], [0.13, -0.24]]) { const l = new THREE.Group(); l.position.set(x, 0.34, z); l.add(bx(0.12, 0.34, 0.12, m, 0, -0.17, 0)); body.add(l); legs.push(l); }
-    const tail = new THREE.Group(); tail.position.set(0, 0.62, -0.36); tail.add(bx(0.08, 0.08, 0.3, m2, 0, 0.08, -0.12)); tail.rotation.x = -0.6; body.add(tail);
-    body.add(bx(0.4, 0.08, 0.08, L(w === 'jy' ? 0xe0508f : 0x2f6fd6), 0, 0.66, 0.3));
+    for (const [x, z] of [[-0.13, 0.24], [0.13, 0.24], [-0.13, -0.24], [0.13, -0.24]]) { const l = M(gp.leg, x, 0.34, z); body.add(l); legs.push(l); }
+    const tail = M(gp.tail, 0, 0.62, -0.36); tail.rotation.x = -0.6; body.add(tail);
     const bark = textSprite('멍멍!', 1.3), ask = textSprite('뼈다귀?', 1.3), heart = textSprite('♥ ♥', 1.0);
     for (const s of [bark, ask, heart]) { s.position.y = 1.55; g.add(s); }
     G.scene.add(g);
-    return { g, body, legs, tail, bark, ask, heart, x: 0, y: 0, z: 0, ph: Math.random() * 6, wag: 0, barkT: 0, show: 0 };
+    return { g, body, head, ears, tongue, legs, tail, bark, ask, heart, x: 0, y: 0, z: 0, ph: Math.random() * 6, wag: 0, barkT: 0, show: 0, walk: 0, foot: 0 };
+  }
+  // 🐾 발자국: 강아지가 걸으면 땅에 콩콩 찍히고 천천히 사라져요 (한 몸 40개 재사용)
+  const NPAW = 40; let paws = null; const pawL = []; let pawI = 0;
+  function pawInit() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.beginPath(); x.ellipse(32, 40, 14, 12, 0, 0, 7); x.fill();
+    for (const [px, py, r] of [[14, 22, 6], [26, 14, 6.5], [39, 14, 6.5], [51, 22, 6]]) { x.beginPath(); x.ellipse(px, py, r * 0.85, r, 0, 0, 7); x.fill(); }
+    const geo = new THREE.PlaneGeometry(0.26, 0.26); geo.rotateX(-Math.PI / 2);
+    paws = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x5a3c22, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), NPAW);
+    const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix();
+    for (let i = 0; i < NPAW; i++) { paws.setMatrixAt(i, o.matrix); pawL.push({ t: 0, x: 0, y: 0, z: 0, r: 0 }); }
+    paws.frustumCulled = false; paws.renderOrder = 1; G.scene.add(paws);
+  }
+  function pawStep(d) {
+    if (!paws) pawInit();
+    const gy = W.ground(d.x, d.z); if (W.get(Math.floor(d.x), gy, Math.floor(d.z)) === B.WATER) return;
+    const yaw = d.g.rotation.y, s = (d.foot = 1 - d.foot) ? 0.11 : -0.11;
+    const p = pawL[pawI]; pawI = (pawI + 1) % NPAW;
+    p.t = 5; p.x = d.x + Math.cos(yaw) * s; p.z = d.z - Math.sin(yaw) * s; p.y = gy + 1.015; p.r = yaw;
+  }
+  const pawO = new THREE.Object3D();
+  function pawTick(dt) {
+    if (!paws) return;
+    paws.visible = mode === 'kingdom';
+    let any = false;
+    for (let i = 0; i < NPAW; i++) {
+      const p = pawL[i]; if (p.t <= 0) continue;
+      p.t -= dt; any = true;
+      pawO.position.set(p.x, p.y, p.z); pawO.rotation.set(0, p.r, 0); pawO.scale.setScalar(Math.max(0, Math.min(1, p.t / 1.5))); pawO.updateMatrix(); paws.setMatrixAt(i, pawO.matrix);
+    }
+    if (any) paws.instanceMatrix.needsUpdate = true;
   }
   const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
   function stepDog(d, tx, tz, dt, keep) {
@@ -81,6 +153,15 @@
     d.legs[0].rotation.x = sw; d.legs[3].rotation.x = sw; d.legs[1].rotation.x = -sw; d.legs[2].rotation.x = -sw;
     const happy = d.wag > 0; if (happy) d.wag -= dt;
     d.tail.rotation.y = Math.sin(time * (happy ? 24 : 8)) * (happy ? 0.9 : 0.35);
+    if (d.ears) { // 귀 팔랑 · 신나면 혀 쏙 · 걸으면 발자국
+      const fl = moving ? Math.sin(d.ph) * 0.35 : happy ? Math.sin(time * 18) * 0.3 : Math.sin(time * 1.5) * 0.05;
+      d.ears[0].rotation.z = -0.25 - fl; d.ears[1].rotation.z = 0.25 + fl;
+      d.ears[0].rotation.x = d.ears[1].rotation.x = moving ? -0.35 : 0;
+      d.tongue.visible = happy || moving; d.tongue.rotation.x = 0.25 + Math.sin(time * 10) * 0.15;
+      d.head.rotation.z = happy ? Math.sin(time * 6) * 0.15 : 0; // 신나면 갸웃갸웃
+      if (moving && d.g.visible) { d.walk += Math.hypot(d.x - (d.px ?? d.x), d.z - (d.pz ?? d.z)); if (d.walk > 0.42) { d.walk = 0; pawStep(d); } }
+      d.px = d.x; d.pz = d.z;
+    }
     d.body.rotation.x = moving || happy ? 0 : -0.22;
     const hop = happy ? Math.abs(Math.sin(time * 9)) * 0.35 : moving ? Math.abs(Math.sin(d.ph)) * 0.06 : 0;
     d.g.position.set(d.x, d.y + hop, d.z);
@@ -644,6 +725,7 @@
     if (!mode) return;
     time += dt;
     if (mode === 'kingdom') { petTick(dt, o); treasureTick(dt, o); }
+    pawTick(dt);
     courseTick(dt, o);
     if (mode !== 'war') { soundTick(dt, o); fishTick(dt, o); }
     useTick(dt, o);

@@ -8,7 +8,7 @@ window.G = window.G || {};
   const NBOAT = 4, NGULL = 10, NBAL = 3, NKITE = 3, NLAN = 40, NPORT = 8, NPP = 220;
   let boat, gull, bal, kite, kLine, kPos, lan, lanU, lHalo, lhGeo, lhPos, pool, port, pGeo, pPos, pCol;
   let boats = [], gulls = [], bals = [], kites = [], lans = [], ports = [], parts = [];
-  V._dbg = () => ({ water: water.length, boats: boats.filter(b => b.on).length, lans: lans.length, ports: ports.filter(p => p.t > 0).length, kites: kites.filter(k => k.on).length });
+  V._dbg = () => ({ water: water.length, boats: boats.filter(b => b.on).length, b0: boats[0] && [boats[0].x, boats[0].z, boats[0].yaw], bal0: bals[0] && [bals[0].x, bals[0].y, bals[0].z], lans: lans.length, ports: ports.filter(p => p.t > 0).length, kites: kites.filter(k => k.on).length });
 
   function hash(x, z, k) {
     let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(k, 1440662683);
@@ -27,7 +27,7 @@ window.G = window.G || {};
   // 여러 조각(상자·임의 모양)을 한 몸으로: 색·면 밝기·빛남(glow)·물들이기(tint) 붙여서
   const SH = [0.8, 0.7, 1, 0.5, 0.9, 0.75];
   function merge(list) {
-    const P = [], C = [], GL = [], TN = [];
+    const P = [], C = [], GL = [], TN = [], WV = [];
     for (const it of list) {
       let g, shade = true;
       if (it.geo) { g = it.geo.index ? it.geo.toNonIndexed() : it.geo; shade = false; }
@@ -38,7 +38,7 @@ window.G = window.G || {};
         P.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
         const s = it.glow ? 1 : shade ? SH[Math.floor(i / 6) % 6] : 1;
         if (vc) C.push(vc[i * 3] * s, vc[i * 3 + 1] * s, vc[i * 3 + 2] * s); else C.push(col.r * s, col.g * s, col.b * s);
-        GL.push(it.glow || 0); TN.push(it.tint || 0);
+        GL.push(it.glow || 0); TN.push(it.tint || 0); WV.push(it.wave || 0);
       }
       g.dispose(); if (it.geo && it.geo !== g) it.geo.dispose();
     }
@@ -47,6 +47,7 @@ window.G = window.G || {};
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(GL, 1));
     g.setAttribute('tint', new THREE.Float32BufferAttribute(TN, 1));
+    g.setAttribute('wave', new THREE.Float32BufferAttribute(WV, 1));
     return g;
   }
   // 물체마다 색: tint=1 인 곳(돛·풍선 줄무늬·연)만 그 물체 색으로 물들어요. glow=1 은 밤에 빛나요
@@ -54,7 +55,7 @@ window.G = window.G || {};
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: side || THREE.FrontSide });
     m.onBeforeCompile = sh => {
       sh.uniforms.uTime = uTime; sh.uniforms.uGlow = glowU || { value: 0 };
-      sh.vertexShader = 'uniform float uTime; attribute float glow; attribute float tint; varying float vGlow;\n' + sh.vertexShader
+      sh.vertexShader = 'uniform float uTime; attribute float glow; attribute float tint; attribute float wave; varying float vGlow;\n' + sh.vertexShader
         .replace('#include <color_vertex>', `vColor = color;
           #ifdef USE_INSTANCING_COLOR
           vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, tint);
@@ -83,8 +84,17 @@ window.G = window.G || {};
       { b: [1.14, 0.12, 2.64, 0, -0.02, 0], c: 0xd8443a, tint: 1 },
       { b: [0.1, 3.2, 0.1, 0, 1.75, 0.15], c: HD }, { b: [0.08, 0.08, 1.5, 0, 0.62, -0.6], c: HD },
       { b: [0.04, 0.32, 0.5, 0, 3.25, 0.38], c: 0xffd23f },
-      { geo: sailG, c: 0xffffff, tint: 1 }, { geo: sail2, c: 0xffffff }
-    ]), mat(), NBOAT);
+      { geo: sailG, c: 0xffffff, tint: 1 }, { geo: sail2, c: 0xffffff },
+      // 선장님: 줄무늬 셔츠·선장 모자, 한 손으로 키를 잡고 한 손은 흔들흔들
+      { b: [0.3, 0.12, 0.26, 0.3, 0.42, -1.0], c: 0x2b3a67 }, { b: [0.26, 0.3, 0.2, 0.3, 0.62, -1.0], c: 0xffffff }, { b: [0.27, 0.06, 0.21, 0.3, 0.56, -1.0], c: 0x2f6fd6 }, { b: [0.27, 0.06, 0.21, 0.3, 0.68, -1.0], c: 0x2f6fd6 },
+      { b: [0.22, 0.22, 0.22, 0.3, 0.89, -1.0], c: 0xf6c9a0 }, { b: [0.04, 0.04, 0.02, 0.25, 0.91, -0.885], c: 0x222222 }, { b: [0.04, 0.04, 0.02, 0.35, 0.91, -0.885], c: 0x222222 }, { b: [0.08, 0.03, 0.02, 0.3, 0.83, -0.885], c: 0xd9534f },
+      { b: [0.26, 0.08, 0.26, 0.3, 1.03, -1.0], c: 0xffffff }, { b: [0.27, 0.04, 0.27, 0.3, 0.99, -1.0], c: 0x1d2a4a }, { b: [0.26, 0.03, 0.08, 0.3, 0.99, -0.85], c: 0x1d2a4a }, { b: [0.06, 0.05, 0.02, 0.3, 1.03, -0.865], c: 0xffd23f },
+      { b: [0.07, 0.3, 0.07, 0.47, 0.88, -1.0], c: 0xffffff, wave: 1 }, { b: [0.08, 0.08, 0.08, 0.47, 1.06, -1.0], c: 0xf6c9a0, wave: 1 },
+      { b: [0.07, 0.07, 0.24, 0.14, 0.6, -1.08], c: 0xffffff }, { b: [0.05, 0.05, 0.4, 0.1, 0.48, -1.25], c: HD }
+    ]), mat(`
+      #ifdef USE_INSTANCING
+      if (wave > 0.5) { float h = position.y - 0.74; transformed.x += sin(uTime * 7.0 + instanceMatrix[3].x) * h * 0.9; transformed.y -= abs(sin(uTime * 7.0 + instanceMatrix[3].x)) * h * 0.25; }
+      #endif`), NBOAT);
     boat.material.side = THREE.DoubleSide;
     const SAIL = [0xffffff, 0xffd6e4, 0xd6ecff, 0xfff1b8];
     for (let i = 0; i < NBOAT; i++) boat.setColorAt(i, col.setHex(SAIL[i]));
@@ -131,10 +141,18 @@ window.G = window.G || {};
     sg.setAttribute('color', new THREE.Float32BufferAttribute(scol, 3));
     sg.translate(0, 2.4, 0);
     const bl = [{ geo: sg, c: 0xffffff, tint: 1 }, { b: [0.7, 0.55, 0.7, 0, -0.3, 0], c: 0x9a6a3a }, { b: [0.76, 0.1, 0.76, 0, -0.02, 0], c: 0x6e4826 },
-      { b: [0.14, 0.22, 0.14, 0, 0.55, 0], c: 0xffb43a, glow: 1 }, { b: [0.08, 0.14, 0.08, 0, 0.72, 0], c: 0xfff2a0, glow: 1 }];
+      { b: [0.14, 0.22, 0.14, 0, 0.55, 0], c: 0xffb43a, glow: 1 }, { b: [0.08, 0.14, 0.08, 0, 0.72, 0], c: 0xfff2a0, glow: 1 },
+      // 바구니 속 친구: 빼꼼 얼굴 내밀고 손을 흔들어요 (모자 색은 풍선 색)
+      { b: [0.24, 0.2, 0.18, 0.17, 0.08, 0.14], c: 0x55c27a }, { b: [0.22, 0.22, 0.22, 0.17, 0.29, 0.14], c: 0xf6c9a0 },
+      { b: [0.04, 0.04, 0.02, 0.12, 0.31, 0.255], c: 0x222222 }, { b: [0.04, 0.04, 0.02, 0.22, 0.31, 0.255], c: 0x222222 }, { b: [0.05, 0.03, 0.02, 0.09, 0.25, 0.255], c: 0xff9aa8 }, { b: [0.05, 0.03, 0.02, 0.25, 0.25, 0.255], c: 0xff9aa8 },
+      { b: [0.25, 0.07, 0.25, 0.17, 0.42, 0.14], c: 0xffffff, tint: 1 }, { b: [0.14, 0.08, 0.14, 0.17, 0.48, 0.14], c: 0xffffff, tint: 1 }, { b: [0.06, 0.06, 0.06, 0.17, 0.55, 0.14], c: 0xffffff },
+      { b: [0.07, 0.28, 0.07, 0.33, 0.3, 0.14], c: 0x55c27a, wave: 1 }, { b: [0.08, 0.08, 0.08, 0.33, 0.47, 0.14], c: 0xf6c9a0, wave: 1 }];
     for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) bl.push({ b: [0.03, 0.95, 0.03, x * 1.25, 0.4, z * 1.25], c: 0x4a3220 });
     const balGlow = { value: 0.6 };
-    bal = new THREE.InstancedMesh(merge(bl), mat('', balGlow), NBAL);
+    bal = new THREE.InstancedMesh(merge(bl), mat(`
+      #ifdef USE_INSTANCING
+      if (wave > 0.5) { float h = position.y - 0.16; transformed.x += sin(uTime * 6.0 + instanceMatrix[3].z) * h * 0.9; }
+      #endif`, balGlow), NBAL);
     const BAL = [0xff4f6d, 0x3fa9f5, 0xffc21a];
     for (let i = 0; i < NBAL; i++) bal.setColorAt(i, col.setHex(BAL[i]));
     bal.count = 0; bal.frustumCulled = false; scene.add(bal);
@@ -152,7 +170,7 @@ window.G = window.G || {};
       tri([-0.02, y, 0], [0.02, y, 0], [0, y + 0.42, 0], [0.3, 0.3, 0.3], 0);
     }
     kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); kg.setAttribute('color', new THREE.Float32BufferAttribute(kc, 3));
-    kg.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(kp.length / 3), 1)); kg.setAttribute('tint', new THREE.Float32BufferAttribute(kt, 1));
+    kg.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(kp.length / 3), 1)); kg.setAttribute('wave', new THREE.Float32BufferAttribute(new Float32Array(kp.length / 3), 1)); kg.setAttribute('tint', new THREE.Float32BufferAttribute(kt, 1));
     kite = new THREE.InstancedMesh(kg, mat(`
       #ifdef USE_INSTANCING
       float kph = instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.4;

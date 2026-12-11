@@ -77,9 +77,19 @@
   const matS = new THREE.MeshBasicMaterial({ map: G.atlas, vertexColors: true });
   // 밤 불빛: 유리창은 따뜻한 노란 불빛, 수정은 보랏빛, 금은 은은하게 반짝 (밤에만, 빛 받지 않고 스스로 빛나요)
   const nightU = { value: 0 };
+  // 구름 그림자: 몽글몽글 그림자가 바람 따라 땅 위를 흘러가요 (낮에만, 꼭짓점에서만 계산해 픽셀마다 드는 비용은 곱하기 하나)
+  const cloudU = { value: 0 }, cloudT = { value: 0 };
   matS.onBeforeCompile = sh => {
-    sh.uniforms.uNight = nightU;
-    sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+    sh.uniforms.uNight = nightU; sh.uniforms.uCloud = cloudU; sh.uniforms.uCT = cloudT;
+    sh.vertexShader = 'uniform float uCloud; uniform float uCT; varying float vCS;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vCS = 1.0;
+      if (uCloud > 0.0) {
+        vec2 cw = (modelMatrix * vec4(transformed, 1.0)).xz * 0.05 + vec2(uCT * 0.06, uCT * 0.022);
+        float cn = sin(cw.x) * sin(cw.y * 1.31 + 0.7) + 0.55 * sin(cw.x * 2.13 + cw.y * 1.7 + 1.3) * sin(cw.y * 2.37 - cw.x * 0.61);
+        vCS = 1.0 - smoothstep(0.32, 0.72, cn) * uCloud;
+      }`);
+    sh.fragmentShader = 'uniform float uNight; varying float vCS;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+      gl_FragColor.rgb *= vCS;
       if (uNight > 0.0) {
         float gl = 0.0; vec3 gc = vec3(0.0);
         if (vUv.y > 0.75) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
@@ -146,7 +156,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -567,7 +577,7 @@
     $('stTitle').textContent = C.STAGES[st].n + '이 되었어요!';
     $('stList').innerHTML = Object.values(DEFS).filter(d => d.st === st).map(d => `<li><b>${d.n}</b> ${d.desc}</li>`).join('');
     $('stBonus').textContent = '축하 선물: 코인 +' + bonus;
-    if (cityView) G.FX.fireworks(cvc.x, 12, cvc.z, 9); else G.FX.fireworks(P.x, P.y + 4, P.z, 9);
+    if (cityView) { G.FX.fireworks(cvc.x, 12, cvc.z, 9); G.Harbor.confetti(cvc.x, 12, cvc.z, 22); } else { G.FX.fireworks(P.x, P.y + 4, P.z, 9); G.Harbor.confetti(P.x, P.y, P.z, 7); }
     $('stage').hidden = false; paused = true; if (document.exitPointerLock) document.exitPointerLock();
     queueSave();
   };
@@ -661,6 +671,7 @@
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
     nightU.value = isK() ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0;
+    cloudU.value = Math.max(0, Math.min(1, (L - 0.72) / 0.2)) * (1 - WD * 0.8) * 0.32; cloudT.value = time; // 해 쨍할 때 구름 그림자 진하게
     G.waterTick(time);
 
     // 카메라
@@ -680,6 +691,7 @@
     G.Splash.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Garden.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Voyage.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD });
+    G.Harbor.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Looks.update(dt);
 
     // 바라보는 블록 / 건물 미리보기
@@ -757,7 +769,7 @@
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   G.warEnd = function (r) {
     if (!r) { $('warEnd').hidden = true; return; }
-    if (r === 'win') G.FX.fireworks(P.x, P.y + 4, P.z, 8);
+    if (r === 'win') { G.FX.fireworks(P.x, P.y + 4, P.z, 8); G.Harbor.confetti(P.x, P.y, P.z, 8); }
     $('warEndT').textContent = r === 'win' ? '승리! 상대 성을 무너뜨렸어요' : '아쉽게 졌어요… 다시 도전!';
     $('warEnd').hidden = false; if (document.exitPointerLock) document.exitPointerLock();
   };
