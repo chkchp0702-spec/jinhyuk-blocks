@@ -5,19 +5,24 @@
    - 낮 호수의 물고기 그림자(v244 FISHSH)가 찌 둘레를 빙글빙글 돌며 모여들고, 걸릴 땐 한 마리가 찌로 돌진.
    - 낚시 창은 화면 옆(찌 반대쪽)으로 비켜 찌·물이 보이게. 그리기: 낚시하는 동안만 +4(찌·물결·줄·낚싯대). PointLight 없음. 낚시 규칙 그대로. */
 const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(grp);
-  const U={t:{value:0},rp:{value:9},rb:{value:0}};
+  const U={t:{value:0},rp:{value:9},rb:{value:0},nt:{value:0}};
   const bob=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),new THREE.ShaderMaterial({uniforms:U,vertexShader:"varying vec3 vP; varying vec3 vN; void main(){ vP=position; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader:"varying vec3 vP; varying vec3 vN; void main(){ float y=vP.y/.15; vec3 c=y>.12?vec3(.95,.12,.1):vec3(.97,.96,.92); c=mix(c,vec3(.1,.08,.1),smoothstep(.04,0.,abs(y-.12))); if(y>.82) c=vec3(1.,.85,.2);"+
-      " float l=.55+.5*max(0.,dot(vN,normalize(vec3(.3,.9,.4)))); float rim=pow(1.-abs(vN.z),2.)*.35; gl_FragColor=vec4(c*l+rim,1.); }"}));
+    fragmentShader:"uniform float t,nt; varying vec3 vP; varying vec3 vN; void main(){ float y=vP.y/.15; vec3 c=y>.12?vec3(.95,.12,.1):vec3(.97,.96,.92); c=mix(c,vec3(.1,.08,.1),smoothstep(.04,0.,abs(y-.12))); if(y>.82) c=vec3(1.,.85,.2);"+
+      " float l=.55+.5*max(0.,dot(vN,normalize(vec3(.3,.9,.4)))); float rim=pow(1.-abs(vN.z),2.)*.35; vec3 o=c*l+rim;"+
+      " float g=smoothstep(.45,.75,y)*nt; float pu=.85+.15*sin(t*2.6); o=mix(o*(1.-nt*.45),vec3(.72,1.,.38)*1.5*pu+vec3(.25)*pow(1.-abs(vN.z),2.),g);"+   // v249: 밤엔 꼭대기 야광
+      " gl_FragColor=vec4(o,1.); }"}));
   bob.scale.set(1.45,1.9,1.45); grp.add(bob);
   const ring=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
     vertexShader:"varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader:["uniform float t,rp,rb; varying vec2 vU; void main(){ float d=length(vU-.5)*5.;",
+    fragmentShader:["uniform float t,rp,rb,nt; varying vec2 vU; void main(){ float d=length(vU-.5)*5.;",
       " float a=smoothstep(.07,0.,abs(d-.22-.03*sin(t*3.)))*.55;",                                                    // 찌 둘레 물 테
       " float w=fract(t*.45); a+=smoothstep(.06,0.,abs(d-.25-w*1.1))*(1.-w)*.35;",                                   // 잔잔히 퍼지는 물결
       " float r1=rp*(1.1+rb*1.2); a+=smoothstep(.09+rb*.06,0.,abs(d-.2-r1))*max(0.,1.-rp*.9)*(.8+rb*.6);",           // 톡/쏙 물결
       " float r2=rp*.65*(1.1+rb*1.2); a+=smoothstep(.07,0.,abs(d-.15-r2))*max(0.,1.-rp*.9)*.6;",
-      " if(a<.01) discard; gl_FragColor=vec4(vec3(.92,.98,1.),min(a,.95)); }"].join("\n")}));
+      " vec3 c=mix(vec3(.92,.98,1.),vec3(.75,1.,.45),nt*.85); a*=1.+nt*.4;",                                         // v249: 밤 물결은 야광 빛
+      " float gl=exp(-d*d*2.4)*nt*(.55+.08*sin(t*2.6)); float gw=smoothstep(.12,0.,abs(d-.55-.05*sin(t*1.7)))*nt*.18;",   // 찌 둘레 물에 번진 빛·빛 고리
+      " a=a+gl+gw; c=mix(c,vec3(.6,1.,.35),clamp((gl+gw)/max(a,.001),0.,1.));",
+      " if(a<.01) discard; gl_FragColor=vec4(c,min(a,.95)); }"].join("\n")}));
   ring.rotation.x=-Math.PI/2; ring.renderOrder=3; grp.add(ring);
   const NL=14, lp=new Float32Array(NL*3), lg=new THREE.BufferGeometry(); lg.setAttribute("position",new THREE.BufferAttribute(lp,3));
   const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xf4f8ff,transparent:true,opacity:.9})); line.frustumCulled=false; scene.add(line); line.visible=false;
@@ -31,7 +36,7 @@ const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(g
     try{ (typeof SHORE!=="undefined"?SHORE.lakes():[]).forEach(L=>{ if(Math.hypot(L[0]-bx0,L[2]-bz0)<L[3]+.5) y=L[1]; }); }catch(e){} y+=.03; spot={x:s.x+dx*k,z:s.z+dz*k,y}; on=1; ph=""; out=0; U.rp.value=0; U.rb.value=0; lure={x:spot.x,z:spot.z,bite:0};
     grp.position.set(spot.x,y,spot.z); [grp,line,rod].forEach(o=>o.visible=true); dock(); }
   function dock(){ try{ const L=layers.querySelector(".layer:not(.out)"); if(!L||!spot) return; dv.set(spot.x,spot.y,spot.z).project(camera); L.classList.add("fishdock",dv.x>0?"fdL":"fdR"); }catch(e){} }
-  function tick(dt){ U.t.value+=dt; const g=(typeof FS!=="undefined")?FS.game:null;
+  function tick(dt){ U.t.value+=dt; { const dd=(typeof DAY!=="undefined"&&DAY.d!=null)?DAY.d:1, nn=Math.max(0,Math.min(1,(.66-dd)/.28)); U.nt.value+=(nn-U.nt.value)*Math.min(1,dt*2); } const g=(typeof FS!=="undefined")?FS.game:null;
     if(on&&!g){ out+=dt; lure=null; if(out>.45){ on=0; spot=null; [grp,line,rod].forEach(o=>o.visible=false); } }
     if(!spot) return; U.rp.value+=dt;
     const p=g?g.phase:"done"; if(g&&p!==ph){ if(p==="bite"){ U.rp.value=0; U.rb.value=1; fxSpark(spot.x,spot.y-hAt(spot.x,spot.z)+.1,spot.z,0xdff4ff,16); } ph=p; }
