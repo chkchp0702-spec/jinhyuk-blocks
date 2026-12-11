@@ -984,7 +984,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v246";
+const VER="v247";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -15092,9 +15092,37 @@ const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(g
     const ex=spot.x+bx, ey=spot.y+by+.2, ez=spot.z+bz, sag=p==="bite"?.05:.8;
     for(let i=0;i<NL;i++){ const u=i/(NL-1); lp[i*3]=tip.x+(ex-tip.x)*u; lp[i*3+1]=tip.y+(ey-tip.y)*u-Math.sin(u*Math.PI)*sag*(1-u*.3); lp[i*3+2]=tip.z+(ez-tip.z)*u; }
     lg.attributes.position.needsUpdate=true; }
+  /* v247: 잡은 물고기가 찌 자리에서 물 밖으로 휙 튀어 올라 내 쪽으로 날아옴(별 등급 색) + 물보라. 날아가는 1초 동안만 그리기 +2. */
+  const fsh=new THREE.Group(); fsh.visible=false; scene.add(fsh);
+  const bG=new THREE.SphereGeometry(.5,14,10); bG.scale(.42,.62,1.1); { const pa=bG.attributes.position, col=new Float32Array(pa.count*3);
+    for(let i=0;i<pa.count;i++){ const x=pa.getX(i), y=pa.getY(i), z=pa.getZ(i); let k=y<-.05?1.:.62+.25*(y<.12?1:0); if(z>.33&&y>.02&&y<.2&&Math.abs(x)>.12) k=.08; col.set([k,k,k],i*3); }   // 등 짙게·배 밝게·눈
+    bG.setAttribute("color",new THREE.BufferAttribute(col,3)); }
+  const fMat=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
+  const fBody=new THREE.Mesh(bG,fMat); fsh.add(fBody);
+  const tG=new THREE.ConeGeometry(.3,.42,4); tG.rotateX(-Math.PI/2); tG.scale(.18,1.25,1); tG.translate(0,0,-.68);
+  const fTail=new THREE.Mesh(tG,fMat); fsh.add(fTail);
+  [fsh,fBody,fTail].forEach(o=>{ o.userData.noLod=true; o.userData.noOutline=true; });
+  let fly=null; const fa=new THREE.Vector3(), fb=new THREE.Vector3(), fp=new THREE.Vector3(), fq2=new THREE.Vector3();
+  function leap(g){ if(!spot) return; const st=(g&&g.f)?g.f[1]:1, c=new THREE.Color(STARC[st]||"#9fb0c8");
+    fMat.color.copy(c); fMat.emissive.copy(c).multiplyScalar(st>=4?.3:.16);
+    fa.set(spot.x,spot.y,spot.z); fly={t:0,d:1.2,s:.85+st*.13,st}; fsh.scale.setScalar(fly.s); fsh.visible=true; fsh.position.copy(fa);
+    try{ const yy=spot.y-hAt(spot.x,spot.z); fxSpark(spot.x,yy+.15,spot.z,0xe8f8ff,22+st*4); fxSpark(spot.x,yy+.1,spot.z,c.getHex(),6+st*2); }catch(e){}
+    U.rp.value=0; U.rb.value=1.4; try{ tone(420,.06,"sine",0,.05); setTimeout(()=>tone(1250,.05,"triangle",0,.04),70); }catch(e){} }
+  XTICK.push(dt=>{ if(!fly) return; try{ fly.t+=dt; const u=Math.min(1,fly.t/fly.d);
+    fb.set(P.x+Math.sin(P.rot)*.35,P.y+hAt(P.x,P.z)+1.25,P.z+Math.cos(P.rot)*.35);
+    const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2, H=2.6+fly.st*.25;
+    fp.lerpVectors(fa,fb,e); fp.y+=Math.sin(u*Math.PI)*H;
+    fq2.copy(fp).sub(fsh.position); if(fq2.lengthSq()>1e-6){ fsh.lookAt(fsh.position.x+fq2.x,fsh.position.y+fq2.y,fsh.position.z+fq2.z); }
+    fsh.position.copy(fp); fsh.rotateZ(Math.sin(fly.t*9)*.35);                                     // 몸 비틀기
+    fTail.rotation.y=Math.sin(fly.t*34)*.55; fBody.rotation.y=-Math.sin(fly.t*34)*.08;            // 꼬리 파닥파닥
+    const sq=1+Math.sin(fly.t*34)*.06; fsh.scale.set(fly.s/sq,fly.s*sq,fly.s*(u>.85?1-(u-.85)/.15*.8:1));
+    if(u>.85) fsh.scale.multiplyScalar(1-(u-.85)/.15*.75);
+    if(u>.12&&u<.5&&Math.random()<dt*14){ try{ fxSpark(fp.x,fp.y-hAt(fp.x,fp.z),fp.z,0xdff4ff,2); }catch(e){} }   // 물방울 흩날림
+    if(u>=1){ fsh.visible=false; fly=null; try{ fxSpark(fb.x,fb.y-hAt(fb.x,fb.z),fb.z,fMat.color.getHex(),14); }catch(e){} } }catch(err){ console.warn(err); fly=null; fsh.visible=false; } });
+  const _fcB=fishCaught; fishCaught=function(g){ try{ leap(g); }catch(e){ console.warn(e); } _fcB.apply(this,arguments); try{ dock(); }catch(e){} };
   const _sf=startFish; startFish=function(){ _sf.apply(this,arguments); try{ if(FS.game) begin(); }catch(e){ console.warn(e); } };
   XTICK.push(dt=>{ try{ tick(dt); }catch(err){ console.warn(err); } });
-  return {get lure(){ return lure; }, get spot(){ return spot; }, begin};
+  return {get lure(){ return lure; }, get spot(){ return spot; }, begin, leap, get fly(){ return fly; }};
 })();
 </script>
 <script>
@@ -15429,7 +15457,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="abd809d0";
+(function(){ var CUR="f1f8a67d";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
