@@ -984,7 +984,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v247";
+const VER="v248";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -14726,9 +14726,9 @@ const DFLY=(()=>{ const PER=ECO()?3:HIGH()?5:4, LK=ECO()?2:3, N=PER*LK, RN=6;
    ③ 횃불 빛 속에 먼지 알갱이가 천천히 반짝이며 내려옴.
    얼음 방은 웅덩이 대신 먼지만. 그리기: 웅덩이 Mesh 1 + 물방울 Points 1 + 먼지 Points 1 = +3 (미궁 안에서만).
    PointLight 없음. 미궁 규칙·함정·저장 그대로. */
-const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drops=[], sndT=0, falls=[], gurT=0, hisT=0, nbuf=null; const U={uTime:TIME};
+const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, mist=null, drops=[], sndT=0, falls=[], gurT=0, hisT=0, nbuf=null; const U={uTime:TIME};
   const PER=k=>2.4+(k*0.37)%1.4;          /* 웅덩이마다 물방울 주기(초) — 셰이더와 같은 식 */
-  function clear(){ [pud,drp,dust,fall].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=fall=null; grp=null; drops=[]; falls=[]; }
+  function clear(){ [pud,drp,dust,fall,mist].forEach(o=>{ if(o){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); pud=drp=dust=fall=mist=null; grp=null; drops=[]; falls=[]; }
   function build(){ clear(); grp=DG.grp; const F=DG.plan.floors[DG.f]; const ice=F.k==="ice"; const cx=DGX, cz=dgZ(DG.f);
     let sd=(DG.plan.day|0)*31+DG.f*977+7; const r=()=>{ sd=(sd*16807)%2147483647; return (sd&0xffff)/65536; };
     const glow=new THREE.Color(DG_THEME[F.realm]?DG_THEME[F.realm].glow:0xffaa55);
@@ -14824,7 +14824,29 @@ const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drop
           "  c=vec3(.05,.07,.11)+vec3(.8,.92,1.)*(ring*.9+fo*.9); a=pool*.4+ring*.45+fo*.55;",
           " }",
           " gl_FragColor=vec4(c,clamp(a,0.,.92)); }"].join("\n")}));
-      fall.frustumCulled=false; fall.renderOrder=2; fall.userData.noLod=true; fall.userData.noOutline=true; scene.add(fall); }
+      fall.frustumCulled=false; fall.renderOrder=2; fall.userData.noLod=true; fall.userData.noOutline=true; scene.add(fall); 
+      /* v248: 물줄기 바닥에 하얀 물안개가 낮게 피어오름 — 물이 떨어지는 자리에서 뭉게뭉게 부풀며 바닥을 따라 퍼지다 사라짐. Points 1개(+1). */
+      const MP=ECO()?7:(HIGH()?14:10), NM=falls.length*MP, mp=new Float32Array(NM*3), ms=new Float32Array(NM*4);
+      falls.forEach((f,i)=>{ const L0=L[i]; let ox=0, oz=0; if(L0.n) oz=1; else ox=-L0.s;              /* 벽에서 방 안쪽 방향 */
+        for(let k=0;k<MP;k++){ const o=i*MP+k; mp.set([f.x,0,f.z],o*3); ms.set([k/MP+r()*.08,r()*6.283,ox,oz],o*4); } });
+      const mg=new THREE.BufferGeometry(); mg.setAttribute("position",new THREE.BufferAttribute(mp,3)); mg.setAttribute("s",new THREE.BufferAttribute(ms,4));
+      mist=new THREE.Points(mg,new THREE.ShaderMaterial({uniforms:Object.assign({uH:{value:800},uG:{value:glow}},U),transparent:true,depthWrite:false,
+        vertexShader:[
+          "attribute vec4 s; uniform float uTime; uniform float uH; varying float vA; varying float vR;",
+          "void main(){ vec3 p=position; float ph=fract(uTime*.16+s.x);",
+          " float an=s.y+sin(uTime*.3+s.y)*.4; vec2 rd=vec2(cos(an),sin(an))*.6+s.zw*.75;",
+          " float spread=.3+ph*2.6; p.x+=rd.x*spread*.7; p.z+=rd.y*spread*.7;",              // 둘레로 퍼짐
+          " p.y=.2+ph*1.35+sin(uTime*.7+s.y*3.)*.08;",                                         // 낮게 피어오름
+          " vA=smoothstep(0.,.18,ph)*smoothstep(1.,.55,ph); vR=s.y;",
+          " vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(1.4+ph*3.)*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z); }"].join("\n"),
+        fragmentShader:[
+          "uniform vec3 uG; uniform float uTime; varying float vA; varying float vR;",
+          "void main(){ vec2 q=gl_PointCoord-.5; float d=length(q); float an=atan(q.y,q.x);",
+          " float edge=.5-.07*(.5+.5*sin(an*3.+vR*5.+uTime*.6))-.04*sin(an*5.-vR);",           // 뭉게구름 가장자리
+          " float a=smoothstep(edge,edge*.15,d); a=a*(.55+.45*a)*vA*.62; if(a<.01) discard;",
+          " vec3 c=mix(vec3(.93,.97,1.),uG,.1)*(1.05-q.y*.2);",
+          " gl_FragColor=vec4(c,a); }"].join("\n")}));
+      mist.frustumCulled=false; mist.renderOrder=3; mist.userData.noLod=true; mist.userData.noOutline=true; scene.add(mist); }
     /* ③ 먼지 알갱이 */
     const m=ECO()?36:(HIGH()?80:54), fp=new Float32Array(m*3), fs=new Float32Array(m*4);
     for(let i=0;i<m;i++){ fp.set([cx+(r()*2-1)*(DG_W/2-1.5),0,cz+(r()*2-1)*(DG_D/2-2)],i*3); fs.set([r(),r(),r(),r()],i*4); }
@@ -14842,7 +14864,7 @@ const DGDRIP=(()=>{ let grp=null, pud=null, drp=null, dust=null, fall=null, drop
     if(!on){ if(grp) clear(); return; }
     if(grp!==DG.grp) build();
     if(pud){ const pu=pud.material.uniforms; pu.uCam.value.copy(camera.position); const T=DG.torches||[]; const L=[]; for(const t of T){ if(!t.position) continue; const d=Math.abs(t.position.z-P.z)+Math.abs(t.position.x-P.x)*.3; L.push([d,t]); } L.sort((a,b)=>a[0]-b[0]); const k=Math.min(8,L.length); for(let i=0;i<k;i++){ L[i][1].getWorldPosition(pu.uT.value[i]); pu.uT.value[i].y+=.62; } pu.uTn.value=k; }
-    const H=renderer.domElement.height; if(drp) drp.material.uniforms.uH.value=H; if(dust) dust.material.uniforms.uH.value=H;
+    const H=renderer.domElement.height; if(drp) drp.material.uniforms.uH.value=H; if(mist) mist.material.uniforms.uH.value=H; if(dust) dust.material.uniforms.uH.value=H;
     /* 가까운 물방울이 웅덩이에 닿는 순간 「똑」(작게, 1.2초에 한 번까지) */
     sndT-=dt||0; if(sndT<=0&&drops.length){ const tt=TIME.value; for(const d of drops){ const P=PER(d.k), ph=(tt/P+d.ph)%1; if(ph>.3&&ph<.36&&Math.hypot(d.x-P_x(),d.z-P_z())<9){ try{ tone(1700+d.k*90,.05,"sine",0,.025); setTimeout(()=>tone(2300+d.k*60,.03,"sine",0,.015),45); }catch(e){} sndT=1.2; break; } } } });
   /* v246: 물줄기 가까이 가면 「졸졸」 — 짧은 물방울 소리(음이 휙 올라가는 사인파)가 불규칙하게 + 가끔 작게 「쏴」(걸러진 바람 소리). 10m 안에서만, 가까울수록 크게. 코드 합성음. */
@@ -15457,7 +15479,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="f1f8a67d";
+(function(){ var CUR="0ce44a1c";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
