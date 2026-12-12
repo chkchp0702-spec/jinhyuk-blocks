@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(48).fill(0);
+  const inv = G.inv = new Array(64).fill(0);
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -188,20 +188,45 @@
   // 블록 그림: 칸 번호(--c, --r)만 넘기고 크기는 CSS(--s)가 정해요 → 어떤 크기에서도 정확한 무늬
   const sw = (b, face) => { const t = INFO[b].t[face ?? 1]; return `<i class="sw" style="--c:${t % 16};--r:${Math.floor(t / 16)}"></i>`; };
   // 블록 칸 순서는 항상 같아요 (없는 블록은 흐리게)
-  const PLACEABLE = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.WATER, B.LOG, B.LEAF, B.PLANK, B.BRICK, B.COBBLE, B.GLASS, B.WALL, B.ROOF, B.ROAD, B.HAY, B.METAL, B.GOLD, B.FARM, B.CRYSTAL];
+  const PLACEABLE = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.WATER, B.LOG, B.LEAF, B.PLANK, B.BRICK, B.COBBLE, B.GLASS, B.WALL, B.ROOF, B.ROAD, B.HAY, B.METAL, B.GOLD, B.FARM, B.CRYSTAL, B.RUBY];
   // 물은 어느 세계든 무한, 창조·전쟁 세상은 모든 블록이 무한
   const infB = i => i === B.WATER || G.inf();
-  const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
-  let sel = B.PLANK, barList = [];
+  // 🌈 색 블록 10가지는 개수를 같이 써요 (왕국: "색 블록 n개"로 아무 색이나 놓아요)
+  const ik = i => W.isColor(i) ? B.COLOR : i;
+  G.invKey = ik;
+  const cnt = i => infB(i) ? '∞' : inv[ik(i)] > 999 ? '999+' : inv[ik(i)];
+  let sel = B.PLANK, barList = [], colorSel = B.COLOR + 1;
   function renderBar() {
-    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.LIFT, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT]);
-    const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
+    if (W.isColor(sel)) colorSel = sel;
+    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET]);
+    const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
-    $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
+    $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[ik(sel)] + '개') + (W.isColor(sel) ? ' · 🌈 한 번 더 누르면 색 고르기' : '');
   }
+  // 🌈 색 고르기 창 (깃발 그리기와 같은 10색)
+  function colorPick(show) {
+    const el = $('colorPick');
+    if (!show) { el.hidden = true; return; }
+    el.innerHTML = G.COLOR_HEX.map((c, i) => `<button data-c="${i}" class="${B.COLOR + i === sel ? 'on' : ''}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="${INFO[B.COLOR + i].name}"></button>`).join('');
+    el.hidden = false;
+  }
+  $('colorPick').addEventListener('pointerdown', e => e.stopPropagation());
+  $('colorPick').addEventListener('click', e => {
+    e.stopPropagation(); const b = e.target.closest('[data-c]'); if (!b) return;
+    sel = colorSel = B.COLOR + +b.dataset.c; colorPick(false); renderBar();
+    G.Snd && G.Snd.note && G.Snd.note(+b.dataset.c % 7, 0.35);
+    G.toastOnce('colorhelp', '🌈 ' + INFO[sel].name + '! 형제랑 커다란 그림을 블록으로 같이 만들어 봐요', 60);
+  });
   let barDrag = null;
   $('bar').addEventListener('pointerdown', e => { barDrag = { x: e.clientX, s: e.target.closest('.slot') }; e.stopPropagation(); });
-  $('bar').addEventListener('pointerup', e => { if (barDrag && barDrag.s && Math.abs(e.clientX - barDrag.x) < 8) { sel = +barDrag.s.dataset.i; renderBar(); const el = barDrag.s; el && el.scrollIntoView && el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } barDrag = null; });
+  $('bar').addEventListener('pointerup', e => {
+    if (barDrag && barDrag.s && Math.abs(e.clientX - barDrag.x) < 8) {
+      const i = +barDrag.s.dataset.i, again = i === sel;
+      sel = i; renderBar(); const el = barDrag.s; el && el.scrollIntoView && el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (W.isColor(i)) colorPick(again || $('colorPick').hidden ? true : false); else colorPick(false);
+    }
+    barDrag = null;
+  });
 
   // ---------- 건물 짓기 / 철거 ----------
   const costText = c => [c.c ? '코인 ' + c.c : '', c.w ? '통나무 ' + c.w : '', c.s ? '돌 ' + c.s : ''].filter(Boolean).join(' · ') || '무료';
@@ -262,7 +287,9 @@
     { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
     { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } },
     { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } },
-    { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }, { o: B.ICE, n: 4, coin: 5, need: { [B.GLASS]: 1 } }];
+    { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }, { o: B.ICE, n: 4, coin: 5, need: { [B.GLASS]: 1 } },
+    { o: B.BUTTON, n: 2, need: { [B.STONE]: 1 } }, { o: B.SECRET, n: 4, coin: 5, need: { [B.BRICK]: 4 } },
+    { o: B.COLOR, n: 4, coin: 2, need: { [B.WALL]: 1 }, label: '🌈 색 블록', tip: '블록 줄 🌈 칸에서 10가지 색 중 골라 놓아요' }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
@@ -276,7 +303,7 @@
       $('cards').innerHTML = RECIPES.map((r, i) => {
         const need = [...Object.entries(r.need).map(([k, v]) => INFO[k].name + ' ' + v), r.coin ? '코인 ' + r.coin : ''].filter(Boolean).join(' + ');
         const ok = canCraft(r);
-        return `<div class="card craft"><span class="ic">${sw(r.o)}</span><b>${INFO[r.o].name} ${r.n}개</b><small>${need} 필요 (가진 것 ${inv[r.o]})</small><span class="cb"><button data-r="${i}" data-x="1" ${ok ? '' : 'disabled'}>1번</button><button data-r="${i}" data-x="5" ${ok ? '' : 'disabled'}>5번</button></span></div>`;
+        return `<div class="card craft"><span class="ic">${sw(r.o === B.COLOR ? colorSel : r.o)}</span><b>${r.label || INFO[r.o].name} ${r.n}개</b><small>${need} 필요 (가진 것 ${inv[r.o]})${r.tip ? ' · ' + r.tip : ''}</small><span class="cb"><button data-r="${i}" data-x="1" ${ok ? '' : 'disabled'}>1번</button><button data-r="${i}" data-x="5" ${ok ? '' : 'disabled'}>5번</button></span></div>`;
       }).join('');
     }
   }
@@ -289,7 +316,7 @@
     if (cb) {
       const r = RECIPES[+cb.dataset.r]; let made = 0;
       for (let i = 0; i < +cb.dataset.x && canCraft(r); i++) { C.coins -= r.coin || 0; for (const k in r.need) inv[k] -= r.need[k]; inv[r.o] += r.n; made++; }
-      if (made) G.toast(INFO[r.o].name + ' ' + (r.n * made) + '개 만들었어요!');
+      if (made) G.toast((r.label || INFO[r.o].name) + ' ' + (r.n * made) + '개 만들었어요!');
       renderShop(); renderBar(); queueSave(); return;
     }
     const c = e.target.closest('.card[data-k]'); if (!c) return;
@@ -336,7 +363,10 @@
     // 문은 위·아래 두 칸이 한 번에 빠지고 문 1개로 돌아와요
     if (W.isDoor(b)) { for (const [x, y, z] of G.Fun.doorCells(t.x, t.y, t.z)) if (!(x === t.x && y === t.y && z === t.z)) { W.setBlock(x, y, z, 0); G.Net.edit(x, y, z, 0); } b = B.DOOR; }
     W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
-    inv[b]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
+    // ⛏ 광석을 캐면 보석이 나와요 (금·수정·루비) — 처음 캐는 돌에서도 꼭 하나 나와요
+    const gem = INFO[b].ore || (b === B.STONE && isK() ? G.Fun.stoneDug() : 0);
+    if (gem) { inv[gem]++; G.Fun.oreFound(gem, t); renderBar(); queueSave(); return; }
+    inv[ik(b)]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
   function place() {
     if (build) {
@@ -347,15 +377,17 @@
     if (G.Play && G.Play.stampOn()) { G.Play.stampPlace(target()); return; }
     const t = target(); if (!t) return;
     if (G.Fun.useBlock(t)) return; // 문 열기·닫기 / 초인종 딩동
-    if (!infB(sel) && inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
+    if (!infB(sel) && inv[ik(sel)] <= 0) { G.toast((W.isColor(sel) ? '🌈 색 블록' : INFO[sel].name) + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
     const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     if (!W.inB(x, y, z) || (W.get(x, y, z) && W.get(x, y, z) !== B.WATER) || P.overlaps(x, y, z)) return;
     if (guard(x, y, z)) return;
-    W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[sel]--;
+    W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[ik(sel)]--;
     // 문은 두 칸 높이로 서요 (위가 비어 있으면)
     if (sel === B.DOOR && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, B.DOOR); G.Net.edit(x, y + 1, z, B.DOOR); }
     if (sel === B.LIFT) G.toastOnce('lifthelp', '🛗 승강기를 위층에도 똑같은 줄에 놓아요. 위에서 [점프]면 위층으로, [숙이기]면 아래층으로 쓩!', 60);
     if (sel === B.ICE) G.toastOnce('icehelp', '🧊 얼음을 길게 깔아 봐요! 밟으면 쭈욱~ 미끄러지고, [숙이기]면 바로 멈춰요', 60);
+    if (sel === B.BUTTON) G.toastOnce('btnhelp', '🔘 단추를 바라보고 [놓기]나 아래 단추를 누르면 둘레 6칸 비밀 벽이 5초 동안 스르륵 열려요', 60);
+    if (sel === B.SECRET) G.toastOnce('sechelp', '🤫 비밀 벽은 벽돌이랑 똑같이 생겼어요! 비밀 입구를 만들고 가까이에 단추를 숨겨 봐요', 60);
     if (sel === B.DOOR || sel === B.BELL) G.toastOnce('doorhelp' + sel, sel === B.DOOR ? '🚪 문을 바라보고 [놓기]나 아래 단추를 누르면 열리고 닫혀요' : '🔔 초인종을 바라보고 누르면 딩동! 형제에게 알려 줘요', 60);
     renderBar(); queueSave();
   }
@@ -427,7 +459,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -681,7 +713,7 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else { cam.position.set(P.x, P.y + P.eyeH(), P.z); cam.rotation.set(P.pitch, P.yaw, 0); }
+    else { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); }
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
@@ -779,8 +811,17 @@
       fb.classList.toggle('far', !f.near); fb.classList.toggle('wait', f.cd > 0 || f.left <= 0);
       fb.classList.toggle('go', f.near && f.cd <= 0 && f.left > 0 && my.hp < WR.maxHp(me));
     }
+    // 🪵 나무 울타리 단추 (컴퓨터랑·연합군만)
+    const fi = WR.fenceInfo(), wb = $('warFence');
+    wb.hidden = !fi.on;
+    if (fi.on) {
+      const t = fi.left <= 0 ? '🪵 다 썼어요' : fi.cd > 0 ? '🪵 ' + Math.ceil(fi.cd) + '초' : '🪵 울타리 ' + fi.left;
+      if (wb.textContent !== t) wb.textContent = t;
+      wb.classList.toggle('wait', fi.cd > 0 || fi.left <= 0 || !fi.ok || st.coins < fi.cost);
+    }
   };
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
+  $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
   G.warEnd = function (r) {
     if (!r) { $('warEnd').hidden = true; return; }
     if (r === 'win') { G.FX.fireworks(P.x, P.y + 4, P.z, 8); G.Harbor.confetti(P.x, P.y, P.z, 8); }

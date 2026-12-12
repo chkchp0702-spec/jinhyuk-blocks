@@ -77,6 +77,31 @@ window.G = window.G || {};
     p(x, y, streak ? 0xffffff : crack ? 0x7fb8e0 : 0xaee3fb, streak ? 0 : e ? -.18 : (rnd() - .5) * .06 + (x + y < 12 ? .06 : 0));
   }));
 
+  // 🔘 단추: 돌 판 위 동그란 빨간 단추 (가운데 반짝)
+  T(36, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15, rim = (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 22, btn = (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 12;
+    if (btn) p(x, y, 0xe74c3c, (x < 7 && y < 7) ? .35 : (x > 9 && y > 9) ? -.25 : 0);
+    else if (rim) p(x, y, 0x5a5a60, (rnd() - .5) * .1);
+    else p(x, y, 0x9a9aa0, (e ? -.3 : 0) + (rnd() - .5) * .14);
+  }));
+  // ⛏ 반짝 광석: 돌(3번 무늬와 같은 바탕) 사이로 금·수정·루비 알갱이가 반짝
+  const ore = (i, c) => T(i, p => {
+    noisy(p, 0x8a8a8f, .22); for (let k = 0; k < 10; k++) { const x = rnd() * 15 | 0, y = rnd() * 15 | 0; p(x, y, 0x66666c, 0); p(x + 1, y, 0x66666c, 0); }
+    for (const [cx, cy] of [[3, 3], [10, 2], [6, 8], [12, 10], [2, 12], [9, 13]]) {
+      p(cx, cy, c, .25); p(cx + 1, cy, c, 0); p(cx, cy + 1, c, -.15); p(cx + 1, cy + 1, c, -.3);
+      if (cx % 2) p(cx + 1, cy - 1 < 0 ? 0 : cy - 1, 0xffffff, 0); // 반짝 점
+    }
+  });
+  ore(37, 0xf2c230); ore(38, 0xb26cf0); ore(39, 0xe8344a);
+  // 루비 블록: 빨간 보석 (가운데가 밝게 빛나요)
+  T(40, p => each((x, y) => { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, 0xd9233c, d < 3 ? .5 : d < 7 ? .2 : (x === 0 || y === 0 || x === 15 || y === 15) ? -.3 : (rnd() - .5) * .15); }));
+  // 🌈 색 블록 10가지 (깃발 그리기와 같은 색): 폭신한 털실 무늬
+  G.COLOR_HEX = [0xffffff, 0xe74c3c, 0xf39c12, 0xf7d038, 0x2ecc71, 0x5fd3ee, 0x2f6fd6, 0x9b59b6, 0xff7eb6, 0x2a2a2e];
+  G.COLOR_HEX.forEach((c, i) => T(41 + i, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15, st = ((x + (y >> 1)) % 4 === 0) ? -.07 : 0;
+    p(x, y, c, (e ? (i === 9 ? .35 : -.16) : 0) + st + (rnd() - .5) * .07);
+  })));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

@@ -1,4 +1,4 @@
-// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문 · 쓩 승강기 · 성 고치기 망치 · 뚝딱 도장 · 깃발 언덕. 파일 없이 브라우저가 직접 소리를 만들어요
+// J-City — 소리 (게임 첫 소리!): 단추 딸깍·비밀 벽 · 반짝 광석 · 머리 위 그림 뿅 · 울타리 · 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문 · 쓩 승강기 · 성 고치기 망치 · 뚝딱 도장 · 깃발 언덕. 파일 없이 브라우저가 직접 소리를 만들어요
 // 메뉴에서 끌 수 있어요 (jc-mute)
 (function (G) {
   let ctx = null, master = null, muted = false;
@@ -55,6 +55,15 @@
     stamp() { tone(120, 0, 0.18, 'sine', 0.35, 60); tone(240, 0, 0.08, 'square', 0.08, 120); [0, 2, 4, 7].forEach((k, i) => tone((NOTE[k % 7] || NOTE[0]) * (k >= 7 ? 4 : 2), 0.12 + i * 0.06, 0.18, 'triangle', 0.14)); },
     // ⛰ 깃발 언덕: 차지하면 빰빠밤↑, 빼앗기면 빰↓
     hill(mine) { if (mine) { [[NOTE[4], 0], [NOTE[4], 0.12], [NOTE[0] * 2, 0.24]].forEach(([f, t]) => tone(f * 2, t, 0.22, 'square', 0.07)); tone(NOTE[0] * 4, 0.24, 0.45, 'triangle', 0.14); } else { tone(NOTE[4] * 2, 0, 0.2, 'square', 0.06); tone(NOTE[2] * 2, 0.16, 0.32, 'square', 0.06); } },
+    // 🔘 단추 딸깍 · 🔐 비밀 벽 스르륵(낮은 소리가 내려가요)
+    click() { tone(1400, 0, 0.04, 'square', 0.07); tone(700, 0.03, 0.06, 'triangle', 0.1); },
+    secret(open) { if (open) { tone(160, 0, 0.5, 'sawtooth', 0.05, 70); tone(320, 0.05, 0.45, 'triangle', 0.08, 140); tone(NOTE[4] * 2, 0.4, 0.3, 'sine', 0.1); } else { tone(90, 0, 0.35, 'sawtooth', 0.05, 150); tone(70, 0.3, 0.12, 'sine', 0.2); } },
+    // ⛏ 반짝 광석: 띠링띠링 올라가는 반짝 소리
+    gem() { [0, 2, 4, 6].forEach((k, i) => tone(NOTE[k] * 4, i * 0.06, 0.25, 'sine', 0.13)); tone(NOTE[0] * 8, 0.26, 0.4, 'sine', 0.08); },
+    // 😀 머리 위 그림 뿅
+    pop() { tone(520, 0, 0.12, 'sine', 0.2, 1040); tone(1040, 0.08, 0.1, 'triangle', 0.06); },
+    // 🪵 울타리 뚝딱 · 부서질 때 우지끈
+    fence(broke) { if (broke) { tone(180, 0, 0.18, 'square', 0.1, 60); tone(90, 0.05, 0.2, 'sine', 0.2, 50); } else { [0, 0.12].forEach(t => { tone(260, t, 0.06, 'square', 0.1, 150); tone(130, t, 0.09, 'sine', 0.2); }); } },
     muted: () => muted,
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };

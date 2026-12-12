@@ -6,7 +6,8 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */ };
+  const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
     { name: '잔디', t: [0, 1, 2] }, { name: '흙', t: [2, 2, 2] }, { name: '돌', t: [3, 3, 3] }, { name: '모래', t: [4, 4, 4] },
@@ -21,7 +22,14 @@ window.G = window.G || {};
     // 쓩 승강기: 위에서 [점프]면 바로 위층 승강기로, [숙이기]면 아래층 승강기로
     { name: '승강기', t: [34, 34, 34] },
     // 쭈욱 미끄럼 얼음: 밟으면 멈추지 않고 미끄러져요 ([숙이기]면 바로 멈춤)
-    { name: '얼음', t: [35, 35, 35] }];
+    { name: '얼음', t: [35, 35, 35] },
+    // 🔘 단추와 비밀 벽: 단추를 누르면 둘레 비밀 벽이 5초 동안 스르륵 사라져요 (비밀 벽은 벽돌과 똑같이 생겼어요)
+    { name: '단추', t: [36, 36, 36] }, { name: '비밀 벽', t: [9, 9, 9] },
+    // ⛏ 반짝 광석 (왕국 땅속): 캐면 금·수정·루비가 나와요
+    { name: '금 광석', t: [37, 37, 37], ore: B_GOLD }, { name: '수정 광석', t: [38, 38, 38], ore: B_CRYSTAL }, { name: '루비 광석', t: [39, 39, 39], ore: B_RUBY }, { name: '루비', t: [40, 40, 40] },
+    // 🌈 색 블록 10가지
+    ...['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'].map((n, i) => ({ name: n + ' 색 블록', t: [41 + i, 41 + i, 41 + i], color: i }))];
+  const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
 
   let data = new Uint8Array(SX * SY * SZ);
@@ -30,14 +38,25 @@ window.G = window.G || {};
   const inB = (x, y, z) => x >= 0 && x < SX && z >= 0 && z < SZ && y >= 0 && y < SY;
   const id = (x, y, z) => x + z * SX + y * SX * SZ;
   const get = (x, y, z) => inB(x, y, z) ? data[id(x, y, z)] : 0;
+  // 🔐 열린 비밀 벽: 블록은 그대로 두고(저장·함께하기 그대로) 잠깐 안 보이고 지나갈 수 있어요 — 내 화면에서만
+  const secOpen = new Set();
+  const isOpenSec = (i) => secOpen.size > 0 && secOpen.has(i);
   function solid(x, y, z) {
     if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
     if (y >= SY) return false;
-    const v = data[id(x, y, z)];
-    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN;
+    const i = id(x, y, z), v = data[i];
+    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !(v === B.SECRET && isOpenSec(i));
   }
-  const opaque = (x, y, z) => { const v = get(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN ? 1 : 0; };
-  const GROUND = new Set([1, 2, 3, 4, 12, 13, 17, 18]);
+  // 그릴 때·바라볼 때 보이는 블록 (열린 비밀 벽은 빈칸처럼)
+  const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return v === B.SECRET && isOpenSec(i) ? 0 : v; };
+  const opaque = (x, y, z) => { const v = look(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN ? 1 : 0; };
+  function setSecret(x, y, z, open) {
+    if (!inB(x, y, z) || data[id(x, y, z)] !== B.SECRET) return false;
+    const i = id(x, y, z); if (open === secOpen.has(i)) return false;
+    if (open) secOpen.add(i); else secOpen.delete(i);
+    touch(x, z); return true;
+  }
+  const GROUND = new Set([1, 2, 3, 4, 12, 13, 17, 18, 37, 38, 39]);
   // 주민이 걷는 땅 높이 (건물 지붕이 아닌 바닥)
   function ground(x, z) {
     x = Math.max(0, Math.min(SX - 1, x | 0)); z = Math.max(0, Math.min(SZ - 1, z | 0));
@@ -93,7 +112,7 @@ window.G = window.G || {};
     [SX, SZ] = mode === 'creative' ? [256, 256] : mode === 'war' ? [176, 96] : [512, 256];
     NCX = SX / CH; NCZ = SZ / CH;
     data = new Uint8Array(SX * SY * SZ);
-    edits = {}; dirty.clear();
+    edits = {}; dirty.clear(); secOpen.clear();
     Object.assign(W, { SX, SZ, NCX, NCZ, mode, edits });
   }
   // 창조 세상: 끝없이 평평한 잔디밭
@@ -122,6 +141,11 @@ window.G = window.G || {};
       const h = heightAt(x, z), beach = h <= SEA + 1;
       for (let y = 0; y <= h; y++) data[id(x, y, z)] = y === h ? (beach ? B.SAND : B.GRASS) : y > h - 3 ? (beach ? B.SAND : B.DIRT) : B.STONE;
       for (let y = h + 1; y <= SEA; y++) data[id(x, y, z)] = B.WATER;
+      // ⛏ 반짝 광석: 땅 3~7칸 아래 돌 사이에 두세 개씩 뭉쳐서 (금·수정·루비가 고르게)
+      if (!beach) for (let y = Math.max(1, h - 7); y <= h - 3; y++) {
+        const k = hash(x >> 1, (y >> 1) + 300, z >> 1);
+        if (k < 0.075 && hash(x, y + 77, z) < 0.7) data[id(x, y, z)] = B.ORE_G + Math.floor(k / 0.025);
+      }
     }
     for (let x = 3; x < SX - 3; x++) for (let z = 3; z < SZ - 3; z++) {
       const { t, d } = townOf(x, z), lx = x - t.x, lz = z - t.z;
@@ -155,6 +179,7 @@ window.G = window.G || {};
     if (!inB(x, y, z)) return;
     if (data[id(x, y, z)] === v) return;
     data[id(x, y, z)] = v;
+    if (v !== B.SECRET && secOpen.size) secOpen.delete(id(x, y, z));
     edits[x + ',' + y + ',' + z] = v;
     touch(x, z);
   }
@@ -165,7 +190,7 @@ window.G = window.G || {};
     }
     markAll();
   }
-  function reset() { edits = {}; W.edits = edits; generate(); }
+  function reset() { edits = {}; W.edits = edits; secOpen.clear(); generate(); }
 
   const FACES = [
     { d: [1, 0, 0], ax: [1, 2], s: 0.82, v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
@@ -221,14 +246,14 @@ window.G = window.G || {};
     const o = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
     for (let y = 0; y < SY; y++) for (let z = cz * CH; z < cz * CH + CH; z++) for (let x = cx * CH; x < cx * CH + CH; x++) {
       const t = data[id(x, y, z)];
-      if (!t) continue;
+      if (!t || (t === B.SECRET && isOpenSec(id(x, y, z)))) continue;
       const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
       if (t === B.DOOR_OPEN) { openDoor(S, x, y, z); continue; }
       const doorTop = t === B.DOOR && isDoor(get(x, y - 1, z));
       for (const f of FACES) {
         const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
         if (ny < 0) continue;
-        const nb = get(nx, ny, nz);
+        const nb = look(nx, ny, nz);
         if (water) { if (nb) continue; }
         else if (nb && nb !== B.WATER && nb !== B.DOOR_OPEN && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
         const [u0, u1, vb, vt] = UVS[doorTop && !f.d[1] ? 32 : inf.t[f.d[1] > 0 ? 0 : f.d[1] < 0 ? 2 : 1]];
@@ -276,7 +301,7 @@ window.G = window.G || {};
     let n = null;
     const lim = Math.ceil(max * 3) + 3;
     for (let i = 0; i < lim; i++) {
-      if (n) { const v = get(x, y, z); if (v && (wet || v !== B.WATER)) return { x, y, z, n }; }
+      if (n) { const v = look(x, y, z); if (v && (wet || v !== B.WATER)) return { x, y, z, n }; }
       if (tx < ty && tx < tz) { if (tx > max) break; x += sx; tx += tdx; n = [-sx, 0, 0]; }
       else if (ty < tz) { if (ty > max) break; y += sy; ty += tdy; n = [0, -sy, 0]; }
       else { if (tz > max) break; z += sz; tz += tdz; n = [0, 0, -sz]; }
@@ -284,5 +309,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
 })(window.G);

@@ -277,6 +277,7 @@
     corpses.forEach(c => disposeUnit(c.u)); corpses = [];
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
     fixN = 0; fixCd = 0; hitAt = [0, 0]; hillOwner = -1; hillN = [0, 0]; hillT = 0;
+    fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
@@ -349,6 +350,84 @@
     fixN++; fixCd = FIX.cd; fixFx();
     G.toast('🔨 뚝딱뚝딱! ' + (coop ? '우리' : '내') + ' 성 +' + FIX.hp + ' (남은 망치 ' + (FIX.max - fixN) + '번)');
   };
+
+  // ---------- 🪵 나무 울타리 (컴퓨터랑·연합군) ----------
+  // [🪵 울타리] → 내 앞 2칸에 나무 울타리(가로 5칸)를 뚝딱! 적 병사는 울타리를 부수느라 멈추고, 우리 병사는 그냥 지나가요
+  // 우리 성 쪽 반에만 · 15원 · 한 판 5번 · 30초 뒤 저절로 사라져요 · 형제 대결엔 없어요(서로 막기 싸움 방지)
+  const FEN = { cost: 15, max: 5, hp: 220, life: 30, half: 2.5, cd: 1.5 };
+  let fences = [], fenN = 0, fenCd = 0, fid = 1 + Math.floor(Math.random() * 1e6);
+  const FWOOD = new THREE.MeshLambertMaterial({ color: 0xa8703a }), FDARK = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+  const FPOST = new THREE.BoxGeometry(0.2, 1.15, 0.2), FTIP = new THREE.BoxGeometry(0.14, 0.14, 0.14), FRAIL = new THREE.BoxGeometry(0.12, 0.16, FEN.half * 2 + 0.3);
+  function fenceSpot() {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const x = Math.round((P.x + fx * 2.2) * 2) / 2, z = Math.max(4, Math.min(W.SZ - 5, Math.round(P.z + fz * 2.2)));
+    const c = castleC(me), d = (x - c.x) * dirOf(me);
+    return { x, z, ok: d > 6 && Math.abs(x - W.SX / 2) > 9 && (x < W.SX / 2) === (me === 0) };
+  }
+  function makeFence(id, x, z, side) {
+    const g = new THREE.Group(), base = groundAt(x, z);
+    let sum = 0;
+    for (let k = 0; k < 5; k++) {
+      const dz = -FEN.half + k * FEN.half / 2, gy = groundAt(x, z + dz); sum += gy;
+      const po = new THREE.Mesh(FPOST, FDARK); po.position.set(0, gy - base + 0.57, dz); g.add(po);
+      const tp = new THREE.Mesh(FTIP, FDARK); tp.position.set(0, gy - base + 1.18, dz); tp.rotation.set(0.6, 0, 0.6); g.add(tp);
+    }
+    const avg = sum / 5 - base;
+    for (const h of [0.42, 0.85]) { const r = new THREE.Mesh(FRAIL, FWOOD); r.position.set(0, avg + h, 0); g.add(r); }
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.32), new THREE.MeshBasicMaterial({ color: SIDE_COL[side] })); flag.position.set(0, avg + 1.25, FEN.half); g.add(flag);
+    g.position.set(x, base, z); G.scene.add(g);
+    return { id, x, z, side, hp: FEN.hp, t: FEN.life, g, shake: 0, base };
+  }
+  function addFence(x, z, side, id) {
+    const f = makeFence(id ?? fid++, x, z, side); fences.push(f);
+    G.Snd && G.Snd.fence && G.Snd.fence(false);
+    if (G.FX && G.FX.pop) G.FX.pop(x, f.base + 0.8, z, 0xd9a35a, 14, 2.2);
+    return f;
+  }
+  function dropFence(f, broke) {
+    const i = fences.indexOf(f); if (i < 0) return;
+    fences.splice(i, 1); G.scene.remove(f.g);
+    if (G.Mon) G.Mon.puff(f.x, f.base + 0.6, f.z, broke ? 0x8a5a2e : 0xc9a27a, broke ? 10 : 6);
+    if (broke && Math.hypot(G.P.x - f.x, G.P.z - f.z) < 30) G.Snd && G.Snd.fence && G.Snd.fence(true);
+  }
+  // 적 병사가 울타리를 건너려 하면 막혀요
+  function fenceBlock(u, nx, nz) {
+    for (const f of fences) {
+      if (f.side === u.side || Math.abs(nz - f.z) > FEN.half + 0.35) continue;
+      if ((u.x - f.x) * (nx - f.x) <= 0 || Math.abs(nx - f.x) < 0.45) return f;
+    }
+    return null;
+  }
+  function hitFence(u, f) {
+    u.cd = u.T.cd; u.swing = 0.25; u.face = Math.atan2(f.x - u.x, 0);
+    if (u.T.shot) shoot(u, f.x, f.base + 0.8, u.z, u.T.shot);
+    f.hp -= dmgOf(u) * (u.T.siege || 1); f.shake = 0.15;
+    if (f.hp <= 0) dropFence(f, true);
+  }
+  Wr.fenceInfo = () => { const sp = Wr.on && !pvp ? fenceSpot() : { ok: false }; return { on: !pvp, left: FEN.max - fenN, cd: fenCd, cost: FEN.cost, ok: sp.ok }; };
+  Wr.fence = function () {
+    if (pvp || ended || !S.length) return;
+    if (fenN >= FEN.max) { G.toastOnce('fenmax', '🪵 이번 판에는 울타리를 다 썼어요 (한 판 ' + FEN.max + '번)', 2); return; }
+    if (fenCd > 0) { G.toastOnce('fencd', '🪵 뚝딱 준비 중… ' + Math.ceil(fenCd) + '초', 1); return; }
+    const sp = fenceSpot();
+    if (!sp.ok) { G.toastOnce('fenfar', '🪵 울타리는 ' + (coop ? '우리' : '내') + ' 성 쪽 들판에만 세울 수 있어요 (언덕·성 바로 앞은 안 돼요)', 2); return; }
+    const s = S[myW];
+    if (s.coins < FEN.cost) { G.toastOnce('fenpoor', '🪵 돈이 ' + Math.ceil(FEN.cost - s.coins) + ' 모자라요', 1.5); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'fence', x: sp.x, z: sp.z }); s.coins -= FEN.cost; if (G.Snd && G.Snd.fence) G.Snd.fence(false); }
+    else { s.coins -= FEN.cost; addFence(sp.x, sp.z, me); }
+    fenN++; fenCd = FEN.cd;
+    G.toast('🪵 뚝딱! 나무 울타리를 세웠어요. 적이 부수느라 멈춰요 (남은 울타리 ' + (FEN.max - fenN) + '번 · 30초 뒤 사라져요)');
+  };
+  function fenceTick(dt) {
+    if (fenCd > 0) fenCd = Math.max(0, fenCd - dt);
+    for (const f of fences.slice()) {
+      if (host || !coop) { f.t -= dt; if (f.t <= 0) { dropFence(f, false); continue; } }
+      if (f.shake > 0) f.shake -= dt;
+      const k = Math.max(0, f.hp / FEN.hp);
+      f.g.rotation.z = f.shake > 0 ? Math.sin(f.shake * 80) * 0.06 : (1 - k) * 0.12; // 다칠수록 살짝 기울어요
+      f.g.position.y = f.base - (f.t < 1 && (host || !coop) ? (1 - f.t) * 1.2 : 0); // 시간이 다 되면 땅으로 쏙
+    }
+  }
 
   // ---------- ⛰ 깃발 언덕 (가운데) ----------
   // 언덕 둘레 6칸 안에 병사가 더 많은 편이 깃발을 차지하고 1초에 돈 +2 (연합군이면 진혁이·진율이 지갑 둘 다)
@@ -498,9 +577,13 @@
         const sx = -dz / l2 * u.side2 * sp, sz = dx / l2 * u.side2 * sp;
         if (groundAt(u.x + sx, u.z + sz) - u.y <= 4.2) { nx = u.x + sx; nz = u.z + sz; ng = groundAt(nx, nz); } else { u.side2 = -u.side2; nx = u.x; nz = u.z; ng = u.y; }
       }
-      if (ng > u.y + 0.4 && !(u.hop > 0)) { u.hop = 0.4; u.hopA = u.y; u.hopB = ng; }
-      u.x = nx; u.z = nz;
-      u.face = Math.atan2(dx, dz); u.walk = true;
+      const fb = fences.length ? fenceBlock(u, nx, nz) : null;
+      if (fb) { u.walk = false; u.fight = true; if (u.cd <= 0) hitFence(u, fb); }
+      else {
+        if (ng > u.y + 0.4 && !(u.hop > 0)) { u.hop = 0.4; u.hopA = u.y; u.hopB = ng; }
+        u.x = nx; u.z = nz;
+        u.face = Math.atan2(dx, dz); u.walk = true;
+      }
     } else { u.walk = false; if (tgt) u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); else u.face = Math.atan2(dir, 0); }
     if (u.hop > 0) { u.hop -= dt; const k = 1 - Math.max(0, u.hop) / 0.4; u.y = u.hopA + (u.hopB - u.hopA) * k; u.jump = Math.sin(k * Math.PI) * (0.6 + (u.hopB - u.hopA) * 0.25); }
     else { u.jump = 0; const gy = groundAt(u.x, u.z); u.y = gy > u.y ? gy : Math.max(gy, u.y - 12 * dt); }
@@ -563,7 +646,7 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; }
+    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
@@ -575,6 +658,18 @@
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
     for (const u of units.slice()) if (!seen.has(u.id)) removeUnit(u, true);
+    // 🪵 울타리: 방장이 보낸 그대로
+    if (Array.isArray(d.f)) {
+      const fs = new Set();
+      for (const [id, x, z, hp, t] of d.f) {
+        fs.add(id);
+        let f = fences.find(v => v.id === id);
+        if (!f) { f = addFence(+x, +z, 0, id); }
+        if (hp < f.hp) f.shake = 0.15;
+        f.hp = hp; f.t = t;
+      }
+      for (const f of fences.slice()) if (!fs.has(f.id)) dropFence(f, f.hp < FEN.hp * 0.25);
+    }
     if (S[1].hp <= 0) finish('win'); else if (S[0].hp <= 0) finish('lose');
   }
   // 방장 기기: 형제가 보낸 명령을 대신 해 줘요
@@ -586,6 +681,10 @@
     else if (d.c === 'ord' && ORD[d.o]) Wr.order(w, d.o);
     else if (d.c === 'hit') { for (const [id, dmg] of d.h || []) { const u = units.find(v => v.id === id && v.side === 1); if (u) hurt(u, Math.min(40, +dmg || 0), w); } }
     else if (d.c === 'reset') { reset(true); G.toast(G.Net.name(from) + '가 새 전쟁을 시작했어요!'); }
+    else if (d.c === 'fence') {
+      const x = Math.round((+d.x || 0) * 2) / 2, z = Math.round(+d.z || 0), c = castleC(0), s = S[w];
+      if (x - c.x > 6 && x < W.SX / 2 - 9 && z >= 4 && z <= W.SZ - 5 && s.coins >= FEN.cost && fences.length < FEN.max * 2) { s.coins -= FEN.cost; addFence(x, z, 0); G.toastOnce('fenby', '🪵 ' + G.Net.name(from) + '가 울타리를 세웠어요!', 2); }
+    }
     else if (d.c === 'fix') { if (applyFix(0)) { const c = castleC(0); if (G.FX && G.FX.pop) G.FX.pop(c.x, W.topSolid(Math.floor(c.x), Math.floor(c.z)) + 1.5, c.z, 0xffd23f, 16, 3); G.toastOnce('fixby', '🔨 ' + G.Net.name(from) + '가 우리 성을 고쳤어요! +' + FIX.hp, 2); } }
   }
   function coopTick(dt) {
@@ -602,7 +701,8 @@
       G.Net.pub('coop/st/' + G.Net.me(), {
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
-        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w])
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w]),
+        f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)])
       }, false);
     } else if (hitQ.h.length) { coopSend({ c: 'hit', h: hitQ.h }); hitQ = { h: [], c: 0 }; }
   }
@@ -619,6 +719,7 @@
     if (!Wr.on || !S.length) return;
     if (fixCd > 0) fixCd = Math.max(0, fixCd - dt);
     if (coop) coopTick(dt);
+    fenceTick(dt);
     hillTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {

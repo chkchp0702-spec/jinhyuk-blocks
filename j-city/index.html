@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '89cf87e3c3';
+{ const JCV = '3429bb891e';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -86,12 +86,12 @@ body.touch .slot em{display:none}
 <div id="pop"></div>
 <div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div><div id="trHint" hidden></div></div>
 <button id="menuBtn">메뉴</button>
-<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bChat">채팅</button><button class="sbtn" id="bStamp">도장</button></div>
+<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bChat">채팅</button><button class="sbtn" id="bEmo" aria-label="머리 위 그림">😀</button><button class="sbtn" id="bStamp">도장</button></div>
 <div id="ctimer" hidden></div>
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <button id="bFish" hidden>🎣 낚시</button>
 <button id="bUse" hidden>🚪 열기</button>
-<div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="stampBar" hidden><span id="stampTxt"></span><button id="stampCancel">그만</button></div><div id="selname"></div><div id="bar"></div></div>
+<div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="stampBar" hidden><span id="stampTxt"></span><button id="stampCancel">그만</button></div><div id="selname"></div><div id="colorPick" hidden></div><div id="bar"></div></div>
 
 <style>
 .tbtn{display:none;position:fixed;border:0;border-radius:50%;color:#fff;font-size:17px;box-shadow:0 4px 0 rgba(0,0,0,.25);touch-action:none}
@@ -234,9 +234,10 @@ body:not([data-mode=kingdom]) #flagBtn{display:none}
   </div>
 </div>
 <div id="chatLog"></div>
+<div id="emoBox" hidden></div><div id="emoMe"></div>
 <div id="chatBox" hidden><div id="chatQuick"></div><div class="crow"><input id="chatIn" maxlength="60" placeholder="하고 싶은 말" autocomplete="off"><button id="chatSend">보내기</button><button id="chatClose">닫기</button></div></div>
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
-<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button class="wo" data-o="hill">⛰ 언덕</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button></div></div>
+<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button class="wo" data-o="hill">⛰ 언덕</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button><button id="warFence" hidden>🪵 울타리</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
 <div id="stampBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🏗 뚝딱 놀이 도장</b><button id="stampClose">닫기</button></div><p class="gh">고르고 땅을 보며 [놓기]! 빈 칸에만 생겨서 형제가 만든 건 안 덮어요</p><div id="stampList"></div></div>
 <div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
@@ -369,31 +370,53 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
   .wcards{grid-template-columns:repeat(3,1fr)}.wc{padding:8px}.wc b{font-size:16px}.wc small{font-size:11px}.wc .big{height:38px;font-size:15px}
 }
 </style>
+<style>
+/* 12/12 저녁: 😀 머리 위 그림 · 🌈 색 블록 · 🔘 단추 · 🪵 울타리 */
+#bEmo{background:#f2b33d;font-size:18px}
+#emoBox{position:fixed;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom) + 70px));transform:translateX(-50%);display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(420px,94vw);background:#fff8ec;border-radius:16px;padding:8px;box-shadow:0 4px 0 #b9824a,0 10px 30px rgba(0,0,0,.25);z-index:6}
+#emoBox[hidden]{display:none}
+#emoBox button{border:0;border-radius:12px;background:#f3e6cf;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:1px}
+#emoBox button span{font-size:30px;line-height:1.1}#emoBox button small{font-size:12px;color:#6b4423}
+#emoMe{position:fixed;left:50%;top:22%;transform:translate(-50%,0) scale(0);font-size:64px;pointer-events:none;opacity:0;z-index:4;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+#emoMe.go{animation:emoGo 1.6s ease-out forwards}
+@keyframes emoGo{0%{transform:translate(-50%,20px) scale(.2);opacity:0}15%{transform:translate(-50%,0) scale(1.25);opacity:1}30%{transform:translate(-50%,-6px) scale(1)}75%{opacity:1}100%{transform:translate(-50%,-40px) scale(.9);opacity:0}}
+#colorPick{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;background:var(--panel);border-radius:12px;padding:6px;pointer-events:auto;width:min(400px,94vw)}
+#colorPick[hidden]{display:none}
+#colorPick button{aspect-ratio:1;border:3px solid #fff;border-radius:50%;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+#colorPick button.on{border-color:#ffe066;transform:scale(1.15)}
+.slot.rb::after{content:"🌈";position:absolute;left:1px;top:-3px;font-size:13px}
+.slot.sec::after{content:"🤫";position:absolute;left:1px;top:-3px;font-size:12px}
+#bUse.btn{background:#ff7a6a;color:#fff;box-shadow:0 4px 0 #b0443a}
+.wrow.fix{grid-template-columns:1fr 1fr 1fr 1.1fr 1.25fr 1.35fr 1.35fr}
+.wrow.fix button{font-size:13px;white-space:nowrap;padding:0 2px;overflow:hidden}
+#warFence{background:#8a5a2e!important}#warFence[hidden]{display:none}#warFence.wait{opacity:.55}
+@media (orientation:landscape) and (max-height:520px){#emoBox{bottom:8px}#emoBox button span{font-size:24px}#emoMe{font-size:48px}#colorPick{width:min(340px,52vw);gap:3px;padding:4px}}
+</style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=89cf87e3c3"></script>
-<script src="js/world.js?v=89cf87e3c3"></script>
-<script src="js/player.js?v=89cf87e3c3"></script>
-<script src="js/buildings.js?v=89cf87e3c3"></script>
-<script src="js/city.js?v=89cf87e3c3"></script>
-<script src="js/monsters.js?v=89cf87e3c3"></script>
-<script src="js/net.js?v=89cf87e3c3"></script>
-<script src="js/war.js?v=89cf87e3c3"></script>
-<script src="js/fx.js?v=89cf87e3c3"></script>
-<script src="js/nature.js?v=89cf87e3c3"></script>
-<script src="js/life.js?v=89cf87e3c3"></script>
-<script src="js/weather.js?v=89cf87e3c3"></script>
-<script src="js/deco.js?v=89cf87e3c3"></script>
-<script src="js/splash.js?v=89cf87e3c3"></script>
-<script src="js/looks.js?v=89cf87e3c3"></script>
-<script src="js/garden.js?v=89cf87e3c3"></script>
-<script src="js/voyage.js?v=89cf87e3c3"></script>
-<script src="js/harbor.js?v=89cf87e3c3"></script>
-<script src="js/pals.js?v=89cf87e3c3"></script>
-<script src="js/critters.js?v=89cf87e3c3"></script>
-<script src="js/sound.js?v=89cf87e3c3"></script>
-<script src="js/fun.js?v=89cf87e3c3"></script>
-<script src="js/play.js?v=89cf87e3c3"></script>
-<script src="js/game.js?v=89cf87e3c3"></script>
+<script src="js/textures.js?v=3429bb891e"></script>
+<script src="js/world.js?v=3429bb891e"></script>
+<script src="js/player.js?v=3429bb891e"></script>
+<script src="js/buildings.js?v=3429bb891e"></script>
+<script src="js/city.js?v=3429bb891e"></script>
+<script src="js/monsters.js?v=3429bb891e"></script>
+<script src="js/net.js?v=3429bb891e"></script>
+<script src="js/war.js?v=3429bb891e"></script>
+<script src="js/fx.js?v=3429bb891e"></script>
+<script src="js/nature.js?v=3429bb891e"></script>
+<script src="js/life.js?v=3429bb891e"></script>
+<script src="js/weather.js?v=3429bb891e"></script>
+<script src="js/deco.js?v=3429bb891e"></script>
+<script src="js/splash.js?v=3429bb891e"></script>
+<script src="js/looks.js?v=3429bb891e"></script>
+<script src="js/garden.js?v=3429bb891e"></script>
+<script src="js/voyage.js?v=3429bb891e"></script>
+<script src="js/harbor.js?v=3429bb891e"></script>
+<script src="js/pals.js?v=3429bb891e"></script>
+<script src="js/critters.js?v=3429bb891e"></script>
+<script src="js/sound.js?v=3429bb891e"></script>
+<script src="js/fun.js?v=3429bb891e"></script>
+<script src="js/play.js?v=3429bb891e"></script>
+<script src="js/game.js?v=3429bb891e"></script>
 
 </body>
 </html>

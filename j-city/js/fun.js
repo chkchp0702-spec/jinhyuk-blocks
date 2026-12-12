@@ -1,5 +1,6 @@
 // J-City — 새 놀이: 강아지 친구 · 선물 상자 우편함 · 점프 코스 시계 · 보물 찾기 · 금 왕관
 //           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감 · 딩동 문과 초인종 · 쓩 승강기 · 마을 깃발 그리기
+//           12/12 저녁: 😀 머리 위 그림 뿅 · 🔘 단추와 비밀 벽 · ⛏ 반짝 광석 도감
 (function (G) {
   const W = G.W, P = G.P, C = G.City, B = W.B, INFO = W.INFO;
   const $ = id => document.getElementById(id);
@@ -232,7 +233,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -263,7 +264,7 @@
   }
   function renderDex() {
     if (!fishData) return '';
-    return `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
+    return oreDex() + `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
       ? `<span class="fd" title="${f.n}"><i style="background:#${f.c.toString(16).padStart(6, '0')}"></i>${f.n}<b>${fishData.c[i]}</b></span>`
       : `<span class="fd no">❓ ???</span>`).join('') + '</div>';
   }
@@ -631,6 +632,7 @@
     const v = W.get(t.x, t.y, t.z);
     if (W.isDoor(v)) { toggleDoor(t); return true; }
     if (v === B.BELL) { ringBell(t); return true; }
+    if (v === B.BUTTON) { pressButton(t); return true; }
     return false;
   };
   F.onDing = function (d) {
@@ -650,16 +652,168 @@
       useT = 0.15; useHit = null;
       const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
       const h = W.raycast(P.eye(), d, 6), v = h && W.get(h.x, h.y, h.z);
-      if (h && (W.isDoor(v) || v === B.BELL)) useHit = h;
+      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON)) useHit = h;
     }
     if (!useHit) { b.hidden = true; return; }
     const v = W.get(useHit.x, useHit.y, useHit.z);
-    const text = v === B.BELL ? '🔔 딩동' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
+    const text = v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
     if (!text) { b.hidden = true; return; }
-    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : ''; b.dataset.t = text; }
+    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : ''; b.dataset.t = text; }
     b.hidden = false; $('bFish').hidden = true;
   }
   $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });
+
+  // ================= 🔘 단추와 비밀 벽 (왕국·창조) =================
+  // 단추를 누르면 둘레(가로·세로 6칸, 위아래 4칸) 비밀 벽이 5초 동안 스르륵 사라져요. 블록은 그대로라 저장·형제 보호 규칙도 그대로예요
+  // 형제 화면에도 같이 열려요(신호 'sec'). 사람이 그 칸에 서 있으면 닫히지 않아서 갇히지 않아요
+  const SEC = { r: 6, ry: 4, open: 5, cd: 2 };
+  const secOpen = new Map(); let btnCd = 0, secSoundT = 0;
+  const secSeen = {};
+  function openAround(x, y, z) {
+    let n = 0;
+    for (let dy = -SEC.ry; dy <= SEC.ry; dy++) for (let dx = -SEC.r; dx <= SEC.r; dx++) for (let dz = -SEC.r; dz <= SEC.r; dz++) {
+      const X = x + dx, Y = y + dy, Z = z + dz;
+      if (W.get(X, Y, Z) !== B.SECRET) continue;
+      W.setSecret(X, Y, Z, true);
+      const k = X + ',' + Y + ',' + Z, e = secOpen.get(k);
+      if (e) e.t = SEC.open; else secOpen.set(k, { x: X, y: Y, z: Z, t: SEC.open });
+      n++;
+    }
+    return n;
+  }
+  // 누가(나·형제) 그 칸에 있나요
+  function someoneIn(x, y, z) {
+    if (P.overlaps(x, y, z)) return true;
+    for (const w in G.Net.peers) {
+      const p = G.Net.peers[w]; if (!p.online || !p.mesh || !p.mesh.visible) continue;
+      if (Math.abs(p.x - (x + 0.5)) < 0.85 && Math.abs(p.z - (z + 0.5)) < 0.85 && y + 1 > p.y && y < p.y + 1.8) return true;
+    }
+    return false;
+  }
+  function secTick(dt) {
+    btnCd = Math.max(0, btnCd - dt); secSoundT -= dt;
+    if (!secOpen.size) return;
+    let closed = null;
+    for (const [k, e] of secOpen) {
+      e.t -= dt; if (e.t > 0) continue;
+      if (W.get(e.x, e.y, e.z) !== B.SECRET) { secOpen.delete(k); continue; }
+      if (someoneIn(e.x, e.y, e.z)) { e.t = 0.4; G.toastOnce('secin', '🤫 비밀 벽 자리에 서 있어서 문이 기다려 줘요', 4); continue; }
+      W.setSecret(e.x, e.y, e.z, false); secOpen.delete(k); closed = e;
+    }
+    if (closed && secSoundT <= 0 && Math.hypot(P.x - closed.x, P.z - closed.z) < 20) { secSoundT = 1; SN().secret(false); }
+  }
+  function pressButton(t) {
+    if (btnCd > 0) { G.toastOnce('btncd', '🔘 딸깍… ' + Math.ceil(btnCd) + '초 뒤에 다시 눌러요', 1); return; }
+    btnCd = SEC.cd; SN().click();
+    G.FX.pop(t.x + 0.5, t.y + 0.6, t.z + 0.5, 0xff6a5a, 8, 1.5);
+    const n = openAround(t.x, t.y, t.z);
+    if (!n) { G.toast('🔘 딸깍! 그런데 둘레 6칸 안에 비밀 벽이 없어요. [짓기 > 만들기]에서 비밀 벽을 만들어 놓아 봐요'); return; }
+    SN().secret(true);
+    G.toast('🔐 스르륵~ 비밀 벽 ' + n + '칸이 열렸어요! 5초 뒤에 다시 닫혀요');
+    if (G.Net.peerOnline(other())) G.Net.pub('sec/' + who, { from: who, x: t.x, y: t.y, z: t.z }, false);
+  }
+  F.onSec = function (d) {
+    if (!d || d.from === who || !G.Net.peerOnline(d.from) || mode === 'war') return;
+    const k = d.from + ':' + d.q; if (secSeen[k]) return; secSeen[k] = 1; // 중계 서버 4곳에서 같은 신호가 여러 번 와요
+    const x = d.x | 0, y = d.y | 0, z = d.z | 0; if (!W.inB(x, y, z)) return;
+    const n = openAround(x, y, z);
+    if (n && Math.hypot(P.x - x, P.z - z) < 24) { SN().secret(true); G.toastOnce('secby', '🔐 ' + name(d.from) + '가 단추를 눌러서 비밀 벽이 열렸어요!', 3); }
+  };
+
+  // ================= ⛏ 반짝 광석 도감 (왕국) =================
+  // 땅 3~7칸 아래 돌 사이에 금·수정·루비 광석이 숨어 있어요. 처음엔 두 번째 돌에서 꼭 하나, 그 뒤로도 돌 12개 안에 꼭 하나 나와요
+  const ORES = [{ b: B.GOLD, n: '금', e: '🟡', c: 0xf2c230 }, { b: B.CRYSTAL, n: '수정', e: '🟣', c: 0xb26cf0 }, { b: B.RUBY, n: '루비', e: '🔴', c: 0xe8344a }];
+  let oreData = null;
+  const oreLoad = () => { const d = ls.get('jc-ore-' + who) || {}; oreData = { c: [0, 1, 2].map(i => (d.c && d.c[i]) | 0), s: d.s | 0 }; };
+  const oreSave = () => ls.set('jc-ore-' + who, oreData);
+  const oreN = () => oreData ? oreData.c.filter(v => v > 0).length : 0;
+  F.stoneDug = function () {
+    if (mode !== 'kingdom' || !oreData) return 0;
+    oreData.s++;
+    const total = oreData.c.reduce((a, b) => a + b, 0);
+    if ((total === 0 && oreData.s >= 2) || oreData.s >= 12) { oreData.s = 0; oreSave(); return ORES[Math.random() * 3 | 0].b; }
+    oreSave(); return 0;
+  };
+  F.oreFound = function (gem, t) {
+    const i = ORES.findIndex(o => o.b === gem); if (i < 0 || !oreData) return;
+    const o = ORES[i], isNew = !oreData.c[i];
+    oreData.c[i]++; oreData.s = 0; oreSave();
+    SN().gem();
+    G.FX.pop(t.x + 0.5, t.y + 0.5, t.z + 0.5, o.c, 18, 2.6); G.FX.pop(t.x + 0.5, t.y + 0.5, t.z + 0.5, 0xffffff, 8, 1.8);
+    const n = oreN();
+    G.toast(`⛏ 반짝! ${o.e} ${o.n}${o.n === '금' ? '이' : '가'} 나왔어요!` + (isNew ? ` 새 광석! 광석 도감 ${n}/3` : ` (${oreData.c[i]}개째)`) + (isNew && n === 3 ? ' 🎉 도감 완성!' : '') + (isNew && n === 1 ? ' · 보석은 [선물]로 형제에게 보낼 수 있어요' : ''));
+    if (isNew && n === 3) G.FX.fireworks(P.x, P.y + 4, P.z, 8);
+  };
+  function oreDex() {
+    if (mode !== 'kingdom' || !oreData) return '';
+    return `<p class="gh">⛏ 내 광석 도감 ${oreN()}/3 <small>땅을 3칸 넘게 파 내려가 봐요</small></p><div class="dex">` + ORES.map((o, i) => oreData.c[i]
+      ? `<span class="fd"><i style="background:#${o.c.toString(16).padStart(6, '0')}"></i>${o.n}<b>${oreData.c[i]}</b></span>`
+      : `<span class="fd no">❓ ???</span>`).join('') + '</div>';
+  }
+
+  // ================= 😀 머리 위 그림 뿅 (세 세계) =================
+  // [😀] → 6개 중 하나를 고르면 내 머리 위에 큰 그림이 3초 뿅 + 깡충! 형제 화면에도 보여요 (놀리는 그림은 없어요)
+  const EMO = [['❤️', '하트'], ['👍', '최고'], ['😄', '웃음'], ['😮', '놀람'], ['⭐', '별'], ['😴', '졸려']];
+  const emoTex = {}; let emoCd = 0, myEmo = null;
+  const emoSeen = {};
+  function emoSprite(i) {
+    if (!emoTex[i]) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = '#fff8ec'; g.strokeStyle = '#3b2414'; g.lineWidth = 6;
+      g.beginPath(); g.arc(64, 60, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(52, 108); g.lineTo(64, 126); g.lineTo(76, 108); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fff8ec'; g.fillRect(50, 100, 28, 10);
+      g.font = '68px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(EMO[i][0], 64, 64);
+      emoTex[i] = new THREE.CanvasTexture(c);
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emoTex[i], depthTest: false, fog: false, transparent: true }));
+    sp.scale.set(1.15, 1.15, 1); sp.renderOrder = 13; return sp;
+  }
+  // 아바타 머리 위에 붙였다가 3초 뒤 떼요
+  function showEmo(holder, i) {
+    if (!holder) return;
+    if (holder.userData.emo) { holder.remove(holder.userData.emo.sp); holder.userData.emo.sp.material.dispose(); }
+    const sp = emoSprite(i); sp.position.y = 3.2; holder.add(sp);
+    holder.userData.emo = { sp, t: 3 };
+  }
+  function emoTickOne(holder, dt) {
+    const e = holder && holder.userData.emo; if (!e) return 0;
+    e.t -= dt;
+    const k = Math.min(1, (3 - e.t) / 0.25), s = 1.15 * (k < 1 ? k * 1.2 : 1 + Math.max(0, Math.sin((3 - e.t) * 10)) * 0.08 * Math.max(0, e.t - 2));
+    e.sp.scale.set(s, s, 1); e.sp.position.y = 3.2 + Math.sin((3 - e.t) * 3) * 0.06;
+    if (e.t < 0.4) e.sp.material.opacity = Math.max(0, e.t / 0.4);
+    if (e.t <= 0) { holder.remove(e.sp); e.sp.material.dispose(); holder.userData.emo = null; return 0; }
+    return e.t > 2.2 ? Math.abs(Math.sin((3 - e.t) * Math.PI * 2.5)) * 0.45 : 0; // 처음 0.8초 깡충깡충
+  }
+  function sendEmo(i) {
+    if (emoCd > 0) { G.toastOnce('emocd', '😀 ' + Math.ceil(emoCd) + '초 뒤에 또 보낼 수 있어요', 1); return; }
+    emoCd = 3; $('emoBox').hidden = true;
+    SN().pop();
+    showEmo(G.meModel, i);
+    const el = $('emoMe'); el.textContent = EMO[i][0]; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+    myEmo = 0.8; // 내 화면도 살짝 깡충
+    const o = other(), on = G.Net.peerOnline(o);
+    if (on) G.Net.pub('emo/' + who, { from: who, e: i }, false);
+    G.toastOnce('emosent', on ? EMO[i][0] + ' ' + name(o) + ' 화면에도 내 머리 위에 보여요!' : EMO[i][0] + ' ' + name(o) + '가 들어오면 같이 볼 수 있어요', 1.5);
+  }
+  F.onEmo = function (d) {
+    if (!d || d.from === who || !G.Net.peerOnline(d.from)) return;
+    const k = d.from + ':' + d.q; if (emoSeen[k]) return; emoSeen[k] = 1;
+    const i = Math.max(0, Math.min(EMO.length - 1, d.e | 0)), p = G.Net.peers[d.from];
+    if (!p || !p.mesh) return;
+    showEmo(p.mesh, i); SN().pop();
+    const far = !p.mesh.visible || Math.hypot(p.x - P.x, p.z - P.z) > 18;
+    G.toastOnce('emoby', EMO[i][0] + ' ' + name(d.from) + (far ? '가 ' + EMO[i][1] + ' 그림을 보냈어요!' : '!'), far ? 1.5 : 0.8);
+  };
+  function emoTick(dt) {
+    emoCd = Math.max(0, emoCd - dt);
+    emoTickOne(G.meModel, dt);
+    for (const w in G.Net.peers) { const p = G.Net.peers[w]; if (!p.mesh) continue; const hop = emoTickOne(p.mesh, dt); if (hop) p.mesh.position.y = p.y + hop; }
+    if (myEmo > 0) { myEmo -= dt; P.emoHop = Math.abs(Math.sin((0.8 - myEmo) * Math.PI * 2.5)) * 0.12; } else P.emoHop = 0;
+  }
+  $('emoBox').innerHTML = EMO.map(([e, n], i) => `<button data-e="${i}"><span>${e}</span><small>${n}</small></button>`).join('');
+  $('emoBox').addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-e]'); if (b) sendEmo(+b.dataset.e); });
+  $('bEmo').addEventListener('click', e => { e.stopPropagation(); const box = $('emoBox'); box.hidden = !box.hidden; if (!box.hidden && document.exitPointerLock) document.exitPointerLock(); });
 
   // ================= 🚩 우리 마을 깃발 그리기 (왕국) =================
   // 가로 10 × 세로 6 칸에 색을 톡톡! 내 성·경비탑·광장 깃대에서 펄럭이고 형제 화면에도 보여요 (형제 깃발은 보기만)
@@ -718,7 +872,7 @@
     who = w; mode = m;
     recs = ls.get('jc-course-' + who) || {};
     if (m !== 'war') { giftLoad(); badge(); }
-    fishLoad();
+    fishLoad(); oreLoad();
     petInit();
   };
   F.update = function (dt, o) {
@@ -729,6 +883,8 @@
     courseTick(dt, o);
     if (mode !== 'war') { soundTick(dt, o); fishTick(dt, o); }
     useTick(dt, o);
+    if (mode !== 'war') secTick(dt);
+    emoTick(dt);
     if (mode !== 'war') { outT -= dt; if (outT <= 0) { outT = 45; pubOut(); } }
     // 왕관: 도시 보기의 내 캐릭터 · 친구 캐릭터
     wearCrown(G.meModel, F.hasCrown());
@@ -739,6 +895,8 @@
   // 함께하기 신호: 선물 상자 · 왕 슬라임
   G.Net.on('gift/', 'gift/+', d => F.onGift(d));
   G.Net.on('ding/', 'ding/+', d => F.onDing(d));
+  G.Net.on('sec/', 'sec/+', d => F.onSec(d));
+  G.Net.on('emo/', 'emo/+', d => F.onEmo(d));
   G.Net.on('boss/', 'boss/+', (d, rest) => G.Mon.onBoss(d, rest));
   G.Net.on('bhit/', 'bhit/+', (d, rest) => G.Mon.onBossHit(d, rest));
 })(window.G);
