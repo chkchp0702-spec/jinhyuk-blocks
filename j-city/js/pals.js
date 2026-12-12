@@ -12,6 +12,7 @@ window.G = window.G || {};
   let wet = 0, catT = 0, shT = 0, lhT = 0, lh = [];
   Pa._dbg = () => ({ fams: fams.map(f => f.on ? [f.x, f.z] : 0), cats: cats.length, wet, puds: puds.filter(p => p.on).length, lh: lh.length, sh: shield ? shield.count : 0, path: path ? [path.visible, path.count, path.material.opacity] : 0 });
   Pa._wet = v => { wet = v; };
+  Pa._fams = fams; // 오리 뒤 물결(critters.js)이 읽어요
 
   const hash = (x, z, s) => { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
   function canvasTex(w, h, draw) {
