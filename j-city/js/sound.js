@@ -1,4 +1,4 @@
-// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문 · 쓩 승강기 · 성 고치기 망치. 파일 없이 브라우저가 직접 소리를 만들어요
+// J-City — 소리 (게임 첫 소리!): 도레미 소리 블록 · 통통 · 낚시 · 딩동 초인종 · 문 · 쓩 승강기 · 성 고치기 망치 · 뚝딱 도장 · 깃발 언덕. 파일 없이 브라우저가 직접 소리를 만들어요
 // 메뉴에서 끌 수 있어요 (jc-mute)
 (function (G) {
   let ctx = null, master = null, muted = false;
@@ -51,6 +51,10 @@
     // 🔨 성 고치기: 뚝딱뚝딱 (나무 두드리는 소리 두 번 + 반짝)
     hammer() { [0, 0.16].forEach(t => { tone(220, t, 0.07, 'square', 0.12, 120); tone(110, t, 0.1, 'sine', 0.22); }); tone(NOTE[4] * 2, 0.34, 0.3, 'triangle', 0.14); tone(NOTE[0] * 4, 0.42, 0.35, 'triangle', 0.1); },
     oops() { tone(330, 0, 0.18, 'triangle', 0.2, 200); },
+    // 🏗 뚝딱 도장: 쿵! 하고 뿅뿅 올라가는 소리
+    stamp() { tone(120, 0, 0.18, 'sine', 0.35, 60); tone(240, 0, 0.08, 'square', 0.08, 120); [0, 2, 4, 7].forEach((k, i) => tone((NOTE[k % 7] || NOTE[0]) * (k >= 7 ? 4 : 2), 0.12 + i * 0.06, 0.18, 'triangle', 0.14)); },
+    // ⛰ 깃발 언덕: 차지하면 빰빠밤↑, 빼앗기면 빰↓
+    hill(mine) { if (mine) { [[NOTE[4], 0], [NOTE[4], 0.12], [NOTE[0] * 2, 0.24]].forEach(([f, t]) => tone(f * 2, t, 0.22, 'square', 0.07)); tone(NOTE[0] * 4, 0.24, 0.45, 'triangle', 0.14); } else { tone(NOTE[4] * 2, 0, 0.2, 'square', 0.06); tone(NOTE[2] * 2, 0.16, 0.32, 'square', 0.06); } },
     muted: () => muted,
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };

@@ -69,6 +69,9 @@
     P.liftEv = { fail: dir }; return -1;
   }
   let jumpPrev = false, crouchPrev = false, liftHold = false;
+  // 쭈욱 미끄럼 얼음: 얼음 위(또는 얼음에서 뛰어오른 동안)에서는 속도가 천천히 바뀌어요
+  let mvx = 0, mvz = 0, iceAir = false;
+  const ICE_SPEED = 1.35, ICE_GRIP = 1.5, ICE_AIR_GRIP = 0.5;
 
   P.update = function (dt, inp) {
     if (P.hurtT > 0) P.hurtT -= dt;
@@ -87,7 +90,16 @@
     const len = Math.hypot(fx, fz);
     if (len > 1) { fx /= len; fz /= len; }
     const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1);
-    const vx = fx * sp, vz = fz * sp;
+    let vx = fx * sp, vz = fz * sp;
+    // 얼음: 숙이면 바로 멈추고, 아니면 쭈욱 미끄러져요 (손을 떼도 천천히 멈춰요)
+    const onIce = P.ground && !P.fly && !inWater && onBlock(W.B.ICE);
+    P.onIce = onIce;
+    if (!P.fly && !inWater && !P.crouch && (onIce || (!P.ground && iceAir))) {
+      const k = 1 - Math.exp(-dt * (onIce ? ICE_GRIP : ICE_AIR_GRIP)), ts = SPEED * ICE_SPEED;
+      mvx += (fx * ts - mvx) * k; mvz += (fz * ts - mvz) * k;
+      vx = mvx; vz = mvz;
+    } else { mvx = vx; mvz = vz; }
+    if (P.ground || P.fly || inWater) iceAir = onIce;
 
     if (P.fly) P.vy = (inp.jump ? 6 : 0) - (inp.down ? 6 : 0);
     else P.vy -= GRAV * dt * (inWater ? 0.35 : 1);
@@ -112,12 +124,12 @@
 
     let blocked = false;
     const nx = P.x + vx * dt;
-    if (hit(nx, P.y, P.z)) blocked = true; else P.x = nx;
+    if (hit(nx, P.y, P.z)) { blocked = true; mvx = 0; } else P.x = nx;
     const nz = P.z + vz * dt;
-    if (hit(P.x, P.y, nz)) blocked = true; else P.z = nz;
+    if (hit(P.x, P.y, nz)) { blocked = true; mvz = 0; } else P.z = nz;
     if (!P.fly && !P.crouch && blocked && (P.ground || wasGround || inWater) && len > 0.2 && !hit(P.x, P.y + 1.1, P.z)) P.vy = inWater ? 6 : JUMP;
     if (P.y > W.SY + 12) P.y = W.SY + 12;
 
-    if (P.y < -10) P.spawn();
+    if (P.y < -10) { P.spawn(); mvx = mvz = 0; }
   };
 })(window.G);

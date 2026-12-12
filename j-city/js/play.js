@@ -1,0 +1,183 @@
+// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내
+// 놀이 도장: 큰 나무·얼음 미끄럼틀·통통 놀이터·점프 코스·도레미 계단을 바라보는 쪽으로 한 번에 뿅!
+//   빈 칸(공기·물)에만 놓여서 형제가 만든 블록은 절대 덮지 않아요. 한 번 찍고 2초 쉬기.
+//   (집·탑·분수 같은 건물은 [짓기]에 이미 있어서 도장은 '놀이터'만 있어요)
+window.G = window.G || {};
+(function (G) {
+  const W = G.W, P = G.P, B = W.B;
+  const $ = id => document.getElementById(id);
+  const Pl = G.Play = {};
+  let who = null, mode = null, cur = null, cd = 0, ghost = null, gKey = '', spot = null;
+  const MAXC = 420;
+
+  // 모양: [앞으로 f, 위로 y, 오른쪽 r, 블록] 목록 — 내 발 앞 첫 칸이 f=0, 바닥 위 첫 칸이 y=0
+  const fillUnder = (L, f, top, r, b, under) => { for (let y = 0; y < top; y++) L.push([f, y, r, under]); L.push([f, top, r, b]); };
+  const STAMPS = [
+    {
+      k: 'tree', e: '🌳', n: '큰 나무', s: '통나무 기둥에 둥근 나뭇잎', b: B.LEAF, make() {
+        const L = [];
+        for (let y = 0; y <= 4; y++) L.push([2, y, 0, B.LOG]);
+        for (let dy = -2; dy <= 3; dy++) for (let df = -3; df <= 3; df++) for (let dr = -3; dr <= 3; dr++) {
+          const d = Math.hypot(df, dy * 1.15, dr);
+          if (d > 2.9 || (dy < 0 && df === 0 && dr === 0)) continue;
+          if (d > 2.4 && (df * 7 + dr * 3 + dy * 5) % 3 === 0) continue; // 가장자리는 조금 듬성듬성
+          L.push([2 + df, 5 + dy, dr, B.LEAF]);
+        }
+        return L;
+      }
+    },
+    {
+      k: 'slide', e: '🧊', n: '얼음 미끄럼틀', s: '계단으로 올라가서 얼음길로 쭈욱~', b: B.ICE, make() {
+        const L = [];
+        for (let r = -1; r <= 1; r++) {
+          for (let f = 0; f <= 4; f++) fillUnder(L, f, f, r, B.COBBLE, B.COBBLE); // 올라가는 계단
+          for (let f = 5; f <= 6; f++) fillUnder(L, f, 5, r, B.PLANK, B.COBBLE); // 꼭대기
+          for (let f = 7; f <= 11; f++) fillUnder(L, f, 11 - f, r, B.ICE, B.COBBLE); // 얼음 내리막
+          for (let f = 12; f <= 22; f++) L.push([f, 0, r, B.ICE]); // 쭈욱 얼음길
+        }
+        for (const r of [-2, 2]) { for (let f = 5; f <= 6; f++) L.push([f, 6, r, B.GLASS]); for (let f = 7; f <= 11; f++) L.push([f, 12 - f, r, B.GLASS]); }
+        return L;
+      }
+    },
+    {
+      k: 'bounce', e: '🪀', n: '통통 놀이터', s: '통통 → 나무 마루 → 통통 → 금 꼭대기!', b: B.BOUNCE, make() {
+        const L = [];
+        for (let r = -1; r <= 1; r++) {
+          for (let f = 0; f <= 2; f++) L.push([f, 0, r, B.BOUNCE]);
+          for (let f = 5; f <= 7; f++) fillUnder(L, f, 3, r, B.PLANK, B.LOG);
+          for (let f = 8; f <= 10; f++) fillUnder(L, f, 3, r, B.BOUNCE, B.LOG);
+          for (let f = 13; f <= 15; f++) fillUnder(L, f, 6, r, B.GOLD, B.BRICK);
+        }
+        L.push([14, 7, 0, B.CRYSTAL]);
+        return L;
+      }
+    },
+    {
+      k: 'course', e: '🏁', n: '점프 코스', s: '출발 깃발 → 징검돌 폴짝 → 도착 깃발 (시계가 재 줘요)', b: B.START, make() {
+        const L = [], stones = [[2, 0], [4, 1], [6, 1], [8, 2], [10, 1], [12, 0]];
+        for (let r = -1; r <= 1; r++) {
+          L.push([0, 0, r, B.START]);
+          for (const [f, h] of stones) fillUnder(L, f, h, r, h === 2 ? B.GOLD : B.COBBLE, B.COBBLE);
+          L.push([14, 0, r, B.FINISH]);
+        }
+        return L;
+      }
+    },
+    {
+      k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
+        const L = [];
+        for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
+        return L;
+      }
+    }];
+  STAMPS.forEach(s => { s.cells = s.make(); });
+  Pl.STAMPS = STAMPS;
+
+  // 바라보는 쪽(동서남북 중 가까운 쪽)
+  function facing() {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    return Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  }
+  // 도장 찍을 자리: 바라보는 블록 윗면(또는 옆면) 바로 앞 빈 칸
+  function where(t) {
+    if (!t) return null;
+    const [fx, fz] = facing();
+    return { x: t.x + t.n[0], y: t.y + t.n[1], z: t.z + t.n[2], fx, fz };
+  }
+  function cellsAt(st, o) {
+    const rx = -o.fz, rz = o.fx, out = [];
+    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b]);
+    return out;
+  }
+  const empty = (x, y, z) => { const v = W.get(x, y, z); return v === 0 || v === B.WATER; };
+  const free = (x, y, z) => W.inB(x, y, z) && empty(x, y, z) && !P.overlaps(x, y, z);
+
+  // ---------- 미리보기 (어디에 생기는지 투명 상자로) ----------
+  function ensureGhost() {
+    if (ghost) return;
+    const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false });
+    ghost = new THREE.InstancedMesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), m, MAXC);
+    ghost.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    ghost.setColorAt(0, new THREE.Color(0xffffff));
+    ghost.frustumCulled = false; ghost.renderOrder = 5; ghost.visible = false;
+    G.scene.add(ghost);
+  }
+  const tmp = new THREE.Object3D(), cOk = new THREE.Color(0x5dff8a), cNo = new THREE.Color(0xff6b5a);
+  function showGhost(o) {
+    ensureGhost();
+    const key = cur.k + ':' + o.x + ',' + o.y + ',' + o.z + ':' + o.fx + ',' + o.fz;
+    ghost.visible = true;
+    if (key === gKey) return;
+    gKey = key;
+    const cs = cellsAt(cur, o); let n = 0;
+    for (const [x, y, z] of cs) {
+      if (n >= MAXC || !W.inB(x, y, z)) continue;
+      tmp.position.set(x + 0.5, y + 0.5, z + 0.5); tmp.updateMatrix();
+      ghost.setMatrixAt(n, tmp.matrix); ghost.setColorAt(n, free(x, y, z) ? cOk : cNo); n++;
+    }
+    ghost.count = n; ghost.instanceMatrix.needsUpdate = true; if (ghost.instanceColor) ghost.instanceColor.needsUpdate = true;
+  }
+  const hideGhost = () => { if (ghost) ghost.visible = false; gKey = ''; };
+
+  // ---------- 고르기 창 · 도장 모드 ----------
+  function renderBox() {
+    $('stampList').innerHTML = STAMPS.map((s, i) => {
+      const t = W.INFO[s.b].t[1];
+      return `<button class="card" data-st="${i}"><span class="ic"><i class="sw" style="--c:${t % 16};--r:${Math.floor(t / 16)}"></i></span><b>${s.e} ${s.n}</b><small>${s.s}</small><em>고르기</em></button>`;
+    }).join('');
+  }
+  Pl.open = function () {
+    if (mode !== 'creative') return;
+    renderBox(); $('stampBox').hidden = false;
+    if (document.exitPointerLock) document.exitPointerLock();
+  };
+  function start(i) {
+    cur = STAMPS[i]; $('stampBox').hidden = true;
+    G.ui && G.ui.stopBuild && G.ui.stopBuild();
+    $('stampBar').hidden = false;
+    $('stampTxt').textContent = cur.e + ' ' + cur.n + ': 땅을 보고 [놓기] · 내가 보는 쪽으로 생겨요';
+    G.toastOnce('stamphelp', '🏗 초록 상자 자리에 생겨요. 빨간 칸은 막혀 있어서 비워 두고 찍어요', 30);
+  }
+  Pl.stampStop = function () { cur = null; hideGhost(); const b = $('stampBar'); if (b) b.hidden = true; };
+  Pl.stampOn = () => !!cur && mode === 'creative';
+  Pl.stampPlace = function (t) {
+    if (!cur) return false;
+    if (G.ui && G.ui.isCity()) { G.toast('도시 보기를 끄고 찍어요'); return true; }
+    if (cd > 0) { G.toastOnce('stampcd', '🏗 도장 쉬는 중… ' + Math.ceil(cd) + '초', 0.8); return true; }
+    const o = where(t);
+    if (!o) { G.toast('도장 찍을 땅을 바라봐요'); return true; }
+    let n = 0;
+    for (const [x, y, z, b] of cellsAt(cur, o)) {
+      if (!free(x, y, z)) continue;
+      W.setBlock(x, y, z, b); G.Net.edit(x, y, z, b); n++;
+    }
+    if (!n) { G.toast('여기는 꽉 차 있어요. 빈 곳을 바라봐요'); return true; }
+    cd = 2; gKey = '';
+    const c = cellsAt(cur, o), mid = c[c.length >> 1];
+    G.FX.pop(mid[0] + 0.5, mid[1] + 1, mid[2] + 0.5, 0xffe27a, 22, 3);
+    if (G.FX.sparkle) { const xs = c.map(v => v[0]), zs = c.map(v => v[2]); const x0 = Math.min(...xs), z0 = Math.min(...zs); G.FX.sparkle(x0, o.y, z0, Math.max(...xs) - x0 + 1, Math.max(...zs) - z0 + 1); }
+    G.Snd && G.Snd.stamp && G.Snd.stamp();
+    G.toast('🏗 쾅! ' + cur.e + ' ' + cur.n + ' 뿅! (블록 ' + n + '개)' + (G.Net.peerOnline(G.Net.other(who)) ? ' · ' + G.Net.name(G.Net.other(who)) + ' 화면에도 생겼어요' : ''));
+    G.ui && G.ui.queueSave && G.ui.queueSave();
+    return true;
+  };
+
+  $('stampList').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) start(+b.dataset.st); });
+  $('stampClose').addEventListener('click', () => { $('stampBox').hidden = true; });
+  $('stampCancel').addEventListener('click', () => Pl.stampStop());
+  $('bStamp').addEventListener('click', e => { e.stopPropagation(); if (cur) Pl.stampStop(); else Pl.open(); });
+
+  // ---------- 시작 · 매 프레임 ----------
+  Pl.init = function (w, m) { who = w; mode = m; Pl.stampStop(); const bx = $('stampBox'); if (bx) bx.hidden = true; };
+  Pl.update = function (dt, o) {
+    if (!mode) return;
+    if (cd > 0) cd = Math.max(0, cd - dt);
+    // 🧊 얼음 처음 밟으면 한 번 알려 줘요
+    if (P.onIce) G.toastOnce('iceon', '🧊 쭈욱~ 얼음이에요! [숙이기]를 하면 바로 멈춰요', 90);
+    if (!cur || mode !== 'creative' || o.cityView) { hideGhost(); return; }
+    const sp = where(G.ui && G.ui.target ? G.ui.target() : null);
+    if (sp) { spot = sp; showGhost(sp); } else { spot = null; hideGhost(); }
+    if (ghost && ghost.visible) ghost.material.opacity = 0.34 + Math.abs(Math.sin(o.time * 4)) * 0.14;
+  };
+  Pl._dbg = () => ({ cur: cur && cur.k, cd, spot, ghost: ghost ? ghost.count : 0 });
+})(window.G);

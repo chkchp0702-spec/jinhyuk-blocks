@@ -23,7 +23,7 @@
     armor: { n: '갑옷', max: 5, cost: l => 80 + l * 80, desc: '새 병사 체력 +25%' },
     age: { n: '시대', max: 4, cost: l => [0, 150, 350, 700][l] || 0, desc: '새로운 병사가 열려요' }};
   const AGES = ['', '나무 시대', '철 시대', '기사 시대', '마법 시대'];
-  const ORD = { charge: '돌격', advance: '전진', retreat: '후퇴' };
+  const ORD = { charge: '돌격', advance: '전진', retreat: '후퇴', hill: '언덕 차지' };
   const SIDE_COL = [0x2f6fd6, 0xd64a4a, 0x2fb36a], CASTLE_HP = 1500, COOP_HP = 2250, CAP = 40;
   const Wr = G.War = { UT, UP, AGES, ORD, on: false };
   let pvp = false, coop = false, host = true, myW = 0, hostSeen = 0, coopT0 = 0, mid = '', coopSeen = {}, stQ = {}, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
@@ -255,6 +255,7 @@
     for (const s of [0, 1]) { const r = G.Bld.plan('castle', castleX(s), W.SZ / 2 - 5); r.ops.forEach(o => W.setBlock(o[0], o[1], o[2], o[3])); }
     // 성 앞 깃발
     for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 3), z = Math.round(c.z) + 9, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
+    buildHill();
     reset(false);
     if (pvp) {
       G.Net.on('war/', 'war/+', (d, rest) => { if (rest.split('/')[1] !== G.Net.other(opts.who)) return; foeState(d); });
@@ -275,7 +276,7 @@
     shots.forEach(s => G.scene.remove(s.o)); shots = [];
     corpses.forEach(c => disposeUnit(c.u)); corpses = [];
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
-    fixN = 0; fixCd = 0; hitAt = [0, 0];
+    fixN = 0; fixCd = 0; hitAt = [0, 0]; hillOwner = -1; hillN = [0, 0]; hillT = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
@@ -349,6 +350,77 @@
     G.toast('🔨 뚝딱뚝딱! ' + (coop ? '우리' : '내') + ' 성 +' + FIX.hp + ' (남은 망치 ' + (FIX.max - fixN) + '번)');
   };
 
+  // ---------- ⛰ 깃발 언덕 (가운데) ----------
+  // 언덕 둘레 6칸 안에 병사가 더 많은 편이 깃발을 차지하고 1초에 돈 +2 (연합군이면 진혁이·진율이 지갑 둘 다)
+  // 병사는 [언덕] 명령을 받으면 언덕 위로 가서 지켜요. 같으면 아무도 못 가져요(하얀 깃발)
+  const HILL = { r: 6, coin: 2, top: 5.4 };
+  const hillC = () => ({ x: W.SX / 2, z: W.SZ / 2 });
+  let hillOwner = -1, hillN = [0, 0], hillT = 0, hillY = 13, hillG = null, hillFlag = null, hillRing = null, hillFlagM = null, hillRingM = null;
+  // 둘레보다 조금 높은 둥근 언덕 + 금 테두리 (모두 블록이라 형제 화면에도 똑같이 생겨요)
+  function buildHill() {
+    const h = hillC(), R2 = HILL.top + 0.6;
+    let top = 0;
+    for (let dx = -7; dx <= 7; dx++) for (let dz = -7; dz <= 7; dz++) if (Math.hypot(dx, dz) <= R2) top = Math.max(top, groundAt(h.x + dx, h.z + dz));
+    hillY = top + 1; // 언덕 위 서는 높이
+    // 바깥 한 칸 낮은 계단 (주인공이 폴짝 올라갈 수 있게)
+    for (let dx = -9; dx <= 9; dx++) for (let dz = -9; dz <= 9; dz++) {
+      const d = Math.hypot(dx + 0.5, dz + 0.5); if (d <= R2 || d > R2 + 1.8) continue;
+      const x = Math.floor(h.x + dx), z = Math.floor(h.z + dz);
+      for (let y = 1; y <= hillY - 2; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) W.setBlock(x, y, z, y === hillY - 2 ? W.B.GRASS : W.B.DIRT);
+    }
+    for (let dx = -7; dx <= 7; dx++) for (let dz = -7; dz <= 7; dz++) {
+      const d = Math.hypot(dx + 0.5, dz + 0.5); if (d > R2) continue;
+      const x = Math.floor(h.x + dx), z = Math.floor(h.z + dz);
+      for (let y = 1; y <= hillY - 1; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) W.setBlock(x, y, z, y === hillY - 1 ? (d > HILL.top - 0.9 ? W.B.GOLD : W.B.GRASS) : W.B.DIRT);
+      if (d > HILL.top - 0.9) W.setBlock(x, hillY - 1, z, W.B.GOLD);
+      for (let y = hillY; y < W.SY; y++) if (W.get(x, y, z)) W.setBlock(x, y, z, 0);
+    }
+    // 깃대·깃발·바닥 빛 고리 (블록이 아닌 장식)
+    if (hillG) G.scene.remove(hillG);
+    hillG = new THREE.Group(); hillG.position.set(h.x, hillY, h.z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.6, 8), new THREE.MeshLambertMaterial({ color: 0xf4f0e6 }));
+    pole.position.y = 2.3; hillG.add(pole);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf2c230 }));
+    knob.position.y = 4.68; hillG.add(knob);
+    hillFlagM = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const fg = new THREE.PlaneGeometry(1.6, 1.0, 6, 1); fg.translate(0.8, 0, 0);
+    hillFlag = new THREE.Mesh(fg, hillFlagM); hillFlag.position.y = 4.0; hillG.add(hillFlag);
+    hillRingM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+    hillRing = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 40), hillRingM); hillRing.rotation.x = -Math.PI / 2; hillRing.position.y = 0.04; hillG.add(hillRing);
+    G.scene.add(hillG);
+  }
+  function hillTick(dt, time) {
+    if (hillG) {
+      // 깃발 펄럭펄럭 (끝으로 갈수록 크게)
+      const p = hillFlag.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(time * 5 - x * 3) * 0.12 * x); }
+      p.needsUpdate = true;
+      hillRingM.opacity = 0.32 + Math.sin(time * 3) * 0.12;
+    }
+    hillT -= dt; if (hillT > 0) return; hillT = 0.5;
+    const h = hillC(); hillN = [0, 0];
+    for (const u of units) if (Math.hypot(u.x - h.x, u.z - h.z) <= HILL.r) hillN[u.side]++;
+    const o = hillN[0] === hillN[1] ? -1 : hillN[0] > hillN[1] ? 0 : 1;
+    if (o === hillOwner) return;
+    const was = hillOwner; hillOwner = o;
+    const col = o < 0 ? 0xffffff : SIDE_COL[o];
+    if (hillFlagM) { hillFlagM.color.setHex(col); hillRingM.color.setHex(col); }
+    if (ended) return;
+    if (o === me) { G.toastOnce('hill', '⛰ 언덕을 차지했어요! 깃발이 ' + (coop ? '우리' : '내') + ' 색 · 돈 +' + HILL.coin + '/초', 3); G.Snd && G.Snd.hill && G.Snd.hill(true); if (G.FX && G.FX.pop) G.FX.pop(h.x, hillY + 4.2, h.z, col, 16, 2.5); }
+    else if (o >= 0 && was === me) { G.toastOnce('hill', '⛰ 언덕을 빼앗겼어요! [언덕]을 눌러 되찾아요', 3); G.Snd && G.Snd.hill && G.Snd.hill(false); }
+    else if (o >= 0 && was < 0) G.toastOnce('hill', '⛰ ' + (pvp ? G.Net.name(G.Net.other(G.Net.me())) : '컴퓨터') + '가 언덕을 차지했어요! [언덕]으로 병사를 보내요', 3);
+  }
+  // 언덕 돈: 이 기기가 맡은 지갑만 (컴퓨터랑: 양쪽 / 형제 대결: 내 편 / 연합군 방장: 모두)
+  function hillPay(dt, duo) {
+    if (ended || hillOwner < 0) return;
+    const add = HILL.coin * dt;
+    if (coop) { if (!host) return; if (hillOwner === 1) S[1].coins += add; else for (const w of [0, 2]) if (w === myW || duo) S[w].coins += add; }
+    else if (pvp) { if (hillOwner === me) S[me].coins += add; }
+    else S[hillOwner].coins += add;
+  }
+  Wr.hillInfo = () => ({ owner: hillOwner, n: hillN.slice(), coin: HILL.coin, me });
+  Wr._hill = () => ({ c: hillC(), y: hillY });
+
   // ---------- 싸우기 ----------
   const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.w].lv.weapon);
   function hurt(u, d, by) {
@@ -406,6 +478,10 @@
     } else if (s.order === 'charge') {
       if (cd <= u.T.rng + 6.5) { stop = true; if (u.cd <= 0) { u.cd = u.T.cd; u.swing = 0.25; if (u.T.shot) shoot(u, ec.x, W.topSolid(ec.x | 0, ec.z | 0) + 3, ec.z, u.T.shot); hurtCastle(1 - u.side, dmgOf(u) * (u.T.siege || 1)); } }
       else { gx = ec.x; gz = ec.z; }
+    } else if (s.order === 'hill') {
+      // 언덕 위 둥글게 퍼져서 지켜요
+      const h = hillC(), a = u.ph * 1.05, rr = 1.2 + (u.ph % 1) * 2.4, hx = h.x + Math.cos(a) * rr, hz = h.z + Math.sin(a) * rr;
+      if (Math.hypot(hx - u.x, hz - u.z) < 0.7) stop = true; else { gx = hx; gz = hz; }
     } else {
       const lineX = s.order === 'advance' ? W.SX / 2 - dir * 14 : castleC(u.side).x + dir * 10;
       if (Math.abs(lineX - u.x) < 1.2) stop = true; else { gx = lineX; gz = u.z; }
@@ -456,7 +532,7 @@
     const open = UT.map((T, i) => i).filter(i => UT[i].age <= s.lv.age);
     const pick = open[Math.floor(Math.pow(Math.random(), 0.7) * open.length)];
     if (s.coins >= UT[pick].cost) Wr.make(foe, pick);
-    s.order = mine >= 6 + s.lv.age * 2 ? 'charge' : (mine < them * 0.6 && them > 3) ? 'retreat' : 'advance';
+    s.order = mine >= 6 + s.lv.age * 2 ? 'charge' : (mine < them * 0.6 && them > 3) ? 'retreat' : mine >= 4 ? 'hill' : 'advance';
   }
   // 형제 대결: 상대 기기가 보낸 병사 상태
   function foeState(d) {
@@ -543,14 +619,17 @@
     if (!Wr.on || !S.length) return;
     if (fixCd > 0) fixCd = Math.max(0, fixCd - dt);
     if (coop) coopTick(dt);
+    hillTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {
       const duo = G.Net.peerOnline(G.Net.other(G.Net.me()));
+      hillPay(dt, duo);
       for (const w of [0, 1, 2]) if (w === 1 || w === myW || duo) S[w].coins += (4 + 3 * S[w].lv.mine) * dt * (w === 1 ? 0.9 * (duo ? 1.5 : 1) : 1);
       ai(dt);
       for (const u of units.slice()) if (!u.remote && units.includes(u)) stepUnit(u, dt);
       castleDefense(0, dt); castleDefense(1, dt);
     } else if (!ended) {
+      hillPay(dt, false);
       for (const side of pvp ? [me] : [0, 1]) S[side].coins += (4 + 3 * S[side].lv.mine) * dt * (side === foe ? 0.9 : 1);
       if (!pvp) ai(dt);
       for (const u of units.slice()) if (!u.remote && units.includes(u)) stepUnit(u, dt);

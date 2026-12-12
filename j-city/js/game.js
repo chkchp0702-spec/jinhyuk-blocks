@@ -47,6 +47,7 @@
     if (m === 'war') { G.War.init({ pvp, coop, who: w }); const sp = G.War.spawnPoint(); P.spawn(sp.x, sp.z + (coop && w === 'jy' ? 3 : 0)); P.yaw = w === 'jy' && !coop ? Math.PI / 2 : -Math.PI / 2; }
     try { localStorage.setItem('jc-who', w); } catch (e) { }
     G.Fun.init(w, m);
+    G.Play && G.Play.init(w, m);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -193,7 +194,7 @@
   const cnt = i => infB(i) ? '∞' : inv[i] > 999 ? '999+' : inv[i];
   let sel = B.PLANK, barList = [];
   function renderBar() {
-    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.LIFT, B.START, B.FINISH, B.BOUNCE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.DOOR, B.BELL, B.LIFT]);
+    barList = mode === 'creative' ? PLACEABLE.concat([B.DOOR, B.BELL, B.LIFT, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[i] > 0 || infB(i) ? '' : ' empty'}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[sel] + '개');
@@ -249,6 +250,7 @@
   }
   function setBuild(b) {
     build = b; armed = null; ghostAt = null;
+    if (b && G.Play) G.Play.stampStop();
     $('buildBar').hidden = !b;
     if (b) $('buildTxt').textContent = b.demolish ? '철거: 건물을 ' + (cityView ? '눌러요' : '보고 [놓기]') : DEFS[b.type].n + ' 짓기: ' + (cityView ? '땅을 두 번 눌러요' : '땅을 보고 [놓기]');
   }
@@ -260,7 +262,7 @@
     { o: B.ROOF, n: 4, need: { [B.BRICK]: 2 } }, { o: B.HAY, n: 2, need: { [B.LEAF]: 2 } }, { o: B.METAL, n: 2, coin: 20, need: { [B.STONE]: 2 } },
     { o: B.GOLD, n: 1, coin: 30, need: {} }, { o: B.CRYSTAL, n: 1, coin: 50, need: {} }, { o: B.BOUNCE, n: 2, coin: 10, need: { [B.HAY]: 2 } },
     { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } },
-    { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }];
+    { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }, { o: B.ICE, n: 4, coin: 5, need: { [B.GLASS]: 1 } }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
@@ -342,6 +344,7 @@
       if (build.demolish) demolishAction(fpGhost.b); else tryBuild(build.type, fpGhost.x0, fpGhost.z0);
       return;
     }
+    if (G.Play && G.Play.stampOn()) { G.Play.stampPlace(target()); return; }
     const t = target(); if (!t) return;
     if (G.Fun.useBlock(t)) return; // 문 열기·닫기 / 초인종 딩동
     if (!infB(sel) && inv[sel] <= 0) { G.toast(INFO[sel].name + '이 없어요. 캐거나 [짓기 > 만들기]에서 만들어요'); return; }
@@ -352,11 +355,12 @@
     // 문은 두 칸 높이로 서요 (위가 비어 있으면)
     if (sel === B.DOOR && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, B.DOOR); G.Net.edit(x, y + 1, z, B.DOOR); }
     if (sel === B.LIFT) G.toastOnce('lifthelp', '🛗 승강기를 위층에도 똑같은 줄에 놓아요. 위에서 [점프]면 위층으로, [숙이기]면 아래층으로 쓩!', 60);
+    if (sel === B.ICE) G.toastOnce('icehelp', '🧊 얼음을 길게 깔아 봐요! 밟으면 쭈욱~ 미끄러지고, [숙이기]면 바로 멈춰요', 60);
     if (sel === B.DOOR || sel === B.BELL) G.toastOnce('doorhelp' + sel, sel === B.DOOR ? '🚪 문을 바라보고 [놓기]나 아래 단추를 누르면 열리고 닫혀요' : '🔔 초인종을 바라보고 누르면 딩동! 형제에게 알려 줘요', 60);
     renderBar(); queueSave();
   }
   const held = { dig: 0, place: 0 }, REPEAT = 0.28;
-  function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build ? 0 : REPEAT; place(); } }
+  function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build || (G.Play && G.Play.stampOn()) ? 0 : REPEAT; place(); } }
   const release = a => { held[a] = 0; };
 
   // ---------- 번개 ----------
@@ -423,7 +427,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -654,6 +658,7 @@
     if (mode) { const fx = cityView ? cvc.x : P.x, fz = cityView ? cvc.z : P.z; stream(fx, fz, cityView ? Math.min(9, Math.ceil(cvc.h / 14) + 3) : 6, started ? 2 : 6); }
     G.Net.update(dt);
     if (started) G.Fun.update(run ? dt : 0, { time, cityView, night: isK() && C.t >= DAY });
+    if (started && G.Play) G.Play.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);
@@ -748,13 +753,20 @@
   $('warUpBtn').addEventListener('click', e => { e.stopPropagation(); $('warUp').hidden = false; warUp(); });
   $('warUpClose').addEventListener('click', () => { $('warUp').hidden = true; });
   $('warUpList').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (!b) return; WR.upgrade(WR.myWallet(), b.dataset.up); warUp(); warPanel(); });
+  // ⛰ 깃발 언덕: 누가 차지했나요
+  function hillLine() {
+    const h = WR.hillInfo(), mine = h.owner === h.me, foeN = WR.pvp() ? G.Net.name(G.Net.other(who)) : '컴퓨터';
+    const t = h.owner < 0 ? (h.n[0] + h.n[1] ? '⛰ 언덕: 비겼어요 ' + h.n[h.me] + ' : ' + h.n[1 - h.me] : '⛰ 언덕: 아직 아무도 없어요 · [언덕]을 눌러요')
+      : mine ? '⛰ 언덕: ' + (WR.coop() ? '우리' : '내') + ' 편! +' + h.coin + '원/초 (' + h.n[h.me] + ' : ' + h.n[1 - h.me] + ')' : '⛰ 언덕: ' + foeN + ' 편 (' + h.n[h.me] + ' : ' + h.n[1 - h.me] + ')';
+    return `<small class="hill${h.owner >= 0 && !mine ? ' bad' : ''}">${t}</small>`;
+  }
   G.warHud = function () {
     const me = WR.mySide(), S = WR.S(), my = S[me], st = S[WR.myWallet()], en = S[1 - me], [c0, c1] = WR.counts();
     const bar = (hp, side) => `<i style="width:${Math.max(0, hp / WR.maxHp(side) * 100)}%"></i>`;
     $('warMe').innerHTML = `<span>${WR.coop() ? '우리 성' : '내 성'} ${Math.ceil(my.hp)}</span><div class="hb me">${bar(my.hp, me)}</div>`;
     $('warEn').innerHTML = `<span>${WR.pvp() ? G.Net.name(G.Net.other(who)) : '컴퓨터'} 성 ${Math.ceil(en.hp)}</span><div class="hb en">${bar(en.hp, 1 - me)}</div>`;
     const cnt = WR.coop() ? `내 병사 ${WR.myCount()} · 우리 편 ${c0} : ${c1}` : `병사 ${me ? c1 : c0} : ${me ? c0 : c1}`;
-    $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · ${cnt}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '') + (WR.coop() ? `<small class="wait">🤝 ${WR.coopInfo()}</small>` : '');
+    $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · ${cnt}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '') + (WR.coop() ? `<small class="wait">🤝 ${WR.coopInfo()}</small>` : '') + hillLine();
     warPanel();
     if (!$('warUp').hidden) warUp();
     // 🔨 성 고치기 단추 (컴퓨터랑·연합군만)
@@ -777,7 +789,7 @@
   $('warAgain').addEventListener('click', () => { WR.restart(); $('warEnd').hidden = true; });
 
   // 새 놀이(fun.js)가 쓰는 것들
-  G.ui = { renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who };
+  G.ui = { renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who, stopBuild: () => setBuild(null), target: () => target() };
 
   // ---------- 채팅 ----------
   const QUICK = ['안녕!', '이리 와!', '도와줘!', '최고야!', '같이 짓자', '공격해!', '후퇴!', 'ㅋㅋㅋ', '고마워', '잘 자'];
