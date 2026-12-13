@@ -364,7 +364,7 @@ window.G = window.G || {};
       mist.material.color.setRGB(Math.min(1, o.L + 0.1), Math.min(1, o.L + 0.12), Math.min(1, o.L + 0.18));
     } else for (const m of mists) m.on = false;
     // ❄ 눈 덮개: 눈이 오면 쌓이고, 그치면 천천히 녹아요
-    if (rain === 'snow') snowAmt = Math.min(1, snowAmt + dt / 22);
+    if (false && rain === 'snow') snowAmt = Math.min(1, snowAmt + dt / 22); // 눈은 없애요(사용자 12/13): 눈 덮개·눈사람도 안 생겨요
     else snowAmt = Math.max(0, snowAmt - dt / (rain === 'rain' ? 25 : 160));
     if (w.mode === 'war') snowAmt = 0;
     snow.visible = walk && snowAmt > 0.02;

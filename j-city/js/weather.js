@@ -46,6 +46,7 @@ window.G = window.G || {};
   // 시험·놀이용: G.Weather.force('rain' | 'snow' | 'rainbow' | '')
   WX.force = function (k) {
     if (k === 'rainbow') { WX.kind = ''; left = 0; bowT = 40; WX.rainbow = 1; return; }
+    if (k === 'snow') k = 'rain'; // 눈은 없애요(사용자 12/13)
     WX.kind = k || ''; left = k ? 50 : 0; storm = false; if (k) { lastKind = k; WX.dark = 1; }
   };
 
@@ -53,10 +54,10 @@ window.G = window.G || {};
 
   WX.update = function (dt, o) {
     const cam = o.cam, cp = cam.position;
-    // 날씨 정하기: 맑음 2~5분 → 비(가끔 천둥) 또는 눈 35~55초
+    // 날씨 정하기: 맑음 2~5분 → 비(가끔 천둥) 35~55초 (눈은 없음)
     if (o.on) {
       if (WX.kind) { left -= dt; if (left <= 0) { if (WX.kind === 'rain' && o.L > 0.8) bowT = 45; WX.kind = ''; wait = 120 + Math.random() * 180; } }
-      else { wait -= dt; if (wait <= 0) { WX.kind = Math.random() < 0.3 ? 'snow' : 'rain'; lastKind = WX.kind; storm = WX.kind === 'rain' && Math.random() < 0.35; left = 35 + Math.random() * 20; thunderT = 4 + Math.random() * 6; } }
+      else { wait -= dt; if (wait <= 0) { WX.kind = 'rain'; /* 눈은 없애요(사용자 12/13) */ lastKind = WX.kind; storm = WX.kind === 'rain' && Math.random() < 0.35; left = 35 + Math.random() * 20; thunderT = 4 + Math.random() * 6; } }
     } else if (WX.kind && !o.on) { WX.kind = ''; }
     const target = WX.kind ? (WX.kind === 'snow' ? 0.55 : storm ? 1 : 0.8) : 0;
     WX.dark += (target - WX.dark) * Math.min(1, dt * 0.6);
