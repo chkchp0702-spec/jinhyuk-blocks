@@ -13,6 +13,7 @@ window.G = window.G || {};
   Cr._dbg = () => ({ bees: bees.filter(b => b.on).length, b0: bees.filter(b => b.on).map(b => [b.x, b.y, b.z])[0], flowers: flowers.length, dol: dols.map(d => d.t), snowAmt, snowN: snow ? snow.count : 0, mist: mist ? [mist.visible, mist.material.opacity] : 0, wake: wake ? [wake.visible, wake.count] : 0 });
   Cr._snow = v => { snowAmt = v; };
   Cr._jump = () => { dolT = 0; };
+  Cr.snowAmt = () => snowAmt; // 눈사람(blossom.js)이 읽어요
 
   const W = () => G.W;
   // nature.js 와 같은 해시(꽃 자리를 똑같이 찾으려고)
@@ -228,6 +229,7 @@ window.G = window.G || {};
     return null;
   }
   function splash(x, y, z, n) {
+    if (Cr.onSplash) Cr.onSplash(x, y, z, n); // 물보라 무지개(blossom.js)
     for (let i = 0, made = 0; i < NSPL && made < n; i++) {
       const s = sps[i]; if (s.life > 0) continue;
       const a = Math.random() * 6.28, r = 0.6 + Math.random() * 1.6;
