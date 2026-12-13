@@ -164,7 +164,7 @@ window.G = window.G || {};
   }
   let wf = -1;
   G.waterTick = function (time) {
-    const f = Math.floor(time * 6) % 8;
+    const f = ((Math.floor(time * 6) % 8) + 8) % 8 || 0; // 시작 직후 시간이 살짝 음수일 때도 안전하게
     if (f === wf) return; wf = f;
     g.putImageData(WF[f], (18 % 16) * 16, 16); tex.needsUpdate = true;
   };
