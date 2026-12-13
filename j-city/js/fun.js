@@ -234,7 +234,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52, 54, 55]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -661,6 +661,7 @@
     if (v === B.BELL) { ringBell(t); return true; }
     if (v === B.BUTTON) { pressButton(t); return true; }
     if (G.Brain && (v === B.QUIZ || v === B.POT)) return G.Brain.useBlock(t, v);
+    if (G.Twin && (v === B.TWIN || W.isTank(v))) return G.Twin.useBlock(t, v);
     return false;
   };
   F.onDing = function (d) {
@@ -680,13 +681,13 @@
       useT = 0.15; useHit = null;
       const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
       const h = W.raycast(P.eye(), d, 6), v = h && W.get(h.x, h.y, h.z);
-      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON || v === B.QUIZ || v === B.POT)) useHit = h;
+      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON || v === B.QUIZ || v === B.POT || v === B.TWIN || W.isTank(v))) useHit = h;
     }
     if (!useHit) { b.hidden = true; return; }
     const v = W.get(useHit.x, useHit.y, useHit.z);
-    const text = v === B.QUIZ ? (W.isOpenSecret(useHit.x, useHit.y, useHit.z) ? '' : '🧮 문제 풀기') : v === B.POT ? '🍳 요리하기' : v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
+    const text = v === B.TWIN ? '🤝 같이 꾹!' : v === B.TANK ? '🐠 물고기 넣기' : W.isTank(v) ? '🐠 먹이 주기' : v === B.QUIZ ? (W.isOpenSecret(useHit.x, useHit.y, useHit.z) ? '' : '🧮 문제 풀기') : v === B.POT ? '🍳 요리하기' : v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
     if (!text) { b.hidden = true; return; }
-    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : v === B.QUIZ ? 'quiz' : v === B.POT ? 'pot' : ''; b.dataset.t = text; }
+    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : v === B.QUIZ ? 'quiz' : v === B.POT ? 'pot' : v === B.TWIN ? 'twin' : W.isTank(v) ? 'tank' : ''; b.dataset.t = text; }
     b.hidden = false; $('bFish').hidden = true;
   }
   $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });
@@ -719,6 +720,7 @@
     return false;
   }
   F.someoneIn = someoneIn;
+  F.openSecretAround = openAround;
   function secTick(dt) {
     btnCd = Math.max(0, btnCd - dt); secSoundT -= dt;
     if (!secOpen.size) return;

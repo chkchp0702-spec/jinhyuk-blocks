@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */ };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -30,9 +30,13 @@ window.G = window.G || {};
     // 🌈 색 블록 10가지
     ...['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'].map((n, i) => ({ name: n + ' 색 블록', t: [41 + i, 41 + i, 41 + i], color: i })),
     // 🧮 수수께끼 문(문제를 맞히면 5초 열려요) · 🍳 요리 냄비 · 🌀 미로 울타리(미로 도장)
-    { name: '수수께끼 문', t: [8, 51, 8] }, { name: '요리 냄비', t: [52, 53, 53] }, { name: '미로 울타리', t: [54, 54, 54] }];
+    { name: '수수께끼 문', t: [8, 51, 8] }, { name: '요리 냄비', t: [52, 53, 53] }, { name: '미로 울타리', t: [54, 54, 54] },
+    // 🤝 쌍둥이 단추(형제가 5초 안에 같이 눌러야 비밀 벽이 열려요) · 🐠 수족관(빈 수족관 + 물고기 든 수족관 20칸 — 물고기 번호가 블록 값에 들어 있어서 저장·함께하기가 그대로 돼요)
+    { name: '쌍둥이 단추', t: [55, 55, 55] }, { name: '수족관', t: [56, 56, 56] },
+    ...Array.from({ length: 20 }, (_, i) => ({ name: '물고기 수족관', t: [56, 56, 56], fish: i }))];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
+  const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요
 
   let data = new Uint8Array(SX * SY * SZ);
   let edits = {};
@@ -51,7 +55,7 @@ window.G = window.G || {};
   }
   // 그릴 때·바라볼 때 보이는 블록 (열린 비밀 벽은 빈칸처럼)
   const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return (v === B.SECRET || v === B.QUIZ) && isOpenSec(i) ? 0 : v; };
-  const opaque = (x, y, z) => { const v = look(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN ? 1 : 0; };
+  const opaque = (x, y, z) => { const v = look(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !isTank(v) ? 1 : 0; };
   function setSecret(x, y, z, open) {
     if (!inB(x, y, z) || (data[id(x, y, z)] !== B.SECRET && data[id(x, y, z)] !== B.QUIZ)) return false;
     const i = id(x, y, z); if (open === secOpen.has(i)) return false;
@@ -251,13 +255,14 @@ window.G = window.G || {};
       if (!t || ((t === B.SECRET || t === B.QUIZ) && isOpenSec(id(x, y, z)))) continue;
       const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
       if (t === B.DOOR_OPEN) { openDoor(S, x, y, z); continue; }
+      if (isTank(t)) continue;
       const doorTop = t === B.DOOR && isDoor(get(x, y - 1, z));
       for (const f of FACES) {
         const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2];
         if (ny < 0) continue;
         const nb = look(nx, ny, nz);
         if (water) { if (nb) continue; }
-        else if (nb && nb !== B.WATER && nb !== B.DOOR_OPEN && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
+        else if (nb && nb !== B.WATER && nb !== B.DOOR_OPEN && !isTank(nb) && !(nb === B.LEAF && t !== B.LEAF) && !(nb === B.GLASS && t !== B.GLASS)) continue;
         const [u0, u1, vb, vt] = UVS[doorTop && !f.d[1] ? 32 : inf.t[f.d[1] > 0 ? 0 : f.d[1] < 0 ? 2 : 1]];
         const sh = f.s * (0.94 + 0.06 * hash(x, y, z));
         const ao = [1, 1, 1, 1];
@@ -311,5 +316,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, isTank, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
 })(window.G);

@@ -128,6 +128,27 @@ window.G = window.G || {};
   // 🌀 미로 울타리: 빽빽한 진초록 잎 (나뭇잎보다 진하고 촘촘)
   T(54, p => each((x, y) => { const r = rnd(), e = x === 0 || y === 0 || x === 15 || y === 15; p(x, y, 0x2e7d32, (r < .18 ? -.4 : r > .86 ? .28 : (r - .5) * .2) + (e ? -.15 : 0)); }));
 
+  // 🤝 쌍둥이 단추: 돌 판 위에 파랑·분홍 단추 두 개 (진혁이·진율이 색)
+  T(55, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15;
+    const b1 = Math.hypot(x - 4.5, y - 7.5), b2 = Math.hypot(x - 11, y - 7.5);
+    if (b1 < 3.2) p(x, y, 0x3a8fe8, (x + y < 11) ? .3 : (b1 > 2.4 ? -.25 : 0));
+    else if (b2 < 3.2) p(x, y, 0xff6fa8, (x + y < 17) ? .3 : (b2 > 2.4 ? -.25 : 0));
+    else if (y >= 13 && y <= 14 && x >= 6 && x <= 9) p(x, y, 0xffd84d, 0); // 가운데 노란 줄(같이!)
+    else p(x, y, 0x8a8a8f, (e ? -.3 : 0) + (rnd() - .5) * .12);
+  }));
+  // 🐠 수족관(블록 줄 그림): 유리 테두리 · 파란 물 · 주황 물고기 · 모래 바닥
+  const FM = ['..XX...', '.XXXX.X', 'XXOXXXX', '.XXXX.X', '..XX...'];
+  T(56, p => each((x, y) => {
+    const e = x === 0 || y === 0 || x === 15 || y === 15;
+    if (e) { p(x, y, 0xdff4ff, .1); return; }
+    if (y >= 12) { p(x, y, 0xe3cf7f, (rnd() - .5) * .2); return; }
+    const fx = x - 4, fy = y - 5, f = fx >= 0 && fx < 7 && fy >= 0 && fy < 5 && FM[fy][fx] !== '.';
+    if (f) { p(x, y, FM[fy][fx] === 'O' ? 0x111111 : 0xff8a2a, 0); return; }
+    const bub = (x === 12 && (y === 3 || y === 6)) || (x === 13 && y === 9);
+    p(x, y, bub ? 0xffffff : 0x58b6ea, bub ? 0 : (y < 3 ? .18 : 0) + (x + y === 10 ? .15 : 0));
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
