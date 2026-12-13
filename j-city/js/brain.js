@@ -2,7 +2,7 @@
 // 🧮 수수께끼 문(왕국·창조): 바라보고 누르면 문제 창! 보기 3개 중 맞히면 문이 5초 동안 스르륵 열려요.
 //    난이도는 '푸는 사람이' 골라요(🐣 쉬움 · 🐥 보통 · 🦅 어려움). 틀려도 벌 없이 새 문제. 형제 화면에도 같이 열려요(신호 'qz')
 //    왕국에서 형제가 만든 수수께끼 문도 문제만 맞히면 지나갈 수 있어요(블록은 그대로라 형제 보호 규칙 그대로)
-// 🍳 요리 냄비(왕국·창조): 잡은 물고기로 요리 4가지 → 먹으면 30초 마법. 형제 화면에도 내 모습이 바뀌어 보여요(신호 'mg')
+// 🍳 요리 냄비(왕국·창조): 물고기 12종·밀짚·나뭇잎·수정·루비·식량으로 요리 12가지 → 먹으면 30초 마법. 형제 화면에도 내 모습이 바뀌어 보여요(신호 'mg')
 //    🐟 붕어빵 = 꼬마(1칸 구멍으로 쏙) · 🐡 복어 찜 = 몸이 빵빵(쿵쿵) · 🥤 열대어 주스 = 물 위 걷기 · 🍛 황금 덮밥 = 금빛 반짝 + 하트 꽉
 //    요리는 선물 상자로 형제에게 보낼 수도 있어요(열면 바로 냠냠)
 // ⭐ 칭찬 스티커(왕국): 형제 건물을 바라보고 [⭐ 칭찬] → 최고!·멋져!·예뻐! 스티커가 건물 위에 둥둥.
@@ -131,36 +131,56 @@ window.G = window.G || {};
   $('quizClose').addEventListener('click', e => { e.stopPropagation(); closeQuiz(); });
 
   // ======================= 🍳 요리 냄비 · 30초 마법 =======================
-  // fish: 낚시 도감 번호(붕어 0 · 복어 4 · 파랑 열대어 6 · 황금 잉어 7)
+  // 재료: f = 물고기 번호(fun.js FISH) · b = 블록(가방) · food = 식량. 번호 순서는 선물·형제 신호와 같아야 해서 뒤에만 붙여요
   const DISH = [
-    { e: '🐟', n: '붕어빵', fish: 0, gold: 0, m: '꼬마가 돼요! 1칸 구멍으로 쏙', mn: '꼬마' },
-    { e: '🐡', n: '복어 찜', fish: 4, gold: 0, m: '몸이 빵빵! 쿵쿵 걸어요', mn: '빵빵' },
-    { e: '🥤', n: '열대어 주스', fish: 6, gold: 0, m: '물 위를 걸어요', mn: '물 위 걷기' },
-    { e: '🍛', n: '황금 덮밥', fish: 7, gold: 1, m: '몸이 금빛 반짝 + 하트 꽉', mn: '금빛 반짝' }];
+    { e: '🐟', n: '붕어빵', need: [{ f: 0 }], m: '꼬마가 돼요! 1칸 구멍으로 쏙', mn: '꼬마' },
+    { e: '🐡', n: '복어 찜', need: [{ f: 4 }], m: '몸이 빵빵! 쿵쿵 걸어요', mn: '빵빵' },
+    { e: '🥤', n: '열대어 주스', need: [{ f: 6 }], m: '물 위를 걸어요', mn: '물 위 걷기' },
+    { e: '🍛', n: '황금 덮밥', need: [{ f: 7 }, { b: B.GOLD }], m: '몸이 금빛 반짝 + 하트 꽉', mn: '금빛 반짝' },
+    { e: '🍤', n: '새우튀김', need: [{ f: 8, n: 2 }, { b: B.HAY }], m: '번개 다리! 엄청 빨리 달려요', mn: '번개 다리' },
+    { e: '🍙', n: '연어 주먹밥', need: [{ f: 3 }, { food: 2 }], m: '캥거루처럼 높이 점프!', mn: '캥거루 점프' },
+    { e: '🦑', n: '오징어 구이', need: [{ f: 9 }, { b: B.LEAF }], m: '걷는 길마다 무지개 발자국', mn: '무지개 발자국' },
+    { e: '🍲', n: '해물탕', need: [{ f: 10 }, { f: 11 }, { f: 8 }], m: '하트 꽉 + 하트가 퐁퐁', mn: '하트 퐁퐁' },
+    { e: '🍣', n: '무지개 초밥', need: [{ f: 5 }, { b: B.HAY }, { b: B.CRYSTAL }], m: '몸에서 비눗방울이 몽글몽글', mn: '비눗방울' },
+    { e: '🌶️', n: '매운 메기탕', need: [{ f: 2 }, { b: B.RUBY }], m: '후~ 입에서 불꽃이 화르륵!', mn: '불꽃 입김' },
+    { e: '🧁', n: '금붕어 컵케이크', need: [{ f: 1 }, { b: B.HAY }, { food: 1 }], m: '풍선처럼 둥실둥실 천천히 떨어져요', mn: '둥실 풍선' },
+    { e: '🍔', n: '꽃게 버거', need: [{ f: 11 }, { food: 1 }, { b: B.LEAF }], m: '거인이 돼요! 쿵쾅쿵쾅', mn: '거인' }];
+  Br.DISH = DISH; Br.dishN = DISH.length;
   const MAGIC = 30;
   let mg = null, potAt = null, stepAcc = 0, fxT = 0, smallWait = false;
   const peerMg = {};
   Br.dishName = i => { const d = DISH[i] || DISH[0]; return d.e + ' ' + d.n; };
-  const fishName = i => (G.Fun.FISH && G.Fun.FISH[i] ? G.Fun.FISH[i].n : '물고기');
-  const hasGold = () => G.inf() || (G.inv[B.GOLD] | 0) > 0;
-  const canMake = d => G.Fun.fishHave(d.fish) > 0 && (!d.gold || hasGold());
+  const fishOf = i => (G.Fun.FISH && G.Fun.FISH[i]) || { n: '물고기', e: '🐟' };
+  const BN = { [B.GOLD]: '🪙 금', [B.HAY]: '🌾 밀짚', [B.LEAF]: '🌿 나뭇잎', [B.CRYSTAL]: '💎 수정', [B.RUBY]: '🔴 루비' };
+  const cnt = r => r.n || 1;
+  const have = r => r.f != null ? G.Fun.fishHave(r.f) : r.food ? (mode === 'kingdom' ? Math.floor(G.City.food) : Infinity) : G.inf() ? Infinity : (G.inv[r.b] | 0);
+  const label = r => r.f != null ? fishOf(r.f).e + ' ' + fishOf(r.f).n : r.food ? '🍞 식량' : (BN[r.b] || (W.INFO[r.b] && W.INFO[r.b].name) || '재료');
+  // 같은 물고기를 두 번 쓰는 요리도 있어서 모아서 세요
+  function needSum(d) { const m = new Map(); for (const r of d.need) { const k = r.f != null ? 'f' + r.f : r.food ? 'food' : 'b' + r.b; const o = m.get(k) || Object.assign({}, r, { n: 0 }); o.n += cnt(r); m.set(k, o); } return [...m.values()]; }
+  const canMake = d => needSum(d).every(r => have(r) >= r.n);
+  Br.canMake = i => canMake(DISH[i]);
+  Br.usesFish = f => DISH.filter(d => d.need.some(r => r.f === f));
   function renderCook() {
     const o = other();
     $('cookList').innerHTML = DISH.map((d, i) => {
-      const fh = G.Fun.fishHave(d.fish), ok = canMake(d);
-      const need = `${fishName(d.fish)} 1마리 <i class="${fh ? '' : 'no'}">(가진 것 ${fh})</i>` + (d.gold ? ` + 금 1 <i class="${hasGold() ? '' : 'no'}">(${G.inf() ? '무한' : '가진 것 ' + (G.inv[B.GOLD] | 0)})</i>` : '');
+      const ok = canMake(d);
+      const need = needSum(d).map(r => { const h = have(r); return `${label(r)}${r.n > 1 ? ' ×' + r.n : ''} <i class="${h >= r.n ? '' : 'no'}">(${h === Infinity ? '무한' : h})</i>`; }).join(' + ');
       return `<div class="card ck${ok ? '' : ' lack'}"><b>${d.e} ${d.n}</b><small>${d.m}</small><small class="need">${need}</small>
         <span class="cb"><button data-eat="${i}" ${ok ? '' : 'disabled'}>냠냠 먹기</button><button data-give="${i}" ${ok ? '' : 'disabled'}>${name(o)}에게 🎁</button></span></div>`;
     }).join('');
-    const any = DISH.some(canMake);
-    $('cookTip').textContent = any ? '먹으면 30초 동안 마법! ' + name(o) + ' 화면에도 보여요' : '물고기가 없어요. 물을 바라보면 [🎣 낚시]가 나와요! (붕어·복어·파랑 열대어·황금 잉어)';
+    const n = DISH.filter(canMake).length;
+    $('cookTip').textContent = n ? `지금 만들 수 있는 요리 ${n}가지! 먹으면 30초 동안 마법 · ${name(o)} 화면에도 보여요` : '재료가 모자라요. 물을 바라보면 [🎣 낚시]! 밀짚·나뭇잎·수정·루비·식량도 재료예요';
   }
   function openCook(t) { potAt = { x: t.x, y: t.y, z: t.z }; renderCook(); $('cookBox').hidden = false; noLock(); snd('click'); }
   const closeCook = () => { potAt = null; $('cookBox').hidden = true; };
   function pay(d) {
     if (!canMake(d)) { G.toast(d.n + ' 재료가 모자라요'); return false; }
-    if (d.gold && !G.inf()) G.inv[B.GOLD]--;
-    G.Fun.fishUse(d.fish, 1);
+    for (const r of needSum(d)) {
+      if (r.f != null) G.Fun.fishUse(r.f, r.n);
+      else if (r.food) { if (mode === 'kingdom') G.City.food -= r.n; }
+      else if (!G.inf()) G.inv[r.b] -= r.n;
+    }
+    G.ui.updateHud();
     G.ui.renderBar(); G.ui.queueSave();
     return true;
   }
@@ -196,15 +216,19 @@ window.G = window.G || {};
       while (k < 12 && W.get(x, y, z) === B.WATER) { y++; k++; }
       if (k && !P.hit(P.x, y, P.z)) { P.y = y; P.vy = 0; }
     }
-    if (i === 3) { P.hp = P.maxHp; G.ui.updateHud(); G.FX.fireworks(P.x, P.y + 3, P.z, 4); }
-    G.FX.pop(P.x, P.y + 1.2, P.z, i === 3 ? 0xffd84d : i === 2 ? 0x7fd3f0 : i === 1 ? 0xffe7a8 : 0xff9ad5, 24, 2.4);
+    if (i === 3 || i === 7) { P.hp = P.maxHp; G.ui.updateHud(); G.FX.fireworks(P.x, P.y + 3, P.z, 4); }
+    if (i === 4) P.speedMul = 1.7;
+    if (i === 5) P.jumpMul = 1.5;
+    if (i === 10) P.floaty = true;
+    if (i === 11) P.jumpMul = 1.2;
+    G.FX.pop(P.x, P.y + 1.2, P.z, FXC[i] || 0xff9ad5, 24, 2.4);
     G.toast(`${d.e} 냠냠! ${d.n}` + (from ? `(${name(from)}의 선물)` : '') + ` — ${d.m} (30초)`);
     if (G.Net.peerOnline(other())) G.Net.pub('mg/' + who, { from: who, k: i, t: MAGIC }, false);
   };
   function endMagic(silent) {
     if (!mg) return;
     const k = mg.k; mg = null; smallWait = false;
-    P.small = false; P.waterWalk = false;
+    P.small = false; P.waterWalk = false; P.speedMul = 1; P.jumpMul = 1; P.floaty = false;
     if (G.meModel) G.meModel.scale.setScalar(1);
     if (!silent) { G.toast('✨ 마법이 끝났어요! 냄비에서 또 만들어 봐요'); if (G.Net.peerOnline(other())) G.Net.pub('mg/' + who, { from: who, k: -1, t: 0 }, false); }
     void k;
@@ -213,11 +237,26 @@ window.G = window.G || {};
     if (!d || d.from === who || !G.Net.peerOnline(d.from) || !once(d)) return;
     const k = d.k | 0;
     if (k < 0) { delete peerMg[d.from]; return; }
-    peerMg[d.from] = { k: Math.max(0, Math.min(3, k)), t: Math.min(MAGIC + 2, +d.t || MAGIC) };
+    peerMg[d.from] = { k: Math.max(0, Math.min(DISH.length - 1, k)), t: Math.min(MAGIC + 2, +d.t || MAGIC) };
     const p = G.Net.peers[d.from];
-    if (p && p.mesh && p.mesh.visible && Math.hypot(p.x - P.x, p.z - P.z) < 30) G.toastOnce('mgby', DISH[k].e + ' ' + name(d.from) + '가 ' + DISH[k].n + '을 먹었어요! ' + DISH[k].mn + ' 마법!', 3);
+    if (p && p.mesh && p.mesh.visible && Math.hypot(p.x - P.x, p.z - P.z) < 30) { const dd = DISH[peerMg[d.from].k]; G.toastOnce('mgby', dd.e + ' ' + name(d.from) + '가 ' + dd.n + '을 먹었어요! ' + dd.mn + ' 마법!', 3); }
   }
-  const SCALE = [0.55, 1.6, 1, 1];
+  const SCALE = [0.55, 1.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.85];
+  // 마법 반짝이 색 (요리 번호 순서)
+  const FXC = [0xff9ad5, 0xffe7a8, 0x7fd3f0, 0xffd84d, 0xfff07a, 0x9cff8a, 0xffffff, 0xff6fa8, 0xbfe6ff, 0xff6a1a, 0xffffff, 0xc8b08a];
+  // 마법 효과 한 번 (나 · 형제 모두): x,y,z = 발 위치, yaw = 바라보는 쪽, air = 공중인지, moving = 걷는 중인지
+  let hue = 0;
+  function magicFx(k, x, y, z, yaw, air, moving) {
+    const r = (a) => (Math.random() - 0.5) * a;
+    if (k === 3) G.FX.pop(x + r(1.2), y + 0.3 + Math.random() * 1.6, z + r(1.2), 0xffd84d, 3, 0.8);
+    else if (k === 4 && moving && !air) G.FX.pop(x + Math.sin(yaw) * 0.5, y + 0.1, z + Math.cos(yaw) * 0.5, 0xfff07a, 4, 1.0);
+    else if (k === 5) G.FX.pop(x + r(0.8), y + 0.1, z + r(0.8), 0x9cff8a, 3, 0.9);
+    else if (k === 6 && moving && !air) { hue = (hue + 0.09) % 1; G.FX.pop(x, y + 0.08, z, new THREE.Color().setHSL(hue, 0.9, 0.6).getHex(), 5, 0.8); }
+    else if (k === 7) G.FX.pop(x + r(1.4), y + 0.5 + Math.random() * 1.8, z + r(1.4), 0xff6fa8, 3, 1.0);
+    else if (k === 8) G.FX.pop(x + r(1.6), y + 0.6 + Math.random() * 1.8, z + r(1.6), 0xbfe6ff, 4, 0.7);
+    else if (k === 9) G.FX.pop(x - Math.sin(yaw) * 0.9, y + 1.4, z - Math.cos(yaw) * 0.9, Math.random() < 0.5 ? 0xff6a1a : 0xffc23a, 7, 1.8);
+    else if (k === 10 && air) G.FX.pop(x + r(0.6), y - 0.1, z + r(0.6), 0xffffff, 3, 0.7);
+  }
   function magicTick(dt) {
     fxT -= dt;
     const fxNow = fxT <= 0; if (fxNow) fxT = 0.22;
@@ -236,12 +275,12 @@ window.G = window.G || {};
       if (badge.dataset.t !== txt) { badge.innerHTML = txt; badge.dataset.t = txt; }
       badge.hidden = false;
       if (G.meModel) G.meModel.scale.setScalar(SCALE[mg.k]);
-      if (mg.k === 1 && P.ground) { // 빵빵: 걸음마다 쿵
+      if ((mg.k === 1 || mg.k === 11) && P.ground) { // 빵빵·거인: 걸음마다 쿵
         stepAcc += Math.hypot(P.x - (magicTick.px ?? P.x), P.z - (magicTick.pz ?? P.z));
         if (stepAcc > 1.5) { stepAcc = 0; snd('thud'); G.FX.pop(P.x, P.y + 0.1, P.z, 0xc8b08a, 6, 1.2); }
       }
       if (mg.k === 2 && fxNow && P.ground && W.get(Math.floor(P.x), Math.floor(P.y - 0.5), Math.floor(P.z)) === B.WATER) G.FX.pop(P.x, P.y + 0.05, P.z, 0xbfefff, 5, 1.1);
-      if (mg.k === 3 && fxNow) G.FX.pop(P.x + (Math.random() - .5) * 1.2, P.y + 0.3 + Math.random() * 1.6, P.z + (Math.random() - .5) * 1.2, 0xffd84d, 3, 0.8);
+      if (fxNow) magicFx(mg.k, P.x, P.y, P.z, P.yaw, !P.ground, Math.hypot(P.x - (magicTick.px ?? P.x), P.z - (magicTick.pz ?? P.z)) > 0.01);
     } else badge.hidden = true;
     magicTick.px = P.x; magicTick.pz = P.z;
     // 형제의 마법 (몸 크기·반짝이)
@@ -252,8 +291,9 @@ window.G = window.G || {};
       const want = peerMg[w] ? SCALE[peerMg[w].k] : 1, cur = p.mesh.scale.x;
       if (Math.abs(cur - want) > 0.005) p.mesh.scale.setScalar(cur + (want - cur) * Math.min(1, dt * 6));
       if (peerMg[w] && fxNow && p.mesh.visible) {
-        if (peerMg[w].k === 3) G.FX.pop(p.x + (Math.random() - .5) * 1.2, p.y + 0.3 + Math.random() * 1.6, p.z + (Math.random() - .5) * 1.2, 0xffd84d, 3, 0.8);
-        if (peerMg[w].k === 2) G.FX.pop(p.x, p.y + 0.05, p.z, 0xbfefff, 3, 0.9);
+        const m2 = peerMg[w], mv = Math.hypot(p.x - (m2.px ?? p.x), p.z - (m2.pz ?? p.z)) > 0.01; m2.px = p.x; m2.pz = p.z;
+        if (m2.k === 2) G.FX.pop(p.x, p.y + 0.05, p.z, 0xbfefff, 3, 0.9);
+        else magicFx(m2.k, p.x, p.y, p.z, (p.yaw || 0), false, mv);
       }
     }
     // 냄비에서 멀어지면 창 닫기

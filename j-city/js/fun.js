@@ -239,8 +239,8 @@
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
     if (g.k === 'heart') return { id: g.id, from: g.from, k: 'heart' };
-    if (g.k === 'f') return { id: g.id, from: g.from, k: 'f', f: Math.max(0, Math.min(7, g.f | 0)) };
-    if (g.k === 'd') return { id: g.id, from: g.from, k: 'd', d: Math.max(0, Math.min(3, g.d | 0)) };
+    if (g.k === 'f') return { id: g.id, from: g.from, k: 'f', f: Math.max(0, Math.min(NF - 1, g.f | 0)) };
+    if (g.k === 'd') return { id: g.id, from: g.from, k: 'd', d: Math.max(0, Math.min((G.Brain && G.Brain.dishN ? G.Brain.dishN : 4) - 1, g.d | 0)) };
     return { id: g.id, from: g.from, k: 'fw' };
   }
   F.onGift = function (d) {
@@ -266,7 +266,7 @@
   }
   function renderDex() {
     if (!fishData) return '';
-    return (G.Brain && G.Brain.dexHtml ? G.Brain.dexHtml() : '') + oreDex() + `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
+    return (G.Brain && G.Brain.dexHtml ? G.Brain.dexHtml() : '') + oreDex() + `<p class="gh">🐟 내 물고기 도감 ${dexN()}/${NF} <small>[도감] 단추로 크게 볼 수 있어요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
       ? `<span class="fd" title="${f.n}"><i style="background:#${f.c.toString(16).padStart(6, '0')}"></i>${f.n}<b>${fishData.c[i]}</b></span>`
       : `<span class="fd no">❓ ???</span>`).join('') + '</div>';
   }
@@ -506,17 +506,33 @@
   };
 
   // ================= 낚시와 물고기 도감 (왕국·창조) =================
+  // r: 귀한 정도(★) · w: 잘 잡히는 정도 · sz: 크기(cm) · home: 사는 곳 · fact: 재미있는 이야기 (번호 순서는 저장·선물과 같아야 해서 뒤에만 붙여요)
   const FISH = [
-    { n: '붕어', e: '🐟', c: 0x9a8f5a }, { n: '금붕어', e: '🐠', c: 0xff8a2a }, { n: '메기', e: '🐟', c: 0x5b5b66 }, { n: '연어', e: '🐟', c: 0xf08070 },
-    { n: '복어', e: '🐡', c: 0xf2d16b }, { n: '무지개송어', e: '🐟', c: 0x7fc8a9 }, { n: '파랑 열대어', e: '🐠', c: 0x3fa7f0 }, { n: '황금 잉어', e: '🐟', c: 0xf2c230 }];
+    { n: '붕어', e: '🐟', c: 0x9a8f5a, r: 1, w: 3, sz: [10, 30], home: '연못·강', fact: '붕어빵에는 붕어가 안 들어가요! 모양만 붕어예요.' },
+    { n: '금붕어', e: '🐠', c: 0xff8a2a, r: 1, w: 3, sz: [5, 20], home: '연못', fact: '붕어를 오래오래 예쁘게 기른 게 금붕어예요.' },
+    { n: '메기', e: '🐟', c: 0x5b5b66, r: 1, w: 3, sz: [30, 90], home: '강 바닥', fact: '긴 수염으로 냄새를 맡고 맛도 봐요.' },
+    { n: '연어', e: '🐟', c: 0xf08070, r: 2, w: 2, sz: [50, 100], home: '바다 → 강', fact: '태어난 강을 기억해서 커다랗게 자라 다시 돌아와요.' },
+    { n: '복어', e: '🐡', c: 0xf2d16b, r: 2, w: 1.5, sz: [10, 40], home: '바다', fact: '놀라면 물을 꿀꺽 마셔서 공처럼 빵빵해져요.' },
+    { n: '무지개송어', e: '🐟', c: 0x7fc8a9, r: 2, w: 2, sz: [30, 70], home: '맑은 강', fact: '옆구리에 무지개처럼 분홍 줄이 있어요.' },
+    { n: '파랑 열대어', e: '🐠', c: 0x3fa7f0, r: 2, w: 2, sz: [5, 15], home: '따뜻한 바다', fact: '산호 사이에 숨어 살아요. 니모 친구예요!' },
+    { n: '황금 잉어', e: '🐟', c: 0xf2c230, r: 3, w: 1.2, sz: [40, 100], home: '연못', fact: '행운의 물고기! 100살 넘게 사는 잉어도 있어요.' },
+    { n: '새우', e: '🦐', c: 0xff9a7a, r: 1, w: 3, sz: [3, 20], home: '바다·갯벌', fact: '뒤로 톡! 튀어서 헤엄쳐요. 익히면 빨개져요.' },
+    { n: '오징어', e: '🦑', c: 0xf0c8d8, r: 2, w: 2, sz: [20, 60], home: '깊은 바다', fact: '다리가 10개! 놀라면 먹물을 뿜고 도망가요.' },
+    { n: '문어', e: '🐙', c: 0xd8506a, r: 3, w: 1.2, sz: [30, 150], home: '바위 틈', fact: '다리 8개, 심장은 3개! 색을 바꿔 숨을 수 있어요.' },
+    { n: '꽃게', e: '🦀', c: 0xe8502a, r: 2, w: 2, sz: [10, 25], home: '바닷가', fact: '옆으로 옆으로 걸어요. 집게로 꽉!' }];
   F.FISH = FISH;
+  const NF = FISH.length, WSUM = FISH.reduce((a, f) => a + f.w, 0);
+  function pickFish() { let r = Math.random() * WSUM; for (let i = 0; i < NF; i++) { r -= FISH[i].w; if (r <= 0) return i; } return 0; }
   let fishData = null, fish = null, fishBtnT = 0, flying = [];
-  const fishLoad = () => { const d = ls.get('jc-fish-' + who) || {}; fishData = { c: (d.c || []).slice(0, 8), d: (d.d || []).slice(0, 8) }; for (let i = 0; i < 8; i++) { fishData.c[i] = fishData.c[i] | 0; fishData.d[i] = fishData.d[i] ? 1 : 0; } };
+  const fishLoad = () => { const d = ls.get('jc-fish-' + who) || {}; fishData = { c: (d.c || []).slice(0, NF), d: (d.d || []).slice(0, NF), s: (d.s || []).slice(0, NF), t: d.t | 0 }; for (let i = 0; i < NF; i++) { fishData.c[i] = fishData.c[i] | 0; fishData.d[i] = fishData.d[i] ? 1 : 0; fishData.s[i] = fishData.s[i] | 0; } };
   const fishSave = () => ls.set('jc-fish-' + who, fishData);
   // 🍳 요리 냄비가 물고기를 꺼내 써요
   F.fishHave = i => (fishData ? fishData.c[i] | 0 : 0);
   F.fishUse = function (i, n) { if (!fishData || (fishData.c[i] | 0) < n) return false; fishData.c[i] -= n; fishSave(); return true; };
   F.sendGiftObj = o => sendGift(o);
+  // 📖 도감 창(fishdex.js)·요리 냄비가 읽어요
+  F.fishData = () => fishData;
+  F.fishGive = function (i, n) { if (!fishData) return; fishData.c[i] += n; fishData.d[i] = 1; fishSave(); };
   const dexN = () => fishData ? fishData.d.reduce((a, b) => a + b, 0) : 0;
   function addFish(i, n) {
     const isNew = !fishData.d[i];
@@ -559,14 +575,17 @@
   }
   function reel() {
     if (fish.st === 'bite') {
-      const i = Math.random() * FISH.length | 0, f = FISH[i], isNew = addFish(i, 1);
+      const i = pickFish(), f = FISH[i], isNew = addFish(i, 1);
+      const cm = Math.round(f.sz[0] + (f.sz[1] - f.sz[0]) * Math.pow(Math.random(), 1.6)), best = cm > fishData.s[i];
+      if (best) fishData.s[i] = cm; fishData.t++; fishSave();
       if (mode === 'kingdom') { C.coins += 5; G.ui.updateHud(); }
       const g = fishMesh(f.c); g.position.set(fish.x, fish.y, fish.z);
       flying.push({ g, sx: fish.x, sy: fish.y, sz: fish.z, t: 0 });
       SN().yay();
       const n = dexN();
-      G.toast(`${f.e} ${f.n}${'를'} 잡았다!` + (isNew ? ` 새 물고기! 도감 ${n}/8` : ` (${fishData.c[i]}마리)`) + (mode === 'kingdom' ? ' · 코인 +5' : '') + (isNew && n === 8 ? ' 🎉 도감 완성!' : ''));
-      if (isNew && n === 8) G.FX.fireworks(P.x, P.y + 4, P.z, 10);
+      G.toast(`${f.e} ${f.n} ${cm}cm 잡았다!` + '★'.repeat(f.r) + (isNew ? ` 새 물고기! 도감 ${n}/${NF}` : best ? ' 🏆 최고 기록!' : ` (${fishData.c[i]}마리)`) + (mode === 'kingdom' ? ' · 코인 +5' : '') + (isNew && n === NF ? ' 🎉 도감 완성!' : ''));
+      if (G.FishDex) G.FishDex.refresh();
+      if (isNew && n === NF) G.FX.fireworks(P.x, P.y + 4, P.z, 10);
       stopFish();
     } else { SN().oops(); stopFish('앗, 너무 빨리 당겼어요! 물고기가 놀랐어요. 다시 던져요'); }
   }

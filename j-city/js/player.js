@@ -95,7 +95,7 @@
     let fx = -s * inp.f + c * inp.r, fz = -c * inp.f - s * inp.r;
     const len = Math.hypot(fx, fz);
     if (len > 1) { fx /= len; fz /= len; }
-    const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1);
+    const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1) * (P.fly ? 1 : P.speedMul || 1); // 🍤 번개 다리
     let vx = fx * sp, vz = fz * sp;
     // 얼음: 숙이면 바로 멈추고, 아니면 쭈욱 미끄러져요 (손을 떼도 천천히 멈춰요)
     const onIce = P.ground && !P.fly && !inWater && onBlock(W.B.ICE);
@@ -108,10 +108,10 @@
     if (P.ground || P.fly || inWater) iceAir = onIce;
 
     if (P.fly) P.vy = (inp.jump ? 6 : 0) - (inp.down ? 6 : 0);
-    else P.vy -= GRAV * dt * (inWater ? 0.35 : 1);
+    else { P.vy -= GRAV * dt * (inWater ? 0.35 : P.floaty && P.vy < 0 ? 0.3 : 1); if (P.floaty && !inWater && P.vy < -2.5) P.vy = -2.5; } // 🧁 둥실 풍선
     if (P.fly) { }
     else if (inWater) { P.vy = Math.max(P.vy, -3); if (inp.jump) P.vy = 4; }
-    else if (inp.jump && P.ground) P.vy = JUMP;
+    else if (inp.jump && P.ground) P.vy = JUMP * (P.jumpMul || 1); // 🍙 캥거루 점프
     const ny = P.y + P.vy * dt;
     const wasGround = P.ground;
     P.ground = false;
