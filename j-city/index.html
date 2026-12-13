@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '3429bb891e';
+{ const JCV = '240373cc84';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -84,13 +84,14 @@ body.touch .slot em{display:none}
 </style>
 <div id="cross"></div>
 <div id="pop"></div>
-<div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div><div id="trHint" hidden></div></div>
+<div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div><div id="trHint" hidden></div><div id="magicBadge" hidden></div></div>
 <button id="menuBtn">메뉴</button>
 <div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bChat">채팅</button><button class="sbtn" id="bEmo" aria-label="머리 위 그림">😀</button><button class="sbtn" id="bStamp">도장</button></div>
 <div id="ctimer" hidden></div>
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <button id="bFish" hidden>🎣 낚시</button>
 <button id="bUse" hidden>🚪 열기</button>
+<button id="bStk" hidden>⭐ 칭찬</button><div id="stkPick" hidden></div>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="stampBar" hidden><span id="stampTxt"></span><button id="stampCancel">그만</button></div><div id="selname"></div><div id="colorPick" hidden></div><div id="bar"></div></div>
 
 <style>
@@ -241,6 +242,8 @@ body:not([data-mode=kingdom]) #flagBtn{display:none}
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
 <div id="stampBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🏗 뚝딱 놀이 도장</b><button id="stampClose">닫기</button></div><p class="gh">고르고 땅을 보며 [놓기]! 빈 칸에만 생겨서 형제가 만든 건 안 덮어요</p><div id="stampList"></div></div>
 <div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
+<div id="quizBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🧮 수수께끼 문</b><button id="quizClose">닫기</button></div><div id="quizLv"></div><div id="quizQ"></div><div id="quizCh"></div><p id="quizMsg" class="qmsg"></p></div>
+<div id="cookBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🍳 요리 냄비</b><button id="cookClose">닫기</button></div><p class="gh" id="cookTip"></p><div id="cookList"></div></div>
 <div class="ov" id="warEnd" hidden><div class="box"><h1 id="warEndT" style="font-size:32px"></h1><p>다시 한 번 싸워 볼까요?</p><button class="big" id="warAgain">다시 하기</button></div></div>
 <div class="ov" id="stage" hidden>
   <div class="box">
@@ -391,32 +394,72 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 .wrow.fix button{font-size:13px;white-space:nowrap;padding:0 2px;overflow:hidden}
 #warFence{background:#8a5a2e!important}#warFence[hidden]{display:none}#warFence.wait{opacity:.55}
 @media (orientation:landscape) and (max-height:520px){#emoBox{bottom:8px}#emoBox button span{font-size:24px}#emoMe{font-size:48px}#colorPick{width:min(340px,52vw);gap:3px;padding:4px}}
+/* 12/13: 🧮 수수께끼 문 · 🍳 요리 냄비 · ⭐ 칭찬 스티커 · ✨ 마법 */
+#quizBox,#cookBox{position:fixed;left:50%;top:max(50px,calc(env(safe-area-inset-top) + 50px));transform:translateX(-50%);width:min(420px,94vw);max-height:80vh;overflow:auto;background:#fff8ec;border-radius:18px;padding:10px 12px 12px;box-shadow:0 5px 0 #b9824a,0 12px 30px rgba(0,0,0,.3);z-index:7;text-align:center}
+#quizBox[hidden],#cookBox[hidden]{display:none}
+#quizBox .shead,#cookBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#quizClose,#cookClose{height:34px;border:2px solid #c9a27a;border-radius:9px;background:transparent;padding:0 12px}
+#quizLv{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#quizLv button{border:2px solid transparent;border-radius:11px;background:#f3e6cf;padding:4px 2px;font-size:15px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+#quizLv button span{font-size:22px}#quizLv button small{font-size:11px;color:#7a5a3d}
+#quizLv button.on{border-color:#8e5cc4;background:#efe1ff}
+#quizQ{font-size:44px;margin:10px 0 8px;color:#3b2414;letter-spacing:1px}
+#quizCh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#quizCh button{height:62px;border:0;border-radius:14px;background:#8e5cc4;color:#fff;font-size:30px;box-shadow:0 4px 0 #5b2d8a}
+#quizCh button:active{transform:translateY(3px);box-shadow:0 1px 0 #5b2d8a}
+#quizCh button.ok{background:#2fae5a;box-shadow:0 4px 0 #1e7a3c}
+.qmsg{margin:10px 0 0;font-size:15px;color:#7a5a3a;min-height:20px}.qmsg.ok{color:#2f7d2a}.qmsg.no{color:#b5562f}
+#cookList{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;text-align:left}
+.card.ck .need{color:#3b2414}.card.ck .need i{font-style:normal;color:#2f7d2a}.card.ck .need i.no{color:#c0392b}
+.card.ck.lack{opacity:.72}
+.card.ck .cb{display:flex;gap:5px;margin-top:3px}
+.card.ck .cb button{flex:1;height:34px;border:0;border-radius:9px;background:#f08a3a;color:#fff;font-size:14px;padding:0 4px;white-space:nowrap}
+.card.ck .cb button+button{background:#e86a9a}
+.card.ck .cb button:disabled{background:#cbbca6}
+#bUse.quiz{background:#8e5cc4;color:#fff;box-shadow:0 4px 0 #5b2d8a}#bUse.pot{background:#f08a3a;color:#fff;box-shadow:0 4px 0 #a8501e}
+#bStk{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd84d;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #c9a227;z-index:4}
+#bStk[hidden]{display:none}
+#stkPick{position:fixed;left:50%;bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(330px,90vw);background:#fff8ec;border-radius:16px;padding:8px;box-shadow:0 4px 0 #b9824a,0 10px 24px rgba(0,0,0,.25);z-index:5}
+#stkPick[hidden]{display:none}
+#stkPick button{border:0;border-radius:12px;background:#f3e6cf;padding:6px 0 5px;display:flex;flex-direction:column;align-items:center;font-size:16px}
+#stkPick button span{font-size:30px;line-height:1.1}
+#magicBadge{align-self:flex-start;background:linear-gradient(90deg,#8e5cc4,#e86a9a);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#magicBadge[hidden]{display:none}#magicBadge b{font-weight:400;font-size:20px;color:#ffe066}
+.slot.qz::after{content:"❓";position:absolute;left:1px;top:-3px;font-size:12px}
+.gh .qn{font-weight:400;color:#8e5cc4}
+body[data-mode=war] #quizBox,body[data-mode=war] #cookBox,body[data-mode=war] #bStk,body[data-mode=war] #stkPick,body[data-mode=war] #magicBadge{display:none!important}
+body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{display:none!important}
+@media (orientation:landscape) and (max-height:520px){
+  #quizBox,#cookBox{top:44px;max-height:84vh;padding:6px 10px 8px}#quizQ{font-size:34px;margin:6px 0}#quizCh button{height:50px;font-size:26px}#quizLv button span{font-size:18px}
+  #bStk{bottom:52px;height:42px;font-size:16px}#stkPick{bottom:100px}#magicBadge{font-size:12px;padding:1px 9px}#magicBadge b{font-size:16px}
+}
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=3429bb891e"></script>
-<script src="js/world.js?v=3429bb891e"></script>
-<script src="js/player.js?v=3429bb891e"></script>
-<script src="js/buildings.js?v=3429bb891e"></script>
-<script src="js/city.js?v=3429bb891e"></script>
-<script src="js/monsters.js?v=3429bb891e"></script>
-<script src="js/net.js?v=3429bb891e"></script>
-<script src="js/war.js?v=3429bb891e"></script>
-<script src="js/fx.js?v=3429bb891e"></script>
-<script src="js/nature.js?v=3429bb891e"></script>
-<script src="js/life.js?v=3429bb891e"></script>
-<script src="js/weather.js?v=3429bb891e"></script>
-<script src="js/deco.js?v=3429bb891e"></script>
-<script src="js/splash.js?v=3429bb891e"></script>
-<script src="js/looks.js?v=3429bb891e"></script>
-<script src="js/garden.js?v=3429bb891e"></script>
-<script src="js/voyage.js?v=3429bb891e"></script>
-<script src="js/harbor.js?v=3429bb891e"></script>
-<script src="js/pals.js?v=3429bb891e"></script>
-<script src="js/critters.js?v=3429bb891e"></script>
-<script src="js/sound.js?v=3429bb891e"></script>
-<script src="js/fun.js?v=3429bb891e"></script>
-<script src="js/play.js?v=3429bb891e"></script>
-<script src="js/game.js?v=3429bb891e"></script>
+<script src="js/textures.js?v=240373cc84"></script>
+<script src="js/world.js?v=240373cc84"></script>
+<script src="js/player.js?v=240373cc84"></script>
+<script src="js/buildings.js?v=240373cc84"></script>
+<script src="js/city.js?v=240373cc84"></script>
+<script src="js/monsters.js?v=240373cc84"></script>
+<script src="js/net.js?v=240373cc84"></script>
+<script src="js/war.js?v=240373cc84"></script>
+<script src="js/fx.js?v=240373cc84"></script>
+<script src="js/nature.js?v=240373cc84"></script>
+<script src="js/life.js?v=240373cc84"></script>
+<script src="js/weather.js?v=240373cc84"></script>
+<script src="js/deco.js?v=240373cc84"></script>
+<script src="js/splash.js?v=240373cc84"></script>
+<script src="js/looks.js?v=240373cc84"></script>
+<script src="js/garden.js?v=240373cc84"></script>
+<script src="js/voyage.js?v=240373cc84"></script>
+<script src="js/harbor.js?v=240373cc84"></script>
+<script src="js/pals.js?v=240373cc84"></script>
+<script src="js/critters.js?v=240373cc84"></script>
+<script src="js/sound.js?v=240373cc84"></script>
+<script src="js/fun.js?v=240373cc84"></script>
+<script src="js/play.js?v=240373cc84"></script>
+<script src="js/brain.js?v=240373cc84"></script>
+<script src="js/game.js?v=240373cc84"></script>
 
 </body>
 </html>

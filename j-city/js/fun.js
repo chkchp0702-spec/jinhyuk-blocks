@@ -1,6 +1,7 @@
 // J-City — 새 놀이: 강아지 친구 · 선물 상자 우편함 · 점프 코스 시계 · 보물 찾기 · 금 왕관
 //           통통 블록 소리 · 도레미 소리 블록('나비야' 길) · 낚시와 물고기 도감 · 딩동 문과 초인종 · 쓩 승강기 · 마을 깃발 그리기
 //           12/12 저녁: 😀 머리 위 그림 뿅 · 🔘 단추와 비밀 벽 · ⛏ 반짝 광석 도감
+//           (12/13 수수께끼 문·요리 냄비·칭찬 스티커는 brain.js — 여기서는 단추·선물·도감만 이어 줘요)
 (function (G) {
   const W = G.W, P = G.P, C = G.City, B = W.B, INFO = W.INFO;
   const $ = id => document.getElementById(id);
@@ -233,12 +234,13 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
     if (g.k === 'heart') return { id: g.id, from: g.from, k: 'heart' };
     if (g.k === 'f') return { id: g.id, from: g.from, k: 'f', f: Math.max(0, Math.min(7, g.f | 0)) };
+    if (g.k === 'd') return { id: g.id, from: g.from, k: 'd', d: Math.max(0, Math.min(3, g.d | 0)) };
     return { id: g.id, from: g.from, k: 'fw' };
   }
   F.onGift = function (d) {
@@ -246,13 +248,13 @@
     let n = 0;
     for (const g of d.list) {
       if (!g || typeof g.id !== 'string' || seen[g.id]) continue;
-      if (g.k !== 'f' && (mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
+      if (g.k !== 'f' && g.k !== 'd' && (mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
       seen[g.id] = 1; mail.push(clean(Object.assign({}, g, { from: d.from }))); n++;
     }
     if (n) { giftSave(); badge(); G.toast('🎁 ' + name(d.from) + '가 선물 상자를 ' + (n > 1 ? n + '개 ' : '') + '보냈어요! [선물]을 눌러 열어요'); }
   };
   function badge() { const b = $('giftN'); if (b) { b.textContent = mail.length; b.hidden = !mail.length; } }
-  const what = g => g.k === 'f' ? FISH[g.f].e + ' ' + FISH[g.f].n + ' 1마리' : g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
+  const what = g => g.k === 'd' ? (G.Brain ? G.Brain.dishName(g.d) : '요리') : g.k === 'f' ? FISH[g.f].e + ' ' + FISH[g.f].n + ' 1마리' : g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
   function sendOptions() {
     const fs = [];
     FISH.forEach((f, i) => { if (fishData && fishData.c[i] > 0) fs.push({ k: 'f', f: i, t: f.e + ' ' + f.n + ' 1마리', s: '가진 것 ' + fishData.c[i] + '마리' }); });
@@ -264,7 +266,7 @@
   }
   function renderDex() {
     if (!fishData) return '';
-    return oreDex() + `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
+    return (G.Brain && G.Brain.dexHtml ? G.Brain.dexHtml() : '') + oreDex() + `<p class="gh">🐟 내 물고기 도감 ${dexN()}/8 <small>물을 바라보면 [🎣 낚시]가 나와요</small></p><div class="dex">` + FISH.map((f, i) => fishData.d[i]
       ? `<span class="fd" title="${f.n}"><i style="background:#${f.c.toString(16).padStart(6, '0')}"></i>${f.n}<b>${fishData.c[i]}</b></span>`
       : `<span class="fd no">❓ ???</span>`).join('') + '</div>';
   }
@@ -287,7 +289,7 @@
     if (o.k === 'c') { if (C.coins < o.n) { G.toast('코인이 ' + Math.ceil(o.n - C.coins) + ' 모자라요'); return; } C.coins -= o.n; }
     if (o.k === 'b') { const n = Math.min(o.n, G.inv[o.b]); if (n <= 0) { G.toast(INFO[o.b].name + '이 없어요'); return; } G.inv[o.b] -= n; o = Object.assign({}, o, { n }); }
     if (o.k === 'f') { if (!(fishData.c[o.f] > 0)) { G.toast('그 물고기가 없어요'); return; } fishData.c[o.f]--; fishSave(); }
-    const g = { id: who + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k: o.k, n: o.n, b: o.b, f: o.f, ts: Date.now() };
+    const g = { id: who + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k: o.k, n: o.n, b: o.b, f: o.f, d: o.d, ts: Date.now() };
     out.push(g); out = out.slice(-8); giftSave(); pubOut(); outT = 30;
     G.FX.pop(P.x, P.y + 1.2, P.z, 0xffd166, 18, 3);
     G.toast('🎁 ' + what(g) + ' 상자를 ' + name(other()) + ' 우편함에 쏙! ' + (G.Net.peerOnline(other()) ? '' : '(' + name(other()) + '가 들어오면 받아요)'));
@@ -299,6 +301,7 @@
     if (g.k === 'c') C.coins += g.n;
     if (g.k === 'b') G.inv[g.b] += g.n;
     if (g.k === 'f') { const isNew = addFish(g.f, 1); if (isNew) G.toastOnce('fishgift', '도감에 새 물고기가 생겼어요!', 5); }
+    if (g.k === 'd') { G.toast('🎁 펑! ' + name(g.from) + '가 보낸 ' + what(g) + '! 냠냠~'); if (G.Brain) G.Brain.eat(g.d, g.from); G.ui.renderBar(); G.ui.queueSave(); G.ui.updateHud(); renderGift(); return; }
     if (g.k === 'heart') { for (let k = 0; k < 6; k++) setTimeout(() => G.FX.pop(P.x + (Math.random() - .5) * 3, P.y + 1.5 + Math.random() * 2, P.z + (Math.random() - .5) * 3, 0xff6fa8, 16, 3), k * 200); }
     else G.FX.fireworks(P.x, P.y + 3, P.z, g.k === 'fw' ? 10 : 5);
     G.toast('🎁 펑! ' + name(g.from) + '가 보낸 ' + what(g) + (g.k === 'c' || g.k === 'b' ? '를 받았어요!' : '!'));
@@ -328,6 +331,7 @@
     }
     return null;
   }
+  F.courseGo = () => !!course && course.st === 'go';
   function timerText(html, cls) { const el = $('ctimer'); el.innerHTML = html; el.className = cls || ''; el.hidden = false; }
   function courseTick(dt, o) {
     const el = $('ctimer');
@@ -509,6 +513,10 @@
   let fishData = null, fish = null, fishBtnT = 0, flying = [];
   const fishLoad = () => { const d = ls.get('jc-fish-' + who) || {}; fishData = { c: (d.c || []).slice(0, 8), d: (d.d || []).slice(0, 8) }; for (let i = 0; i < 8; i++) { fishData.c[i] = fishData.c[i] | 0; fishData.d[i] = fishData.d[i] ? 1 : 0; } };
   const fishSave = () => ls.set('jc-fish-' + who, fishData);
+  // 🍳 요리 냄비가 물고기를 꺼내 써요
+  F.fishHave = i => (fishData ? fishData.c[i] | 0 : 0);
+  F.fishUse = function (i, n) { if (!fishData || (fishData.c[i] | 0) < n) return false; fishData.c[i] -= n; fishSave(); return true; };
+  F.sendGiftObj = o => sendGift(o);
   const dexN = () => fishData ? fishData.d.reduce((a, b) => a + b, 0) : 0;
   function addFish(i, n) {
     const isNew = !fishData.d[i];
@@ -633,6 +641,7 @@
     if (W.isDoor(v)) { toggleDoor(t); return true; }
     if (v === B.BELL) { ringBell(t); return true; }
     if (v === B.BUTTON) { pressButton(t); return true; }
+    if (G.Brain && (v === B.QUIZ || v === B.POT)) return G.Brain.useBlock(t, v);
     return false;
   };
   F.onDing = function (d) {
@@ -652,13 +661,13 @@
       useT = 0.15; useHit = null;
       const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
       const h = W.raycast(P.eye(), d, 6), v = h && W.get(h.x, h.y, h.z);
-      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON)) useHit = h;
+      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON || v === B.QUIZ || v === B.POT)) useHit = h;
     }
     if (!useHit) { b.hidden = true; return; }
     const v = W.get(useHit.x, useHit.y, useHit.z);
-    const text = v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
+    const text = v === B.QUIZ ? (W.isOpenSecret(useHit.x, useHit.y, useHit.z) ? '' : '🧮 문제 풀기') : v === B.POT ? '🍳 요리하기' : v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
     if (!text) { b.hidden = true; return; }
-    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : ''; b.dataset.t = text; }
+    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : v === B.QUIZ ? 'quiz' : v === B.POT ? 'pot' : ''; b.dataset.t = text; }
     b.hidden = false; $('bFish').hidden = true;
   }
   $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });
@@ -690,6 +699,7 @@
     }
     return false;
   }
+  F.someoneIn = someoneIn;
   function secTick(dt) {
     btnCd = Math.max(0, btnCd - dt); secSoundT -= dt;
     if (!secOpen.size) return;

@@ -4,16 +4,22 @@
   const R = 0.3, H = 1.7, EYE = 1.55, SPEED = 4.8, GRAV = 24, JUMP = 8;
   const P = G.P = { lands: 0, bounceEv: 0, x: 48.5, y: 20, z: 48.5, vy: 0, yaw: 0, pitch: 0, ground: false, hp: 5, maxHp: 5, hurtT: 0, fly: false, crouch: false };
   const CH_H = 0.9, CH_EYE = 0.75;
-  const hgt = () => P.crouch ? CH_H : H;
+  // 🍳 요리 마법: P.small(꼬마 — 숙인 것처럼 낮아져서 1칸 구멍으로 쏙) · P.waterWalk(물 위 걷기)
+  const hgt = () => (P.crouch || P.small) ? CH_H : H;
 
   function hit(x, y, z, hh) {
     const HH = hh || hgt();
+    const feet = Math.floor(P.y + 0.01); // 물 위 걷기: 지금 발보다 아래에 있는 물 맨 윗칸만 바닥처럼
     for (let i = Math.floor(x - R); i <= Math.floor(x + R - 1e-4); i++)
       for (let j = Math.floor(y); j <= Math.floor(y + HH - 1e-4); j++)
-        for (let k = Math.floor(z - R); k <= Math.floor(z + R - 1e-4); k++)
+        for (let k = Math.floor(z - R); k <= Math.floor(z + R - 1e-4); k++) {
           if (W.solid(i, j, k)) return true;
+          if (P.waterWalk && j < feet && W.get(i, j, k) === W.B.WATER && W.get(i, j + 1, k) !== W.B.WATER) return true;
+        }
     return false;
   }
+  P.hit = (x, y, z, hh) => hit(x, y, z, hh);
+  P.canStand = () => !hit(P.x, P.y, P.z, H);
   P.spawn = function (cx, cz) {
     const h = G.home || { x: W.SX / 2, z: W.SZ / 2 };
     const c = Math.floor(cx ?? h.x), d = Math.floor(cz ?? h.z);
@@ -31,7 +37,7 @@
     return false;
   }
   P.onBlock = onBlock;
-  P.eyeH = () => P.crouch ? CH_EYE : EYE;
+  P.eyeH = () => P.small ? (P.crouch ? 0.5 : 0.72) : P.crouch ? CH_EYE : EYE;
   P.eye = () => ({ x: P.x, y: P.y + P.eyeH(), z: P.z });
   // 숙이기: 일어설 자리가 있을 때만 일어나요
   P.setCrouch = function (on) {

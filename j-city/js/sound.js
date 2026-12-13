@@ -64,6 +64,24 @@
     pop() { tone(520, 0, 0.12, 'sine', 0.2, 1040); tone(1040, 0.08, 0.1, 'triangle', 0.06); },
     // 🪵 울타리 뚝딱 · 부서질 때 우지끈
     fence(broke) { if (broke) { tone(180, 0, 0.18, 'square', 0.1, 60); tone(90, 0.05, 0.2, 'sine', 0.2, 50); } else { [0, 0.12].forEach(t => { tone(260, t, 0.06, 'square', 0.1, 150); tone(130, t, 0.09, 'sine', 0.2); }); } },
+    // 🧮 수수께끼: 맞히면 딩동댕~, 틀리면 부드러운 뿌웅 (무섭지 않게)
+    quiz(ok) { if (ok) { [[NOTE[4], 0], [NOTE[2], 0.16], [NOTE[0] * 2, 0.32]].forEach(([f, t]) => tone(f * 2, t, 0.35, 'triangle', 0.2)); } else { tone(330, 0, 0.18, 'sine', 0.12, 260); tone(262, 0.16, 0.25, 'sine', 0.1, 220); } },
+    // 🍳 요리: 지글지글 + 뿅
+    cook() {
+      const c = ac(); if (!c) return;
+      const n = c.sampleRate * 0.5 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.08 ? 1 : 0.25) * (1 - i / n);
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = b; f.type = 'highpass'; f.frequency.value = 2500; g.gain.value = 0.25;
+      s.connect(f); f.connect(g); g.connect(master); s.start();
+      tone(600, 0.45, 0.15, 'sine', 0.18, 1200);
+    },
+    // ✨ 마법 시작(꼬마는 높게, 빵빵은 낮게)
+    magic(k) { const base = [880, 160, 520, 660][k] || 520; tone(base, 0, 0.35, 'sine', 0.16, base * (k === 1 ? 0.6 : 1.8)); tone(base * 1.5, 0.12, 0.3, 'triangle', 0.08); },
+    // 빵빵할 때 걸음마다 쿵
+    thud() { tone(90, 0, 0.16, 'sine', 0.22, 55); },
+    // ⭐ 칭찬 스티커 착!
+    stk() { tone(1200, 0, 0.05, 'square', 0.06); [0, 4, 7].forEach((k, i) => tone(NOTE[k % 7] * (k >= 7 ? 4 : 2), 0.05 + i * 0.07, 0.25, 'triangle', 0.15)); },
     muted: () => muted,
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };

@@ -1,4 +1,4 @@
-// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내
+// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내 · 12/13: 🌀 뒤죽박죽 미로 도장
 // 놀이 도장: 큰 나무·얼음 미끄럼틀·통통 놀이터·점프 코스·도레미 계단을 바라보는 쪽으로 한 번에 뿅!
 //   빈 칸(공기·물)에만 놓여서 형제가 만든 블록은 절대 덮지 않아요. 한 번 찍고 2초 쉬기.
 //   (집·탑·분수 같은 건물은 [짓기]에 이미 있어서 도장은 '놀이터'만 있어요)
@@ -60,6 +60,31 @@ window.G = window.G || {};
           for (const [f, h] of stones) fillUnder(L, f, h, r, h === 2 ? B.GOLD : B.COBBLE, B.COBBLE);
           L.push([14, 0, r, B.FINISH]);
         }
+        return L;
+      }
+    },
+    {
+      // 🌀 뒤죽박죽 미로: 찍을 때마다 새로 만드는 11×11 미로 (가운데 칸이 있도록 9×9 대신 11×11)
+      //   입구 앞 출발 깃발 → 가운데 도착 깃발(위에 금 블록이 떠 있어서 멀리서도 보여요). 울타리는 3칸 높이라 넘어갈 수 없어요
+      //   시계가 도는 동안 날면 반칙(점프 코스 시계 그대로) · 미로 울타리는 못 부숴요(game.js)
+      k: 'maze', e: '🌀', n: '뒤죽박죽 미로', s: '찍을 때마다 다른 미로! 가운데 바둑판 깃발까지 (시계가 재 줘요)', b: B.HEDGE, fresh: true, make() {
+        const N = 5, S = N * 2 + 1, wall = [];
+        for (let a = 0; a < S; a++) { wall.push([]); for (let b = 0; b < S; b++) wall[a].push(true); }
+        // 길 파기 (되돌아가며 파는 미로) — 입구 칸에서 시작
+        const st = [[1, N]]; wall[1][N] = false;
+        while (st.length) {
+          const [a, b] = st[st.length - 1];
+          const nb = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([da, db]) => [a + da, b + db, a + da / 2, b + db / 2]).filter(([na, nb2]) => na > 0 && na < S && nb2 > 0 && nb2 < S && wall[na][nb2]);
+          if (!nb.length) { st.pop(); continue; }
+          const [na, nb2, ma, mb] = nb[Math.random() * nb.length | 0];
+          wall[ma][mb] = false; wall[na][nb2] = false; st.push([na, nb2]);
+        }
+        // 가끔 벽 한두 개를 더 뚫어서 길이 하나뿐이지 않게 (너무 어렵지 않게)
+        for (let k = 0; k < 3; k++) { const a = 1 + (Math.random() * (S - 2) | 0), b = 1 + (Math.random() * (S - 2) | 0); if ((a + b) % 2 === 1 && wall[a][b]) wall[a][b] = false; }
+        wall[0][N] = false; // 입구
+        const L = [[0, 0, 0, B.START]];
+        for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) if (wall[a][b]) for (let y = 0; y < 3; y++) L.push([1 + a, y, b - N, B.HEDGE]);
+        L.push([1 + N, 0, 0, B.FINISH], [1 + N, 3, 0, B.GOLD]);
         return L;
       }
     },
@@ -133,6 +158,7 @@ window.G = window.G || {};
   };
   function start(i) {
     cur = STAMPS[i]; $('stampBox').hidden = true;
+    if (cur.fresh) { cur.cells = cur.make(); gKey = ''; }
     G.ui && G.ui.stopBuild && G.ui.stopBuild();
     $('stampBar').hidden = false;
     $('stampTxt').textContent = cur.e + ' ' + cur.n + ': 땅을 보고 [놓기] · 내가 보는 쪽으로 생겨요';
@@ -153,11 +179,14 @@ window.G = window.G || {};
     }
     if (!n) { G.toast('여기는 꽉 차 있어요. 빈 곳을 바라봐요'); return true; }
     cd = 2; gKey = '';
+    const was = cur;
     const c = cellsAt(cur, o), mid = c[c.length >> 1];
     G.FX.pop(mid[0] + 0.5, mid[1] + 1, mid[2] + 0.5, 0xffe27a, 22, 3);
     if (G.FX.sparkle) { const xs = c.map(v => v[0]), zs = c.map(v => v[2]); const x0 = Math.min(...xs), z0 = Math.min(...zs); G.FX.sparkle(x0, o.y, z0, Math.max(...xs) - x0 + 1, Math.max(...zs) - z0 + 1); }
     G.Snd && G.Snd.stamp && G.Snd.stamp();
     G.toast('🏗 쾅! ' + cur.e + ' ' + cur.n + ' 뿅! (블록 ' + n + '개)' + (G.Net.peerOnline(G.Net.other(who)) ? ' · ' + G.Net.name(G.Net.other(who)) + ' 화면에도 생겼어요' : ''));
+    if (was.k === 'maze') G.toastOnce('mazehelp', '🌀 출발 깃발을 밟고 가운데 바둑판 깃발까지! 금 블록이 가운데 표시예요. 날면 반칙, 시계 도는 동안 울타리는 안 부서져요', 30);
+    if (was.fresh) was.cells = was.make(); // 다음엔 또 다른 미로
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

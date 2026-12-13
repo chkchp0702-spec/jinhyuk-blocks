@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */ };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53 };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -28,7 +28,9 @@ window.G = window.G || {};
     // ⛏ 반짝 광석 (왕국 땅속): 캐면 금·수정·루비가 나와요
     { name: '금 광석', t: [37, 37, 37], ore: B_GOLD }, { name: '수정 광석', t: [38, 38, 38], ore: B_CRYSTAL }, { name: '루비 광석', t: [39, 39, 39], ore: B_RUBY }, { name: '루비', t: [40, 40, 40] },
     // 🌈 색 블록 10가지
-    ...['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'].map((n, i) => ({ name: n + ' 색 블록', t: [41 + i, 41 + i, 41 + i], color: i }))];
+    ...['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'].map((n, i) => ({ name: n + ' 색 블록', t: [41 + i, 41 + i, 41 + i], color: i })),
+    // 🧮 수수께끼 문(문제를 맞히면 5초 열려요) · 🍳 요리 냄비 · 🌀 미로 울타리(미로 도장)
+    { name: '수수께끼 문', t: [8, 51, 8] }, { name: '요리 냄비', t: [52, 53, 53] }, { name: '미로 울타리', t: [54, 54, 54] }];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
 
@@ -45,13 +47,13 @@ window.G = window.G || {};
     if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
     if (y >= SY) return false;
     const i = id(x, y, z), v = data[i];
-    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !(v === B.SECRET && isOpenSec(i));
+    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !((v === B.SECRET || v === B.QUIZ) && isOpenSec(i));
   }
   // 그릴 때·바라볼 때 보이는 블록 (열린 비밀 벽은 빈칸처럼)
-  const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return v === B.SECRET && isOpenSec(i) ? 0 : v; };
+  const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return (v === B.SECRET || v === B.QUIZ) && isOpenSec(i) ? 0 : v; };
   const opaque = (x, y, z) => { const v = look(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN ? 1 : 0; };
   function setSecret(x, y, z, open) {
-    if (!inB(x, y, z) || data[id(x, y, z)] !== B.SECRET) return false;
+    if (!inB(x, y, z) || (data[id(x, y, z)] !== B.SECRET && data[id(x, y, z)] !== B.QUIZ)) return false;
     const i = id(x, y, z); if (open === secOpen.has(i)) return false;
     if (open) secOpen.add(i); else secOpen.delete(i);
     touch(x, z); return true;
@@ -179,7 +181,7 @@ window.G = window.G || {};
     if (!inB(x, y, z)) return;
     if (data[id(x, y, z)] === v) return;
     data[id(x, y, z)] = v;
-    if (v !== B.SECRET && secOpen.size) secOpen.delete(id(x, y, z));
+    if (v !== B.SECRET && v !== B.QUIZ && secOpen.size) secOpen.delete(id(x, y, z));
     edits[x + ',' + y + ',' + z] = v;
     touch(x, z);
   }
@@ -246,7 +248,7 @@ window.G = window.G || {};
     const o = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
     for (let y = 0; y < SY; y++) for (let z = cz * CH; z < cz * CH + CH; z++) for (let x = cx * CH; x < cx * CH + CH; x++) {
       const t = data[id(x, y, z)];
-      if (!t || (t === B.SECRET && isOpenSec(id(x, y, z)))) continue;
+      if (!t || ((t === B.SECRET || t === B.QUIZ) && isOpenSec(id(x, y, z)))) continue;
       const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
       if (t === B.DOOR_OPEN) { openDoor(S, x, y, z); continue; }
       const doorTop = t === B.DOOR && isDoor(get(x, y - 1, z));

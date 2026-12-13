@@ -48,6 +48,7 @@
     try { localStorage.setItem('jc-who', w); } catch (e) { }
     G.Fun.init(w, m);
     G.Play && G.Play.init(w, m);
+    G.Brain && G.Brain.init(w, m);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -198,8 +199,8 @@
   let sel = B.PLANK, barList = [], colorSel = B.COLOR + 1;
   function renderBar() {
     if (W.isColor(sel)) colorSel = sel;
-    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET]);
-    const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
+    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET, B.QUIZ, B.POT, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.BUTTON, B.SECRET, B.QUIZ, B.POT]);
+    const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : i === B.QUIZ ? ' qz' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[ik(sel)] + '개') + (W.isColor(sel) ? ' · 🌈 한 번 더 누르면 색 고르기' : '');
   }
@@ -289,6 +290,7 @@
     { o: B.DOOR, n: 1, need: { [B.PLANK]: 4 } }, { o: B.BELL, n: 1, coin: 10, need: { [B.BRICK]: 1 } },
     { o: B.LIFT, n: 2, coin: 10, need: { [B.METAL]: 1 } }, { o: B.ICE, n: 4, coin: 5, need: { [B.GLASS]: 1 } },
     { o: B.BUTTON, n: 2, need: { [B.STONE]: 1 } }, { o: B.SECRET, n: 4, coin: 5, need: { [B.BRICK]: 4 } },
+    { o: B.QUIZ, n: 1, coin: 5, need: { [B.PLANK]: 4 }, tip: '문제를 맞혀야 열리는 문이에요' }, { o: B.POT, n: 1, need: { [B.METAL]: 1, [B.STONE]: 2 }, tip: '잡은 물고기로 마법 요리를 해요' },
     { o: B.COLOR, n: 4, coin: 2, need: { [B.WALL]: 1 }, label: '🌈 색 블록', tip: '블록 줄 🌈 칸에서 10가지 색 중 골라 놓아요' }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
@@ -360,8 +362,12 @@
     if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER && !guard(w.x, w.y, w.z)) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
     if (guard(t.x, t.y, t.z)) return;
     let b = W.get(t.x, t.y, t.z);
+    // 🌀 미로 울타리: 시계가 도는 동안엔 부술 수 없어요 (지름길 반칙 막기)
+    if (b === B.HEDGE && G.Fun.courseGo && G.Fun.courseGo()) { G.toastOnce('hedgeno', '🌀 시계가 도는 동안엔 미로 울타리를 부술 수 없어요! 길을 찾아봐요', 2); return; }
     // 문은 위·아래 두 칸이 한 번에 빠지고 문 1개로 돌아와요
     if (W.isDoor(b)) { for (const [x, y, z] of G.Fun.doorCells(t.x, t.y, t.z)) if (!(x === t.x && y === t.y && z === t.z)) { W.setBlock(x, y, z, 0); G.Net.edit(x, y, z, 0); } b = B.DOOR; }
+    // 🧮 수수께끼 문도 위·아래 두 칸이 한 번에 빠져요
+    if (b === B.QUIZ) for (const dy of [-1, 1]) if (W.get(t.x, t.y + dy, t.z) === B.QUIZ && !G.isProtected(t.x, t.y + dy, t.z)) { W.setBlock(t.x, t.y + dy, t.z, 0); G.Net.edit(t.x, t.y + dy, t.z, 0); }
     W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
     // ⛏ 광석을 캐면 보석이 나와요 (금·수정·루비) — 처음 캐는 돌에서도 꼭 하나 나와요
     const gem = INFO[b].ore || (b === B.STONE && isK() ? G.Fun.stoneDug() : 0);
@@ -383,7 +389,9 @@
     if (guard(x, y, z)) return;
     W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[ik(sel)]--;
     // 문은 두 칸 높이로 서요 (위가 비어 있으면)
-    if (sel === B.DOOR && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, B.DOOR); G.Net.edit(x, y + 1, z, B.DOOR); }
+    if ((sel === B.DOOR || sel === B.QUIZ) && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, sel); G.Net.edit(x, y + 1, z, sel); }
+    if (sel === B.QUIZ) G.toastOnce('quizhelp', '🧮 수수께끼 문! 바라보고 [놓기]나 아래 단추를 누르면 문제가 나와요. 맞히면 5초 동안 열려요', 60);
+    if (sel === B.POT) G.toastOnce('pothelp', '🍳 요리 냄비! 바라보고 누르면 잡은 물고기로 마법 요리를 만들어요', 60);
     if (sel === B.LIFT) G.toastOnce('lifthelp', '🛗 승강기를 위층에도 똑같은 줄에 놓아요. 위에서 [점프]면 위층으로, [숙이기]면 아래층으로 쓩!', 60);
     if (sel === B.ICE) G.toastOnce('icehelp', '🧊 얼음을 길게 깔아 봐요! 밟으면 쭈욱~ 미끄러지고, [숙이기]면 바로 멈춰요', 60);
     if (sel === B.BUTTON) G.toastOnce('btnhelp', '🔘 단추를 바라보고 [놓기]나 아래 단추를 누르면 둘레 6칸 비밀 벽이 5초 동안 스르륵 열려요', 60);
@@ -691,6 +699,7 @@
     G.Net.update(dt);
     if (started) G.Fun.update(run ? dt : 0, { time, cityView, night: isK() && C.t >= DAY });
     if (started && G.Play) G.Play.update(run ? dt : 0, { time, cityView });
+    if (started && G.Brain) G.Brain.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);
