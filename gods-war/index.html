@@ -376,6 +376,7 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 .fstrack .zone{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,#6dffa0,#1fbf5a);box-shadow:0 0 12px #3fd27a}
 .fstrack .mark{position:absolute;top:-2px;bottom:-2px;width:8px;margin-left:-4px;background:#fff;border-radius:4px;box-shadow:0 0 8px #fff,0 0 2px #000}
 .fshits{text-align:center;font-size:18px;min-height:24px;color:#fff}
+.card.fsjolt{animation:fsJolt .5s ease-out} @keyframes fsJolt{0%{transform:translateX(0)}12%{transform:translateX(-9px) rotate(-.6deg)}28%{transform:translateX(8px) rotate(.5deg)}44%{transform:translateX(-6px)}60%{transform:translateX(4px)}78%{transform:translateX(-2px)}100%{transform:none}} .layer .card.fsjolt::after{display:block;background:none;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 3px #7dffad,inset 0 0 30px rgba(90,255,150,.55);animation:fsJoltG .5s ease-out forwards} @keyframes fsJoltG{from{opacity:1}to{opacity:0}}
 .fishbig{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.03));border:2px solid var(--c)} .fishbig em{font-style:normal;font-size:54px;filter:drop-shadow(0 0 10px var(--c))} .fishbig b{font-size:20px;color:var(--c)} .fishbig span{color:#ffe9a8;font-size:15px}
 /* v24 대장간·탈것·경주·불가사의 */
 .fgbig{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px;border-radius:16px;background:radial-gradient(circle,rgba(255,170,60,.22),rgba(255,255,255,.03));border:2px solid #ffb050} .fgbig em{font-style:normal;font-size:44px;filter:drop-shadow(0 0 12px #ff9a3d)} .fgbig b{font-size:19px} .fgbig span{color:#ffe9a8;font-size:14px}
@@ -990,7 +991,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v250";
+const VER="v251";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -15177,6 +15178,31 @@ const ROSTERTIER=(()=>{ const T=[[80,"전설","#ff7ad9",5],[60,"영웅","#b061ff
 })();
 </script>
 <script>
+/* ================= v251: 🎣 「쏙! 걸렸다!」 손맛 — 창이 흔들리고 당기기 버튼이 두근두근 (모습만) =================
+   - 물고기가 무는 순간: 낚시 창이 좌우로 짧게 덜컹 + 창 테두리 초록 번쩍 + 카메라 살짝 흔들림.
+   - 당기기를 기다리는 동안: 「당기기!」 버튼이 심장처럼 두 번씩 두근(쿵-쿵… 쉬고), 초록 빛 번짐. 남은 시간이 1초 아래면 더 빠르게·붉게.
+   - 막대 칸 테두리도 초록으로 숨 쉬듯 빛남. 초록 칸에 맞추면 버튼이 톡 튀어 오름.
+   - 낚시 규칙·시간·판정 그대로. CSS 무한 애니메이션 없음(낚시 놀이의 기존 rAF 에서 값만 바꿈), 3D 그리기 없음. */
+(()=>{ if(typeof fishLoop!=="function") return;
+  const _loop=fishLoop, _pull=fishPull;
+  function deco(){ const g=FS.game, b=$("fsPull"), tr=$("fsTrack"); if(!g||!b||!tr) return; const now=performance.now();
+    if(g.phase==="bite"&&!g._bt){ g._bt=now; try{ P.shake=Math.max(P.shake||0,.35); }catch(e){}
+      const cd=tr.closest(".card"); if(cd){ cd.classList.remove("fsjolt"); void cd.offsetWidth; cd.classList.add("fsjolt"); setTimeout(()=>cd.classList.remove("fsjolt"),520); } }
+    if(g.phase==="bite"){ const hurry=g.biteT<1, per=hurry?520:820, u=((now-g._bt)%per)/per;
+      const beat=Math.exp(-Math.pow((u-.1)/.075,2))+.75*Math.exp(-Math.pow((u-.34)/.075,2)); const gl=Math.max(.3,beat);      // 쿵-쿵 … 쉼
+      const pop=g._pop?Math.max(0,1-(now-g._pop)/220):0;
+      b.style.transform=`scale(${(1+beat*.09+pop*.14).toFixed(3)}) translateY(${(-pop*4).toFixed(1)}px)`;
+      const col=hurry?"255,90,70":"80,255,140";
+      b.style.boxShadow=`inset 0 -5px 0 rgba(0,0,0,.2),inset 0 2px 0 rgba(255,255,255,.6),0 6px 0 #7a4a00,0 0 ${(14+gl*30).toFixed(0)}px ${(4+gl*10).toFixed(0)}px rgba(${col},${Math.min(1,.5+gl*.5).toFixed(2)})`;
+      b.style.outline=`3px solid rgba(${col},${(.25+beat*.6).toFixed(2)})`; b.style.outlineOffset=`${(3+beat*7).toFixed(1)}px`;
+      b.style.filter=`brightness(${(1+beat*.18).toFixed(2)})`;
+      const br=.5+.5*Math.sin(now/170); tr.style.borderColor=`rgba(${hurry?"255,140,120":"140,255,180"},${(.55+br*.45).toFixed(2)})`; tr.style.boxShadow=`0 0 ${(6+br*10).toFixed(0)}px rgba(${col},.55)`; }
+    else if(g._bt&&!g._clr){ g._clr=1; b.style.transform=b.style.boxShadow=b.style.filter=b.style.outline=b.style.outlineOffset=""; tr.style.borderColor=tr.style.boxShadow=""; } }
+  fishLoop=function(){ _loop(); try{ deco(); }catch(e){} };
+  fishPull=function(){ const g=FS.game, h=g?g.hits:0; _pull(); try{ if(g&&g.hits>h){ g._pop=performance.now(); } deco(); }catch(e){} };
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -15508,7 +15534,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="418ea7e4";
+(function(){ var CUR="c9346d98";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
