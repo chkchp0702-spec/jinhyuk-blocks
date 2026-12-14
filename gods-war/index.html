@@ -934,6 +934,11 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 .row.lvr{padding-right:62px} .row.lvr.lv5 .lvt{background:linear-gradient(90deg,#ff6a8a,#ffcf4a,#6aff9a,#5fd0ff,#c08aff);color:#2a1440;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .row.lvr.lv5{box-shadow:inset 4px 0 0 #ffcf4a,inset 0 1px 0 rgba(255,255,255,.2),0 2px 0 rgba(0,0,0,.35),0 0 14px rgba(255,120,220,.45)}
 .row.lvr.me{outline:2px solid rgba(255,214,120,.75);outline-offset:-2px}
+/* v254: 친구 이름표 레벨 등급 알약 배지 */
+.lbl .plv{display:inline-block;font-style:normal;font-size:11px;font-weight:900;line-height:1;padding:3px 6px 2px;margin-left:4px;border-radius:8px;vertical-align:1px;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),var(--rc);text-shadow:0 1px 0 rgba(0,0,0,.55);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.22)}
+.lbl .plv.t2{color:#1d2633;text-shadow:0 1px 0 rgba(255,255,255,.5)} .lbl .plv.t3{color:#3a2200;text-shadow:0 1px 0 rgba(255,255,255,.45);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 0 9px var(--rc)}
+.lbl .plv.t4{box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.22),0 0 10px var(--rc)}
+.lbl .plv.t5{color:#2a1440;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),linear-gradient(90deg,#ff6a8a,#ffcf4a,#6aff9a,#5fd0ff,#c08aff);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.6),0 0 12px rgba(255,120,220,.7)}
 </style>
 </head>
 <body>
@@ -991,7 +996,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v253";
+const VER="v254";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -15279,6 +15284,23 @@ const WINSPILL=(()=>{ if(typeof THREE==="undefined") return {};
 })();
 </script>
 <script>
+/* ================= v254: 🏅 친구 머리 위 이름표에도 레벨 등급 배지 (모습만) =================
+   함께하는 친구(PEERS)·쉬는 친구(💤) 이름표의 「Lv.N」 을 v250 명부와 같은 등급 색 알약 배지로 바꿈
+   (청동 · 은빛 · 황금 · 보라 영웅 · 무지개 전설, 새싹 계급은 초록). 황금 이상은 빛 번짐.
+   placeLabel 을 감싸 글자(html)만 바꿈 — 05-net.js 메시지 형식·규칙 그대로, 그리기 호출 0, 애니메이션 없음. */
+(function(){
+  if(typeof placeLabel!=="function"||typeof ROSTERTIER==="undefined") return;
+  const RE=/Lv\.(\d+)<\/b>/;
+  const _pl=placeLabel;
+  placeLabel=function(el,x,y,z,html){
+    if(html!==undefined&&el&&(el.__pb||el.__gt)){ const m=RE.exec(html);
+      if(m){ const lv=+m[1], t=ROSTERTIER.tier(lv), o=el.__pb, sprout=o?o.rank===0:/💤 🌱/.test(html);
+        html=html.slice(0,m.index)+`</b><i class="plv t${sprout?0:t[3]}" style="--rc:${sprout?"#5fd07a":t[2]}">Lv.${lv}</i>`+html.slice(m.index+m[0].length).replace(/^\s*<b>\s*<\/b>/,""); } }
+    return _pl.call(this,el,x,y,z,html); };
+  XTICK.push(function(){ if(typeof GHOSTS!=="undefined") for(const id in GHOSTS){ const g=GHOSTS[id]; if(g&&g.lbl&&!g.lbl.__gt) g.lbl.__gt=1; } });
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -15610,7 +15632,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="b2a4ec0d";
+(function(){ var CUR="5e70c064";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
