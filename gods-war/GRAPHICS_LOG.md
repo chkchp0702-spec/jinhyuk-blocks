@@ -251,6 +251,11 @@
 | 235 | 밤 수도: 집 창문 불빛이 바닥에 노란 네모 빛으로 비침(셰이더 판 하나) | 04zzzzzm-winspill.js WINSPILL(PLACED 집·교회, 바닥 판 묶음 1) | ✅ v253 |
 | 236 | 모험가 명부·친구 카드에 레벨 등급 색 테두리·반짝 띠 | 04zzzzzj-rostertier.js ROSTERTIER(showRoster 감쌈) · 01-head.html .lvt | ✅ v250 |
 | 237 | 친구 카드(mmoProfile) 맨 위에도 같은 레벨 등급 배지·테두리 → 친구 카드 창이 따로 없어 머리 위 이름표에 | 04zzzzzn-lbltier.js(placeLabel 감쌈, ROSTERTIER.tier 재사용) · 01-head.html .lbl .plv | ✅ v254 |
+| 238 | 밤 수도 집 창문 불빛 바닥 네모 빛이 가까이 걸어가면 내 그림자가 빛 위에 길게 드리워짐(모습만) | 04zzzzzm-winspill.js uP 하나 | ⏳ |
+| 239 | 이름표 레벨 배지 옆에 친구가 낀 무기 등급 작은 보석 점 | 04zzzzzn-lbltier.js | ⏳ |
+| 240 | 괴물이 죽을 때 금화가 땅에 떨어져 통통 튀다 나에게 빨려옴(지금은 바로 날아감) | 03r-coinfly.js · 04zzzv-coin3d.js | ⏳ |
+| 241 | 기술 버튼 아이콘 둘레 등급(★) 색 테두리 빛 — 상업 RPG 스킬 슬롯 | 04va-skicon.js · 01-head.html | ⏳ |
+| 242 | 미궁 입구 둘레 바닥에 푸른 마법진이 천천히 돔 | 04i-dungeon.js 근처 새 파일(바닥 판 1) | ⏳ |
 | 224 | 지금 공격할 괴물 표시: 발밑 빨간 표적 고리·화살촉 + 머리 위 ▼(정예·보스 금빛) — 상업 MMO 표적 고정 | 04zzzzzf-tgtmark.js TGTMARK(autoFace 와 같은 고르기, 바닥 판 1·점 1) | ✅ v237 |
 
 ## 기록
