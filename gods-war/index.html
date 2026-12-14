@@ -939,6 +939,8 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 .lbl .plv.t2{color:#1d2633;text-shadow:0 1px 0 rgba(255,255,255,.5)} .lbl .plv.t3{color:#3a2200;text-shadow:0 1px 0 rgba(255,255,255,.45);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.2),0 0 9px var(--rc)}
 .lbl .plv.t4{box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.22),0 0 10px var(--rc)}
 .lbl .plv.t5{color:#2a1440;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),linear-gradient(90deg,#ff6a8a,#ffcf4a,#6aff9a,#5fd0ff,#c08aff);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.6),0 0 12px rgba(255,120,220,.7)}
+.lbl .pwg{display:inline-block;width:9px;height:9px;margin-left:5px;vertical-align:1px;transform:rotate(45deg);border-radius:2px;background:linear-gradient(135deg,#fff 0%,var(--wc) 38%,var(--wc) 62%,rgba(0,0,0,.35) 100%);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.35)}
+.lbl .pwg.g2{box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.4),0 0 7px var(--wc)} .lbl .pwg.g3{width:10px;height:10px;box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.5),0 0 9px var(--wc),0 0 3px #fff}
 </style>
 </head>
 <body>
@@ -996,7 +998,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v255";
+const VER="v256";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -15342,6 +15344,22 @@ const DGCIRCLE=(()=>{
 })();
 </script>
 <script>
+/* ================= v256: 💎 친구 이름표 레벨 배지 옆에 낀 무기 등급 보석 (모습만) =================
+   함께하는 친구(PEERS) 이름표의 레벨 배지 바로 옆에 작은 마름모 보석이 붙음 — 친구가 낀 무기 등급 색
+   (일반 회색 · 희귀 파랑 · 영웅 보라 · 신화 금빛). 영웅·신화는 은은한 빛 번짐. 무기 없으면 안 붙음.
+   친구가 이미 보내는 st 메시지의 w(무기 등급)만 읽음 — 05-net.js 메시지 형식·규칙 그대로, 글자(html)만 바꿔 그리기 호출 0. */
+(function(){
+  if(typeof placeLabel!=="function"||typeof RAR==="undefined") return;
+  const _pl=placeLabel;
+  placeLabel=function(el,x,y,z,html){
+    if(html!==undefined&&el&&el.__pb){ const o=el.__pb, w=o.w|0;
+      if(o.w>=0&&w<RAR.length){ const gem=`<i class="pwg g${w}" style="--wc:${RAR[w].c}" title="${RAR[w].n} 무기"></i>`;
+        const m=/Lv\.\d+<\/b>/.exec(html); // 이 감싸기가 바깥 → 04zzzzzn 레벨 배지로 바뀌기 전 글자에 끼워 넣음(배지 바로 뒤에 붙게 됨)
+        if(m){ const e=m.index+m[0].length; html=html.slice(0,e)+gem+html.slice(e); } } }
+    return _pl.call(this,el,x,y,z,html); };
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -15672,6 +15690,20 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<!--auto-update--><script>
+(function(){ var CUR="9287c9f4";
+  function check(){ if(!/^https?:/.test(location.protocol)) return;
+    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
+      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
+      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
+        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
+        Promise.all(p).then(go,go); }catch(e){ go(); }
+    }).catch(function(){});
+  }
+  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
+})();
+</script><!--/auto-update-->
 </body>
 </html>
 <script>
