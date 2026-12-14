@@ -12,6 +12,7 @@ window.G = window.G || {};
   let boxKey = '', padKey = '', sqKey = '', trees = [], scanT = 0;
   Co._dbg = () => ({ boxes: boxes.length, pads: pads.length, frogs: frogs.filter(f => f.on).length, sq: sqs.filter(s => s.on).length, sun: sun ? [sun.visible, +sun.material.opacity.toFixed(2)] : 0, webs: web ? [web.visible, webs.length] : 0 });
 
+  Co._frogs = frogs; // 개구리 합창 음표(breeze.js)가 봐요
   Co._pos = () => ({ box: boxes[0], sq: sqs.find(s => s.on), frog: frogs.find(f => f.on), web: webs[0] });
   const W = () => G.W;
   const hash = (x, z, s) => { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
