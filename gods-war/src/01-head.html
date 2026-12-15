@@ -779,6 +779,16 @@ body.eco .mbtn.newdot,body.eco .mbtn.newdot::before{animation:none!important}
 .act.pot.pnope .pbot{animation:pbNope .34s ease-in-out}
 .act.pot.pnope .pbadge{background:linear-gradient(180deg,#ffb4a8,#e0392a);color:#fff;border-color:#4a0800}
 .act.pot.plow:not(.pempty){animation:pbLow .7s ease-out}
+.act.pot .pblv{transition:transform .6s cubic-bezier(.3,1.35,.5,1)}
+.act.pot.pl0 .pblv{transform:translateY(21px)} .act.pot.pl1 .pblv{transform:translateY(12px)} .act.pot.pl2 .pblv{transform:translateY(7px)} .act.pot.pmany .pblv{transform:translateY(-3px)}
+.act.pot.pempty .pbwave{transform:none}
+.act.pot.pempty .pbot{opacity:.75}
+.act.pot.pfew .pbadge{background:linear-gradient(180deg,#ffe0b0,#ff8a3a 55%,#c8401a);border-color:#4a1400;color:#fff;text-shadow:0 1px 0 #6a1c00}
+.act.pot.pfew.pblink .pbadge{animation:pbFew .65s ease-out 1}
+.act.pot.pfew.pblink .pbot{animation:pbFewB .65s ease-out 1}
+.act.pot.pfew.pblink.pdrink .pbot{animation:pbShake .55s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pbFew{0%{transform:scale(1);box-shadow:0 2px 0 rgba(0,0,0,.45),0 0 0 0 rgba(255,140,60,.9)}40%{transform:scale(1.22);box-shadow:0 2px 0 rgba(0,0,0,.45),0 0 0 6px rgba(255,140,60,.45)}100%{transform:scale(1);box-shadow:0 2px 0 rgba(0,0,0,.45),0 0 0 10px rgba(255,140,60,0)}}
+@keyframes pbFewB{0%,100%{filter:drop-shadow(0 2px 0 rgba(0,0,0,.45))}40%{filter:drop-shadow(0 2px 0 rgba(0,0,0,.45)) drop-shadow(0 0 6px #ffb060) brightness(1.25)}}
 @keyframes pbWave{from{transform:translateX(0)}to{transform:translateX(-20px)}}
 @keyframes pbSlosh{0%{transform:translate(0,-3px) rotate(-6deg)}35%{transform:translate(-8px,2px) rotate(5deg)}70%{transform:translate(-14px,-1px) rotate(-2deg)}100%{transform:translate(-20px,0)}}
 @keyframes pbShake{0%{transform:rotate(0) scale(1)}20%{transform:rotate(-18deg) scale(1.15)}45%{transform:rotate(14deg) scale(1.1)}70%{transform:rotate(-7deg)}100%{transform:none}}
