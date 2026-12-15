@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '9d15a60bec';
+{ const JCV = 'cb54b52651';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -92,6 +92,8 @@ body.touch .slot em{display:none}
 <button id="bFish" hidden>🎣 낚시</button>
 <button id="bUse" hidden>🚪 열기</button>
 <button id="bZipOff" hidden>🧗 내리기</button>
+<div id="campBox" hidden><div class="cbm"><i class="stick"></i><i id="cbMallow"></i><em>🔥</em></div><div class="cbr"><div id="cbBar"><s id="cbZone"></s><b id="cbNeedle"></b></div><p id="cbTip"></p><div class="cbb"><button id="cbTap">🍡 톡!</button><button id="cbStop">그만</button></div></div></div>
+<div id="cnPick" hidden></div>
 <button id="bStk" hidden>⭐ 칭찬</button><div id="stkPick" hidden></div>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="stampBar" hidden><span id="stampTxt"></span><button id="stampCancel">그만</button></div><div id="selname"></div><div id="colorPick" hidden></div><div id="bar"></div></div>
 
@@ -444,6 +446,34 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 #tankList button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:0;border-radius:12px;background:#fff;box-shadow:0 3px 0 #9cc4e0;font-size:16px;color:#21425c}#tankList button span{font-size:30px}#tankList button small{color:#5a7a93}
 body[data-mode=war] #tankBox{display:none!important}
 #bUse.zip{background:#e8a33a;color:#fff;box-shadow:0 4px 0 #9a5f14}#bZipOff{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#e8a33a;color:#fff;font-size:19px;box-shadow:0 4px 0 #9a5f14;z-index:30}
+#bUse.camp{background:#ff8a3a;color:#fff;box-shadow:0 4px 0 #b0501a}#bUse.cannon{background:#4a5260;color:#ffe066;box-shadow:0 4px 0 #22262e}
+#campBox{position:fixed;left:50%;bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px));transform:translateX(-50%);display:flex;gap:12px;align-items:center;width:min(400px,92vw);background:#2b1d14ee;color:#fff3d6;border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #120a05,0 10px 24px rgba(0,0,0,.3);z-index:6}
+#campBox[hidden]{display:none}
+#campBox .cbm{position:relative;width:64px;height:78px;flex:none}
+#campBox .stick{position:absolute;left:29px;top:30px;width:6px;height:44px;background:#a8703a;border-radius:3px;transform:rotate(-12deg)}
+#cbMallow{position:absolute;left:14px;top:4px;width:36px;height:36px;border-radius:12px;background:#fffaf0;box-shadow:inset -4px -5px 0 rgba(0,0,0,.12),0 0 14px rgba(255,180,60,.6);transition:transform .2s}
+#campBox .cbm em{position:absolute;left:18px;top:46px;font-style:normal;font-size:26px;animation:cbf .35s infinite alternate}
+@keyframes cbf{to{transform:scale(1.15,1.25) translateY(-2px)}}
+#campBox .cbr{flex:1;min-width:0}
+#cbBar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,#fffaf0,#fff0b8 35%,#e0a040 80%,#2b1d14)}
+#cbZone{position:absolute;top:-3px;bottom:-3px;border:3px solid #ffd23f;border-radius:8px;box-shadow:0 0 8px #ffd23f}
+#cbNeedle{position:absolute;top:-6px;width:6px;height:26px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #2b1d14}
+#cbTip{margin:7px 0 6px;font-size:15px;line-height:1.3}#cbTip b{font-weight:400;color:#ffd23f}
+#campBox .cbb{display:flex;gap:8px}
+#cbTap{flex:1;height:44px;border:0;border-radius:12px;background:#f3e6cf;color:#3b2414;font-size:20px;box-shadow:0 4px 0 #b9824a}
+#cbTap.gold{background:#ffd23f;box-shadow:0 4px 0 #c99a1a,0 0 16px #ffd23f;animation:cbg .4s infinite alternate}
+@keyframes cbg{to{transform:scale(1.05)}}
+#cbStop{height:44px;padding:0 12px;border:0;border-radius:12px;background:#5a4030;color:#fff3d6;font-size:16px}
+#cnPick{position:fixed;left:50%;bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px));transform:translateX(-50%);width:min(380px,92vw);background:#fff8ec;border-radius:16px;padding:8px;box-shadow:0 4px 0 #4a5260,0 10px 24px rgba(0,0,0,.25);z-index:6;color:#3b2414}
+#cnPick[hidden]{display:none}
+#cnPick p{margin:2px 4px 6px;font-size:16px}#cnPick p small{font-size:12px;color:#7a6a5a}
+#cnPick div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#cnPick button{border:0;border-radius:12px;background:#e9edf3;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;font-size:15px;color:#2b3140;box-shadow:0 3px 0 #a9b2c0}
+#cnPick button span{font-size:28px;line-height:1.1}#cnPick button small{font-size:11px;color:#6a7280}
+#cnPick button[data-k=home],#cnPick button[data-k=peer]{background:#ffe9a8;box-shadow:0 3px 0 #d2a83a}
+#cnPick button[data-k=x]{background:#f3e6cf;box-shadow:0 3px 0 #b9824a}
+body[data-mode=war] #campBox,body[data-mode=war] #cnPick{display:none!important}
+@media (orientation:landscape) and (max-height:520px){#campBox,#cnPick{bottom:100px}#campBox .cbm{width:48px;height:60px;transform:scale(.8)}#cbTap,#cbStop{height:38px}#cnPick button span{font-size:22px}}
 #bUse.quiz{background:#8e5cc4;color:#fff;box-shadow:0 4px 0 #5b2d8a}#bUse.pot{background:#f08a3a;color:#fff;box-shadow:0 4px 0 #a8501e}
 #bStk{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd84d;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #c9a227;z-index:4}
 #bStk[hidden]{display:none}
@@ -463,38 +493,40 @@ body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{displ
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=9d15a60bec"></script>
-<script src="js/world.js?v=9d15a60bec"></script>
-<script src="js/player.js?v=9d15a60bec"></script>
-<script src="js/buildings.js?v=9d15a60bec"></script>
-<script src="js/city.js?v=9d15a60bec"></script>
-<script src="js/monsters.js?v=9d15a60bec"></script>
-<script src="js/net.js?v=9d15a60bec"></script>
-<script src="js/war.js?v=9d15a60bec"></script>
-<script src="js/fx.js?v=9d15a60bec"></script>
-<script src="js/nature.js?v=9d15a60bec"></script>
-<script src="js/life.js?v=9d15a60bec"></script>
-<script src="js/weather.js?v=9d15a60bec"></script>
-<script src="js/deco.js?v=9d15a60bec"></script>
-<script src="js/splash.js?v=9d15a60bec"></script>
-<script src="js/looks.js?v=9d15a60bec"></script>
-<script src="js/garden.js?v=9d15a60bec"></script>
-<script src="js/voyage.js?v=9d15a60bec"></script>
-<script src="js/harbor.js?v=9d15a60bec"></script>
-<script src="js/pals.js?v=9d15a60bec"></script>
-<script src="js/critters.js?v=9d15a60bec"></script>
-<script src="js/blossom.js?v=9d15a60bec"></script>
-<script src="js/glimmer.js?v=9d15a60bec"></script>
-<script src="js/cozy.js?v=9d15a60bec"></script>
-<script src="js/breeze.js?v=9d15a60bec"></script>
-<script src="js/sound.js?v=9d15a60bec"></script>
-<script src="js/fun.js?v=9d15a60bec"></script>
-<script src="js/play.js?v=9d15a60bec"></script>
-<script src="js/fishdex.js?v=9d15a60bec"></script>
-<script src="js/brain.js?v=9d15a60bec"></script>
-<script src="js/twin.js?v=9d15a60bec"></script>
-<script src="js/zip.js?v=9d15a60bec"></script>
-<script src="js/game.js?v=9d15a60bec"></script>
+<script src="js/textures.js?v=cb54b52651"></script>
+<script src="js/world.js?v=cb54b52651"></script>
+<script src="js/player.js?v=cb54b52651"></script>
+<script src="js/buildings.js?v=cb54b52651"></script>
+<script src="js/city.js?v=cb54b52651"></script>
+<script src="js/monsters.js?v=cb54b52651"></script>
+<script src="js/net.js?v=cb54b52651"></script>
+<script src="js/war.js?v=cb54b52651"></script>
+<script src="js/fx.js?v=cb54b52651"></script>
+<script src="js/nature.js?v=cb54b52651"></script>
+<script src="js/life.js?v=cb54b52651"></script>
+<script src="js/weather.js?v=cb54b52651"></script>
+<script src="js/deco.js?v=cb54b52651"></script>
+<script src="js/splash.js?v=cb54b52651"></script>
+<script src="js/looks.js?v=cb54b52651"></script>
+<script src="js/garden.js?v=cb54b52651"></script>
+<script src="js/voyage.js?v=cb54b52651"></script>
+<script src="js/harbor.js?v=cb54b52651"></script>
+<script src="js/pals.js?v=cb54b52651"></script>
+<script src="js/critters.js?v=cb54b52651"></script>
+<script src="js/blossom.js?v=cb54b52651"></script>
+<script src="js/glimmer.js?v=cb54b52651"></script>
+<script src="js/cozy.js?v=cb54b52651"></script>
+<script src="js/breeze.js?v=cb54b52651"></script>
+<script src="js/sound.js?v=cb54b52651"></script>
+<script src="js/fun.js?v=cb54b52651"></script>
+<script src="js/play.js?v=cb54b52651"></script>
+<script src="js/fishdex.js?v=cb54b52651"></script>
+<script src="js/brain.js?v=cb54b52651"></script>
+<script src="js/twin.js?v=cb54b52651"></script>
+<script src="js/zip.js?v=cb54b52651"></script>
+<script src="js/camp.js?v=cb54b52651"></script>
+<script src="js/cannon.js?v=cb54b52651"></script>
+<script src="js/game.js?v=cb54b52651"></script>
 
 </body>
 </html>

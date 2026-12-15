@@ -278,6 +278,7 @@
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
     fixN = 0; fixCd = 0; hitAt = [0, 0]; hillOwner = -1; hillN = [0, 0]; hillT = 0;
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
+    dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
@@ -500,6 +501,94 @@
   Wr.hillInfo = () => ({ owner: hillOwner, n: hillN.slice(), coin: HILL.coin, me });
   Wr._hill = () => ({ c: hillC(), y: hillY });
 
+  // ---------- 🪂 하늘 보급 상자 (J12/15-3) ----------
+  // 가끔(처음 35초 뒤, 그다음 60초마다) 가운데 들판에 낙하산 상자가 8초 동안 흔들흔들 내려와요.
+  // 땅에 닿은 뒤 병사(어느 편이든)나 내가 먼저 닿으면 그 편 돈 +60. 연합군이면 진혁이·진율이 지갑 둘 다 +60.
+  // 컴퓨터랑·연합군에서만 나와요 — 형제 대결엔 없어요(먼저 잡기 다툼 방지). 25초 동안 아무도 안 오면 사라져요
+  const CR = { first: 35, every: 60, fall: 8, h: 22, coin: 60, r: 1.6, pr: 1.9, life: 25 };
+  let crate = null, crT = CR.first, crId = 1 + Math.floor(Math.random() * 1e6), crLast = null, crShown = 0, crAsk = 0;
+  const CRW = new THREE.MeshLambertMaterial({ color: 0xc08a48 }), CRD = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+  const CRR = new THREE.MeshLambertMaterial({ color: 0xe8423a, side: THREE.DoubleSide }), CRH = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const CRY = new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false }), CRS = new THREE.MeshBasicMaterial({ color: 0x5a4a3a });
+  function crateMesh() {
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), CRW); box.position.y = 0.45; g.add(box);
+    for (const y of [0.12, 0.78]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 0.96), CRD); b.position.y = y; g.add(b); }
+    for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 0.12), CRY); b.position.y = 0.91; b.rotation.y = r; g.add(b); } // 노란 리본
+    const ch = new THREE.Group();
+    for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(new THREE.SphereGeometry(1.5, 4, 5, i * Math.PI / 3, Math.PI / 3, 0, Math.PI / 2), i % 2 ? CRH : CRR); w.scale.y = 0.6; w.position.y = 3.1; ch.add(w); }
+    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.3, 0.03), CRS); l.position.set(x * 0.6, 2.0, z * 0.6); l.rotation.set(z * 0.38, 0, -x * 0.38); ch.add(l); }
+    g.add(ch);
+    const mk = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.6, 4), CRY); mk.rotation.x = Math.PI; mk.position.y = 4.9; g.add(mk); // ▼ 여기예요!
+    g.userData = { ch, mk };
+    return g;
+  }
+  function crateSpot() {
+    const sd = Math.random() < 0.5 ? -1 : 1;
+    return { x: W.SX / 2 + sd * (9 + Math.random() * 9), z: castleC(0).z + (Math.random() - 0.5) * 6 };
+  }
+  function addCrate(id, x, z, fall) {
+    if (crate) dropCrate(false);
+    const g = crateMesh(), gy = groundAt(x, z);
+    crate = { id, x, z, gy, fall, life: CR.life, g };
+    g.position.set(x, gy + CR.h * Math.max(0, fall) / CR.fall, z); G.scene.add(g);
+    G.toast('🪂 하늘에서 보급 상자가 내려와요! 우리 병사나 내가 먼저 닿으면 돈 +' + CR.coin);
+    G.Snd && G.Snd.pop && G.Snd.pop();
+  }
+  function dropCrate(taken) {
+    if (!crate) return;
+    G.scene.remove(crate.g);
+    if (G.Mon) G.Mon.puff(crate.x, crate.gy + 0.5, crate.z, taken ? 0xffd23f : 0xc08a48, taken ? 14 : 6);
+    crate = null;
+  }
+  // 이 기기가 계산할 때(컴퓨터랑 · 연합군 방장): 상자를 가져간 편에 돈
+  function pickCrate(side, w, by) { // by: 주운 사람('jh'·'jy') — 병사가 주웠으면 ''
+    if (!crate) return;
+    const id = crate.id, x = crate.x, z = crate.z, gy = crate.gy;
+    if (coop) { if (side === 1) S[1].coins += CR.coin; else { const duo = G.Net.peerOnline(G.Net.other(G.Net.me())); for (const k of [0, 2]) if (k === myW || duo) S[k].coins += CR.coin; } }
+    else S[side].coins += CR.coin;
+    crLast = { id, side, by: by || '' };
+    dropCrate(true);
+    crateNews(crLast, x, gy, z);
+  }
+  function crateNews(l, x, y, z) {
+    crShown = l.id;
+    const ours = l.side === me;
+    if (ours) {
+      const duo = coop && G.Net.peerOnline(G.Net.other(G.Net.me()));
+      const who = l.by ? (l.by === G.Net.me() ? '내가' : G.Net.name(l.by) + '가') : '우리 병사가';
+      G.toast('🪂 보급 도착! ' + who + ' 상자를 주웠어요 · 돈 +' + CR.coin + (duo ? ' (둘 다!)' : ''));
+      G.Snd && G.Snd.gem && G.Snd.gem();
+      if (G.FX && G.FX.pop) { G.FX.pop(x, y + 1.2, z, 0xffd23f, 26, 3.2); G.FX.pop(x, y + 1.2, z, 0xffffff, 10, 2); }
+    } else G.toastOnce('crfoe', '🪂 컴퓨터가 보급 상자를 가져갔어요. 다음 상자는 우리가 먼저!', 3);
+  }
+  function crateTick(dt, time) {
+    if (pvp) return;
+    const sim = !coop || host;
+    if (sim && !ended && !crate) { crT -= dt; if (crT <= 0) { crT = CR.every; const p = crateSpot(); addCrate(crId++, p.x, p.z, CR.fall); } }
+    if (!crate) return;
+    const c = crate, u = c.g.userData;
+    if (c.fall > 0) c.fall -= dt;
+    const air = c.fall > 0;
+    c.g.position.set(c.x, c.gy + CR.h * Math.max(0, c.fall) / CR.fall, c.z);
+    c.g.rotation.z = air ? Math.sin(time * 2) * 0.12 : 0; c.g.rotation.y = air ? time * 0.3 : c.g.rotation.y;
+    u.ch.visible = c.fall > -0.6; if (!air) u.ch.scale.setScalar(Math.max(0.05, 1 + c.fall / 0.6)); // 땅에 닿으면 낙하산이 스르륵 접혀요
+    u.mk.position.y = (air ? 4.9 : 1.9) + Math.sin(time * 4) * 0.15; u.mk.rotation.y = time * 2;
+    if (air) return;
+    if (sim) { c.life -= dt; if (c.life <= 0) { dropCrate(false); return; } }
+    if (ended) return;
+    // 내가 닿았어요
+    const mine = Math.hypot(P.x - c.x, P.z - c.z) < CR.pr && Math.abs(P.y - c.gy) < 2.5;
+    if (mine) {
+      if (sim) { pickCrate(me, myW, G.Net.me()); return; }
+      if (crAsk !== c.id) { crAsk = c.id; coopSend({ c: 'crate', id: c.id }); }
+    }
+    if (!sim) return;
+    for (const v of units) if (Math.hypot(v.x - c.x, v.z - c.z) < CR.r) { pickCrate(v.side, v.w, ''); return; }
+  }
+
+  Wr._crate = t => { if (t != null) crT = t; return crate && { id: crate.id, x: crate.x, z: crate.z, gy: crate.gy, fall: crate.fall }; };
+
   // ---------- 싸우기 ----------
   const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.w].lv.weapon);
   function hurt(u, d, by) {
@@ -646,7 +735,7 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; }
+    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
@@ -670,6 +759,14 @@
       }
       for (const f of fences.slice()) if (!fs.has(f.id)) dropFence(f, f.hp < FEN.hp * 0.25);
     }
+    // 🪂 보급 상자: 방장이 보낸 그대로
+    if ('k' in d) {
+      const k = d.k, at = crate ? [crate.x, crate.gy, crate.z] : [W.SX / 2, 12, W.SZ / 2];
+      if (Array.isArray(k)) { if (!crate || crate.id !== k[0]) addCrate(k[0], +k[1], +k[2], +k[3]); else if (Math.abs(crate.fall - k[3]) > 0.6) crate.fall = +k[3]; }
+      else if (crate) { const c = crate; const took = Array.isArray(d.kl) && d.kl[0] === c.id; dropCrate(took); }
+      if (Array.isArray(d.kl) && d.kl[0] !== crShown) { if (crShown === -1) crShown = d.kl[0]; else crateNews({ id: d.kl[0], side: d.kl[1], by: d.kl[2] || '' }, at[0], at[1], at[2]); }
+      if (crShown === -1) crShown = 0;
+    }
     if (S[1].hp <= 0) finish('win'); else if (S[0].hp <= 0) finish('lose');
   }
   // 방장 기기: 형제가 보낸 명령을 대신 해 줘요
@@ -685,6 +782,7 @@
       const x = Math.round((+d.x || 0) * 2) / 2, z = Math.round(+d.z || 0), c = castleC(0), s = S[w];
       if (x - c.x > 6 && x < W.SX / 2 - 9 && z >= 4 && z <= W.SZ - 5 && s.coins >= FEN.cost && fences.length < FEN.max * 2) { s.coins -= FEN.cost; addFence(x, z, 0); G.toastOnce('fenby', '🪵 ' + G.Net.name(from) + '가 울타리를 세웠어요!', 2); }
     }
+    else if (d.c === 'crate') { if (crate && crate.id === d.id && crate.fall <= 0 && !ended) pickCrate(0, w, from); }
     else if (d.c === 'fix') { if (applyFix(0)) { const c = castleC(0); if (G.FX && G.FX.pop) G.FX.pop(c.x, W.topSolid(Math.floor(c.x), Math.floor(c.z)) + 1.5, c.z, 0xffd23f, 16, 3); G.toastOnce('fixby', '🔨 ' + G.Net.name(from) + '가 우리 성을 고쳤어요! +' + FIX.hp, 2); } }
   }
   function coopTick(dt) {
@@ -702,7 +800,9 @@
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
         u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w]),
-        f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)])
+        f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
+        k: crate ? [crate.id, +crate.x.toFixed(1), +crate.z.toFixed(1), +crate.fall.toFixed(1)] : 0,
+        kl: crLast ? [crLast.id, crLast.side, crLast.by || ''] : 0
       }, false);
     } else if (hitQ.h.length) { coopSend({ c: 'hit', h: hitQ.h }); hitQ = { h: [], c: 0 }; }
   }
@@ -721,6 +821,7 @@
     if (coop) coopTick(dt);
     fenceTick(dt);
     hillTick(dt, time);
+    crateTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {
       const duo = G.Net.peerOnline(G.Net.other(G.Net.me()));

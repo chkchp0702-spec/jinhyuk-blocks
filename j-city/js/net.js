@@ -105,7 +105,7 @@ function MiniMQTT(url,opt){
     else if (kind === 'm') {
       if ((d.q || 0) <= p.mq) return; p.mq = d.q;
       if (!p.online) { p.online = true; G.toast(NAMES[w] + '가 들어왔어요! 같이 놀아요'); }
-      p.tx = d.x; p.ty = d.y; p.tz = d.z; p.yaw = d.r; p.hang = d.h | 0; p.last = performance.now();
+      p.tx = d.x; p.ty = d.y; p.tz = d.z; p.yaw = d.r; p.hang = d.h | 0; p.cn = d.c | 0; p.last = performance.now();
       if (!p.mesh) { p.mesh = avatar(w); p.x = d.x; p.y = d.y; p.z = d.z; }
       p.mesh.visible = true;
     } else if (kind === 'e') {
@@ -163,7 +163,7 @@ function MiniMQTT(url,opt){
     if (!Net.up) { Net.state = '연결하는 중…'; return; }
     const o = Net.peers[Net.other(me)];
     Net.state = o && o.online ? NAMES[Net.other(me)] + '와 함께 · 접속 중' : NAMES[Net.other(me)] + ' 기다리는 중';
-    posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOTN + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2), h: P.zip ? 1 : 0 }, false); }
+    posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOTN + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2), h: P.zip && !P.cn ? 1 : 0, c: P.cn | 0 }, false); }
     edT -= dt; if (edT <= 0 && edQ.length) { edT = 0.3; sendAll(ROOTN + 'e/' + me, { q: ++q, e: edQ.splice(0, 400) }, false); }
     profT -= dt;
     if (profDirty && profT <= 0) {

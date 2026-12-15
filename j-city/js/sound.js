@@ -83,6 +83,10 @@
     // ⭐ 칭찬 스티커 착!
     stk() { tone(1200, 0, 0.05, 'square', 0.06); [0, 4, 7].forEach((k, i) => tone(NOTE[k % 7] * (k >= 7 ? 4 : 2), 0.05 + i * 0.07, 0.25, 'triangle', 0.15)); },
     muted: () => muted,
+    // 💥 대포 펑 · ✋ 하이파이브 짝 · 🔥 모닥불 타닥
+    boom() { tone(95, 0, 0.5, 'sawtooth', 0.16, 38); tone(62, 0, 0.55, 'sine', 0.38, 30); tone(820, 0.02, 0.22, 'square', 0.05, 180); },
+    clap() { tone(1900, 0, 0.05, 'square', 0.12, 900); tone(1250, 0.012, 0.08, 'triangle', 0.12, 600); [0, 4].forEach((k, i) => tone(NOTE[k] * 4, 0.1 + i * 0.08, 0.22, 'triangle', 0.12)); },
+    crackle() { const f = 1300 + Math.random() * 900; tone(f, 0, 0.03, 'square', 0.025, f * 0.6); },
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };
 })(window.G);

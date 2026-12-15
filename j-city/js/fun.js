@@ -234,7 +234,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52, 54, 55, 76]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52, 54, 55, 76, 77, 78]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -653,6 +653,8 @@
     G.Net.pub('ding/' + who, { from: who, to: o, x: t.x, y: t.y, z: t.z }, false);
     G.toast('🔔 딩동! ' + name(o) + '에게 알렸어요');
   }
+  // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
+  const ext = v => (G.Camp && G.Camp.owns(v)) ? G.Camp : (G.Cannon && G.Cannon.owns(v)) ? G.Cannon : null;
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;
@@ -663,6 +665,7 @@
     if (G.Brain && (v === B.QUIZ || v === B.POT)) return G.Brain.useBlock(t, v);
     if (G.Twin && (v === B.TWIN || W.isTank(v))) return G.Twin.useBlock(t, v);
     if (G.Zip && v === B.ZIP) return G.Zip.useBlock(t);
+    const e = ext(v); if (e) return e.useBlock(t, v);
     return false;
   };
   F.onDing = function (d) {
@@ -676,19 +679,20 @@
   function useTick(dt, o) {
     bellCd = Math.max(0, bellCd - dt);
     const b = $('bUse'); if (!b) return;
-    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding())) { b.hidden = true; return; }
+    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding()) || (G.Cannon && G.Cannon.busy()) || (G.Camp && G.Camp.busy())) { b.hidden = true; return; }
     useT -= dt;
     if (useT <= 0) {
       useT = 0.15; useHit = null;
       const d = new THREE.Vector3(); G.cam.getWorldDirection(d);
       const h = W.raycast(P.eye(), d, 6), v = h && W.get(h.x, h.y, h.z);
-      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON || v === B.QUIZ || v === B.POT || v === B.TWIN || W.isTank(v) || v === B.ZIP)) useHit = h;
+      if (h && (W.isDoor(v) || v === B.BELL || v === B.BUTTON || v === B.QUIZ || v === B.POT || v === B.TWIN || W.isTank(v) || v === B.ZIP || ext(v))) useHit = h;
     }
     if (!useHit) { b.hidden = true; return; }
     const v = W.get(useHit.x, useHit.y, useHit.z);
-    const text = v === B.ZIP ? (G.Zip ? G.Zip.label(useHit) : '') : v === B.TWIN ? '🤝 같이 꾹!' : v === B.TANK ? '🐠 물고기 넣기' : W.isTank(v) ? '🐠 먹이 주기' : v === B.QUIZ ? (W.isOpenSecret(useHit.x, useHit.y, useHit.z) ? '' : '🧮 문제 풀기') : v === B.POT ? '🍳 요리하기' : v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
+    const e = ext(v);
+    const text = e ? e.label(useHit, v) : v === B.ZIP ? (G.Zip ? G.Zip.label(useHit) : '') : v === B.TWIN ? '🤝 같이 꾹!' : v === B.TANK ? '🐠 물고기 넣기' : W.isTank(v) ? '🐠 먹이 주기' : v === B.QUIZ ? (W.isOpenSecret(useHit.x, useHit.y, useHit.z) ? '' : '🧮 문제 풀기') : v === B.POT ? '🍳 요리하기' : v === B.BELL ? '🔔 딩동' : v === B.BUTTON ? '🔘 누르기' : v === B.DOOR ? '🚪 문 열기' : v === B.DOOR_OPEN ? '🚪 문 닫기' : '';
     if (!text) { b.hidden = true; return; }
-    if (b.dataset.t !== text) { b.textContent = text; b.className = v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : v === B.QUIZ ? 'quiz' : v === B.POT ? 'pot' : v === B.TWIN ? 'twin' : W.isTank(v) ? 'tank' : v === B.ZIP ? 'zip' : ''; b.dataset.t = text; }
+    if (b.dataset.t !== text) { b.textContent = text; b.className = e ? e.cls : v === B.BELL ? 'bell' : v === B.BUTTON ? 'btn' : v === B.QUIZ ? 'quiz' : v === B.POT ? 'pot' : v === B.TWIN ? 'twin' : W.isTank(v) ? 'tank' : v === B.ZIP ? 'zip' : ''; b.dataset.t = text; }
     b.hidden = false; $('bFish').hidden = true;
   }
   $('bUse').addEventListener('click', e => { e.stopPropagation(); if (useHit) F.useBlock(useHit); useT = 0; });

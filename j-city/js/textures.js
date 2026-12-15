@@ -163,6 +163,35 @@ window.G = window.G || {};
     p(x, y, (Math.floor(d) % 2) ? 0x9a6a3c : 0xb8844f, (rnd() - .5) * .1);
   }));
 
+  // 🔥 모닥불: 윗면은 재 위에 엇갈린 통나무 + 빨간 불씨 · 옆면은 아래 돌 둘레 + 위 통나무 끝(불빛)
+  T(59, p => each((x, y) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (d > 6.5) { p(x, y, 0x8a8a8f, (x + y) % 3 ? -.1 : .12); return; }
+    const logA = Math.abs(x - y) < 1.6, logB = Math.abs(x + y - 15) < 1.6;
+    if (logA || logB) { p(x, y, 0x7a4a24, (x % 3 === 0 ? -.25 : .05) + (rnd() - .5) * .1); return; }
+    const r = rnd(); p(x, y, r < .3 ? 0xff5a1a : r < .5 ? 0xffb13a : 0x3a2c26, (rnd() - .5) * .2);
+  }));
+  T(60, p => each((x, y) => {
+    if (y <= 3) { const r = rnd(); p(x, y, r < .22 ? 0xff7a1a : r < .32 ? 0xffc23a : 0x3a2a22, (rnd() - .5) * .2); return; } // 숯 + 불씨
+    const row = y < 9 ? 0 : 1, off = row ? 4 : 0, edge = y === 8 || y === 15 || (x + off) % 8 === 0;
+    p(x, y, edge ? 0x55555b : 0x8f8f95, edge ? 0 : (rnd() - .5) * .22 + (y === 4 || y === 9 ? .15 : 0)); // 돌 둘레
+  }));
+  // 💥 대포: 윗면은 까만 쇠 받침 + 가운데 동그란 구멍 · 옆면은 나무 받침대 + 커다란 바퀴
+  T(61, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d < 3) { p(x, y, 0x15161a, 0); return; }
+    if (d < 4.3) { p(x, y, 0x5a5f68, x + y < 15 ? .25 : -.15); return; }
+    p(x, y, 0x9a6a3c, (y % 4 === 3 ? -.3 : 0) + (rnd() - .5) * .12);
+  }));
+  T(62, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 8.5);
+    if (d < 1.4) { p(x, y, 0x5a5f68, .1); return; }
+    if (d > 5.2 && d < 6.6) { p(x, y, 0x4a2c14, (rnd() - .5) * .15); return; }
+    if (d <= 5.2 && (Math.abs(x - 7.5) < 0.7 || Math.abs(y - 8.5) < 0.7)) { p(x, y, 0x6b4423, 0); return; }
+    if (y < 2) { p(x, y, 0x3a3d44, x % 4 === 0 ? .25 : 0); return; }
+    p(x, y, 0xb07a3c, (y % 5 === 4 ? -.3 : 0) + (rnd() - .5) * .12);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
