@@ -1,4 +1,6 @@
-// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내 · 12/13: 🌀 뒤죽박죽 미로 도장
+// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내 · 12/13: 🌀 뒤죽박죽 미로 도장 · 12/15: 🖼 큰 그림 도장 (J12/15-4)
+// 🖼 큰 그림 도장: 그림판(가로 10 × 세로 6)에 색칠하면 색 블록(41~50)으로 내 앞에 세로 벽 그림이 뿅! 크기 ×1(10×6) · ×2(20×12)
+//   '빈칸' 칸은 블록을 안 놓아서 그림 모양대로 서요. 그림은 'jc-pic-<누구>'에 따로 저장(마을 깃발은 그대로)
 // 놀이 도장: 큰 나무·얼음 미끄럼틀·통통 놀이터·점프 코스·도레미 계단을 바라보는 쪽으로 한 번에 뿅!
 //   빈 칸(공기·물)에만 놓여서 형제가 만든 블록은 절대 덮지 않아요. 한 번 찍고 2초 쉬기.
 //   (집·탑·분수 같은 건물은 [짓기]에 이미 있어서 도장은 '놀이터'만 있어요)
@@ -89,12 +91,80 @@ window.G = window.G || {};
       }
     },
     {
+      // 🖼 큰 그림 도장: 고르면 그림판이 먼저 떠요. 칸은 picCells() 가 그림으로 만들어요
+      k: 'pic', e: '🖼', n: '큰 그림', s: '그림판에 색칠하면 블록 그림이 크게 뿅! 형제랑 나란히 세워 미술관 만들기', b: B.COLOR + 8, pic: true, make: () => picCells()
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
         return L;
       }
     }];
+  // ---------- 🖼 큰 그림 ----------
+  const PW = 10, PH = 6, EMPTY = 'x';
+  let pic = null, picPen = 1, picDrag = false, picSize = 1;
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  };
+  const okPic = v => typeof v === 'string' && v.length === PW * PH && /^[0-9x]+$/.test(v);
+  // 처음 그림: 빈 바탕에 빨간 하트
+  function picStart() {
+    const H = ['..........', '..XX.XX...', '.XXXXXXX..', '..XXXXX...', '...XXX....', '....X.....'], a = [];
+    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) a.push(H[y][x] === 'X' ? '1' : EMPTY);
+    return a.join('');
+  }
+  // 그림 → 도장 칸: 내 앞 2칸에 세로로 서고, 가운데가 내 앞에 오게
+  function picCells() {
+    const d = pic || picStart(), L = [], k = picSize;
+    for (let row = 0; row < PH; row++) for (let col = 0; col < PW; col++) {
+      const c = d[row * PW + col]; if (c === EMPTY) continue;
+      for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) L.push([2, (PH - 1 - row) * k + b, col * k + a - (PW * k >> 1), B.COLOR + +c]);
+    }
+    return L;
+  }
+  const hex = i => '#' + G.COLOR_HEX[i].toString(16).padStart(6, '0');
+  const PNAME = ['하양', '빨강', '주황', '노랑', '초록', '하늘', '파랑', '보라', '분홍', '검정'];
+  function picRender() {
+    $('picGrid').innerHTML = [...pic].map((c, i) => `<i data-i="${i}" class="${c === EMPTY ? 'e' : ''}" style="${c === EMPTY ? '' : 'background:' + hex(+c)}"></i>`).join('');
+    $('picPal').innerHTML = G.COLOR_HEX.map((c, i) => `<button data-c="${i}" class="${i === picPen ? 'on' : ''}" style="background:${hex(i)}" aria-label="${PNAME[i]}"></button>`).join('')
+      + `<button data-c="x" class="er${picPen === EMPTY ? ' on' : ''}" aria-label="빈칸(지우개)">빈칸</button>`;
+    $('picSizes').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === picSize));
+    let n = 0; for (const c of pic) if (c !== EMPTY) n++;
+    $('picN').textContent = '블록 ' + n * picSize * picSize + '개 · 가로 ' + PW * picSize + ' × 세로 ' + PH * picSize;
+  }
+  function picPaint(el) {
+    const i = el && el.dataset && el.dataset.i; if (i == null) return;
+    const v = String(picPen); if (pic[i] === v) return;
+    pic = pic.slice(0, +i) + v + pic.slice(+i + 1);
+    el.className = v === EMPTY ? 'e' : ''; el.style.background = v === EMPTY ? '' : hex(+v);
+    if (v !== EMPTY) G.Snd && G.Snd.note && G.Snd.note(+v % 7, 0.3);
+    let n = 0; for (const c of pic) if (c !== EMPTY) n++;
+    $('picN').textContent = '블록 ' + n * picSize * picSize + '개 · 가로 ' + PW * picSize + ' × 세로 ' + PH * picSize;
+  }
+  function picOpen() {
+    const sv = store.get('jc-pic-' + who), sz = +store.get('jc-picsize-' + who);
+    pic = okPic(sv) ? sv : picStart(); picSize = sz === 2 ? 2 : 1;
+    picRender(); $('picBox').hidden = false;
+    if (document.exitPointerLock) document.exitPointerLock();
+  }
+  const pg = $('picGrid');
+  pg.addEventListener('pointerdown', e => { e.preventDefault(); picDrag = true; try { pg.setPointerCapture(e.pointerId); } catch (x) { } picPaint(e.target); });
+  pg.addEventListener('pointermove', e => { if (picDrag) picPaint(document.elementFromPoint(e.clientX, e.clientY)); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => pg.addEventListener(ev, () => { picDrag = false; }));
+  $('picPal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; picPen = b.dataset.c === EMPTY ? EMPTY : +b.dataset.c; $('picPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('picSizes').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; picSize = +b.dataset.s; picRender(); });
+  $('picClear').addEventListener('click', () => { pic = EMPTY.repeat(PW * PH); picRender(); });
+  $('picReset').addEventListener('click', () => { pic = picStart(); picRender(); });
+  $('picClose').addEventListener('click', () => { $('picBox').hidden = true; });
+  $('picGo').addEventListener('click', () => {
+    if (![...pic].some(c => c !== EMPTY)) { G.toast('🖼 한 칸이라도 색칠해요'); return; }
+    store.set('jc-pic-' + who, pic); store.set('jc-picsize-' + who, String(picSize));
+    $('picBox').hidden = true; G.Snd && G.Snd.yay && G.Snd.yay();
+    begin(STAMPS.findIndex(s => s.pic));
+  });
+
   STAMPS.forEach(s => { s.cells = s.make(); });
   Pl.STAMPS = STAMPS;
 
@@ -157,8 +227,12 @@ window.G = window.G || {};
     if (document.exitPointerLock) document.exitPointerLock();
   };
   function start(i) {
+    if (STAMPS[i].pic) { $('stampBox').hidden = true; picOpen(); return; } // 🖼 그림판 먼저
+    begin(i);
+  }
+  function begin(i) {
     cur = STAMPS[i]; $('stampBox').hidden = true;
-    if (cur.fresh) { cur.cells = cur.make(); gKey = ''; }
+    if (cur.fresh || cur.pic) { cur.cells = cur.make(); gKey = ''; }
     G.ui && G.ui.stopBuild && G.ui.stopBuild();
     $('stampBar').hidden = false;
     $('stampTxt').textContent = cur.e + ' ' + cur.n + ': 땅을 보고 [놓기] · 내가 보는 쪽으로 생겨요';
@@ -185,6 +259,7 @@ window.G = window.G || {};
     if (G.FX.sparkle) { const xs = c.map(v => v[0]), zs = c.map(v => v[2]); const x0 = Math.min(...xs), z0 = Math.min(...zs); G.FX.sparkle(x0, o.y, z0, Math.max(...xs) - x0 + 1, Math.max(...zs) - z0 + 1); }
     G.Snd && G.Snd.stamp && G.Snd.stamp();
     G.toast('🏗 쾅! ' + cur.e + ' ' + cur.n + ' 뿅! (블록 ' + n + '개)' + (G.Net.peerOnline(G.Net.other(who)) ? ' · ' + G.Net.name(G.Net.other(who)) + ' 화면에도 생겼어요' : ''));
+    if (was.pic) G.toastOnce('pichelp', '🖼 그림 옆에 ' + (G.Net.peerOnline(G.Net.other(who)) ? G.Net.name(G.Net.other(who)) + '도' : '형제도') + ' 그림을 세우면 우리 미술관! [도장] → 🖼 큰 그림에서 또 그려요', 30);
     if (was.k === 'maze') G.toastOnce('mazehelp', '🌀 출발 깃발을 밟고 가운데 바둑판 깃발까지! 금 블록이 가운데 표시예요. 날면 반칙, 시계 도는 동안 울타리는 안 부서져요', 30);
     if (was.fresh) was.cells = was.make(); // 다음엔 또 다른 미로
     G.ui && G.ui.queueSave && G.ui.queueSave();
@@ -197,7 +272,7 @@ window.G = window.G || {};
   $('bStamp').addEventListener('click', e => { e.stopPropagation(); if (cur) Pl.stampStop(); else Pl.open(); });
 
   // ---------- 시작 · 매 프레임 ----------
-  Pl.init = function (w, m) { who = w; mode = m; Pl.stampStop(); const bx = $('stampBox'); if (bx) bx.hidden = true; };
+  Pl.init = function (w, m) { who = w; mode = m; Pl.stampStop(); const bx = $('stampBox'); if (bx) bx.hidden = true; const pb = $('picBox'); if (pb) pb.hidden = true; };
   Pl.update = function (dt, o) {
     if (!mode) return;
     if (cd > 0) cd = Math.max(0, cd - dt);

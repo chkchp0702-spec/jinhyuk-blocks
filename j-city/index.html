@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = 'f3aa2ad372';
+{ const JCV = 'a970293847';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -235,6 +235,41 @@ body:not([data-mode=kingdom]) #flagBtn{display:none}
     <button class="big" id="flagSave" style="margin-top:10px">다 그렸어요!</button>
     <button class="sub" id="flagClose">그만두기</button>
     <div id="flagFriend"></div></div>
+  </div>
+</div>
+<style>
+#picBox .box{width:min(480px,100%);padding:18px 16px 16px}
+#picBox h1{font-size:28px}
+#picGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:10px auto 8px;width:min(400px,100%);aspect-ratio:10/6;background:#6b4423;padding:3px;border-radius:6px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#picGrid i{display:block;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+#picGrid i.e{background:repeating-conic-gradient(#e9dccb 0 25%,#fff8ec 0 50%) 0 0/10px 10px}
+#picPal{display:grid;grid-template-columns:repeat(11,1fr);gap:5px;margin:6px 0 4px}
+#picPal button{aspect-ratio:1;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 0 rgba(0,0,0,.25);padding:0}
+#picPal button.er{border-radius:9px;font-size:11px;background:repeating-conic-gradient(#e9dccb 0 25%,#fff8ec 0 50%) 0 0/8px 8px;color:#6b4423}
+#picPal button.on{border-color:#3b2414;transform:scale(1.18)}
+#picSizes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0}
+#picSizes button{height:40px;border:2px solid #c9a27a;border-radius:10px;background:#fff8ec;font-size:16px}
+#picSizes button.on{background:#e08a1e;border-color:#e08a1e;color:#fff}
+#picN{font-size:13px;text-align:center;margin:2px 0 0;color:#6b4423}
+#picBox .frow{display:grid;grid-template-columns:1fr 1fr;gap:8px}#picBox .frow .sub{margin-top:8px}
+@media (max-height:520px) and (orientation:landscape){
+  #picBox .box{width:min(760px,100%);display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:center;padding:12px 14px}
+  #picBox h1{font-size:22px}#picBox .fl p{font-size:13px;margin:2px 0 0}
+  #picGrid{margin:6px auto 0}#picPal{grid-template-columns:repeat(6,1fr);gap:7px;margin:0 0 2px}
+  #picBox .big{height:46px;font-size:19px}#picBox .sub{height:38px;font-size:14px}#picSizes button{height:34px;font-size:14px}
+}
+body:not([data-mode=creative]) #picBox{display:none!important}
+</style>
+<div class="ov" id="picBox" hidden>
+  <div class="box">
+    <div class="fl"><h1>🖼 큰 그림 도장</h1>
+    <p style="margin:4px 0 0">색을 고르고 칸을 톡톡! 쭉 그어도 돼요. 무늬 칸은 '빈칸'이라 블록이 안 놓여요</p>
+    <div id="picGrid"></div><div id="picN"></div></div>
+    <div class="fr"><div id="picPal"></div>
+    <div id="picSizes"><button data-s="1">보통 (10×6)</button><button data-s="2">크게 ×2 (20×12)</button></div>
+    <div class="frow"><button class="sub" id="picClear">다 지우기</button><button class="sub" id="picReset">하트 그림으로</button></div>
+    <button class="big" id="picGo" style="margin-top:10px">찍으러 가기!</button>
+    <button class="sub" id="picClose">그만두기</button></div>
   </div>
 </div>
 <div id="chatLog"></div>
@@ -493,41 +528,41 @@ body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{displ
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=f3aa2ad372"></script>
-<script src="js/world.js?v=f3aa2ad372"></script>
-<script src="js/player.js?v=f3aa2ad372"></script>
-<script src="js/buildings.js?v=f3aa2ad372"></script>
-<script src="js/city.js?v=f3aa2ad372"></script>
-<script src="js/monsters.js?v=f3aa2ad372"></script>
-<script src="js/net.js?v=f3aa2ad372"></script>
-<script src="js/war.js?v=f3aa2ad372"></script>
-<script src="js/fx.js?v=f3aa2ad372"></script>
-<script src="js/nature.js?v=f3aa2ad372"></script>
-<script src="js/life.js?v=f3aa2ad372"></script>
-<script src="js/weather.js?v=f3aa2ad372"></script>
-<script src="js/deco.js?v=f3aa2ad372"></script>
-<script src="js/splash.js?v=f3aa2ad372"></script>
-<script src="js/looks.js?v=f3aa2ad372"></script>
-<script src="js/garden.js?v=f3aa2ad372"></script>
-<script src="js/voyage.js?v=f3aa2ad372"></script>
-<script src="js/harbor.js?v=f3aa2ad372"></script>
-<script src="js/pals.js?v=f3aa2ad372"></script>
-<script src="js/critters.js?v=f3aa2ad372"></script>
-<script src="js/blossom.js?v=f3aa2ad372"></script>
-<script src="js/glimmer.js?v=f3aa2ad372"></script>
-<script src="js/cozy.js?v=f3aa2ad372"></script>
-<script src="js/breeze.js?v=f3aa2ad372"></script>
-<script src="js/wonder.js?v=f3aa2ad372"></script>
-<script src="js/sound.js?v=f3aa2ad372"></script>
-<script src="js/fun.js?v=f3aa2ad372"></script>
-<script src="js/play.js?v=f3aa2ad372"></script>
-<script src="js/fishdex.js?v=f3aa2ad372"></script>
-<script src="js/brain.js?v=f3aa2ad372"></script>
-<script src="js/twin.js?v=f3aa2ad372"></script>
-<script src="js/zip.js?v=f3aa2ad372"></script>
-<script src="js/camp.js?v=f3aa2ad372"></script>
-<script src="js/cannon.js?v=f3aa2ad372"></script>
-<script src="js/game.js?v=f3aa2ad372"></script>
+<script src="js/textures.js?v=a970293847"></script>
+<script src="js/world.js?v=a970293847"></script>
+<script src="js/player.js?v=a970293847"></script>
+<script src="js/buildings.js?v=a970293847"></script>
+<script src="js/city.js?v=a970293847"></script>
+<script src="js/monsters.js?v=a970293847"></script>
+<script src="js/net.js?v=a970293847"></script>
+<script src="js/war.js?v=a970293847"></script>
+<script src="js/fx.js?v=a970293847"></script>
+<script src="js/nature.js?v=a970293847"></script>
+<script src="js/life.js?v=a970293847"></script>
+<script src="js/weather.js?v=a970293847"></script>
+<script src="js/deco.js?v=a970293847"></script>
+<script src="js/splash.js?v=a970293847"></script>
+<script src="js/looks.js?v=a970293847"></script>
+<script src="js/garden.js?v=a970293847"></script>
+<script src="js/voyage.js?v=a970293847"></script>
+<script src="js/harbor.js?v=a970293847"></script>
+<script src="js/pals.js?v=a970293847"></script>
+<script src="js/critters.js?v=a970293847"></script>
+<script src="js/blossom.js?v=a970293847"></script>
+<script src="js/glimmer.js?v=a970293847"></script>
+<script src="js/cozy.js?v=a970293847"></script>
+<script src="js/breeze.js?v=a970293847"></script>
+<script src="js/wonder.js?v=a970293847"></script>
+<script src="js/sound.js?v=a970293847"></script>
+<script src="js/fun.js?v=a970293847"></script>
+<script src="js/play.js?v=a970293847"></script>
+<script src="js/fishdex.js?v=a970293847"></script>
+<script src="js/brain.js?v=a970293847"></script>
+<script src="js/twin.js?v=a970293847"></script>
+<script src="js/zip.js?v=a970293847"></script>
+<script src="js/camp.js?v=a970293847"></script>
+<script src="js/cannon.js?v=a970293847"></script>
+<script src="js/game.js?v=a970293847"></script>
 
 </body>
 </html>
