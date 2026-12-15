@@ -149,6 +149,20 @@ window.G = window.G || {};
     p(x, y, bub ? 0xffffff : 0x58b6ea, bub ? 0 : (y < 3 ? .18 : 0) + (x + y === 10 ? .15 : 0));
   }));
 
+  // 🧗 짚라인 기둥: 옆면은 세로 나무 기둥 + 노란 띠 두 줄 + 가운데 쇠고리 · 윗면은 나이테 + 가운데 쇠 받침
+  T(57, p => each((x, y) => {
+    const band = y === 2 || y === 3 || y === 12 || y === 13, ring = Math.abs(Math.hypot(x - 7.5, y - 7.5) - 2.2) < 0.75;
+    if (ring) { p(x, y, 0x9aa3ad, x + y < 15 ? .25 : -.1); return; }
+    if (band) { p(x, y, 0xffc928, y % 2 ? -.12 : .08); return; }
+    p(x, y, 0x7a5230, (x % 5 === 0 ? -.28 : x % 5 === 2 ? .1 : 0) + (rnd() - .5) * .12);
+  }));
+  T(58, p => each((x, y) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (d < 2) { p(x, y, 0x9aa3ad, x + y < 15 ? .2 : -.1); return; }
+    if (d > 6.5) { p(x, y, 0x5e3d22, (rnd() - .5) * .2); return; }
+    p(x, y, (Math.floor(d) % 2) ? 0x9a6a3c : 0xb8844f, (rnd() - .5) * .1);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

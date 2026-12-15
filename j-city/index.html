@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '822db9e814';
+{ const JCV = '9d15a60bec';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -91,6 +91,7 @@ body.touch .slot em{display:none}
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <button id="bFish" hidden>🎣 낚시</button>
 <button id="bUse" hidden>🚪 열기</button>
+<button id="bZipOff" hidden>🧗 내리기</button>
 <button id="bStk" hidden>⭐ 칭찬</button><div id="stkPick" hidden></div>
 <div id="hud"><div id="buildBar" hidden><span id="buildTxt"></span><button id="buildCancel">그만</button></div><div id="stampBar" hidden><span id="stampTxt"></span><button id="stampCancel">그만</button></div><div id="selname"></div><div id="colorPick" hidden></div><div id="bar"></div></div>
 
@@ -340,7 +341,7 @@ body[data-mode=war] #bGift,body[data-mode=war] #giftBox,body[data-mode=war] #bDe
 @media (orientation:landscape) and (max-height:500px){#fishDex{top:44px;max-height:84vh}.fdc img{width:80px;height:53px}}
 @media (orientation:landscape) and (max-height:520px){
   #trHint{font-size:11px;padding:2px 7px}#giftN{top:-5px;right:-5px;min-width:16px;height:16px;font-size:11px;line-height:16px}
-  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}#bFish{bottom:52px;height:42px;font-size:16px}#bUse{bottom:52px;height:42px;font-size:16px}
+  #giftBox{top:46px;max-height:80vh}#ctimer{top:44px;font-size:14px}#ctimer b{font-size:19px}#ctx{bottom:52px;height:42px;font-size:16px}#bFish{bottom:52px;height:42px;font-size:16px}#bUse{bottom:52px;height:42px;font-size:16px}#bZipOff{bottom:52px;height:42px;font-size:16px}
 }
 </style>
 <div id="rot">휴대폰을 가로로 돌리면 더 넓게 할 수 있어요</div>
@@ -442,6 +443,7 @@ body[data-mode=creative] :is(#res,#clock,#hp,#bBolt,.tab[data-t=c]){display:none
 #tankBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#tankList{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
 #tankList button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:0;border-radius:12px;background:#fff;box-shadow:0 3px 0 #9cc4e0;font-size:16px;color:#21425c}#tankList button span{font-size:30px}#tankList button small{color:#5a7a93}
 body[data-mode=war] #tankBox{display:none!important}
+#bUse.zip{background:#e8a33a;color:#fff;box-shadow:0 4px 0 #9a5f14}#bZipOff{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#e8a33a;color:#fff;font-size:19px;box-shadow:0 4px 0 #9a5f14;z-index:30}
 #bUse.quiz{background:#8e5cc4;color:#fff;box-shadow:0 4px 0 #5b2d8a}#bUse.pot{background:#f08a3a;color:#fff;box-shadow:0 4px 0 #a8501e}
 #bStk{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd84d;color:#3b2414;font-size:19px;box-shadow:0 4px 0 #c9a227;z-index:4}
 #bStk[hidden]{display:none}
@@ -461,37 +463,38 @@ body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{displ
 }
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=822db9e814"></script>
-<script src="js/world.js?v=822db9e814"></script>
-<script src="js/player.js?v=822db9e814"></script>
-<script src="js/buildings.js?v=822db9e814"></script>
-<script src="js/city.js?v=822db9e814"></script>
-<script src="js/monsters.js?v=822db9e814"></script>
-<script src="js/net.js?v=822db9e814"></script>
-<script src="js/war.js?v=822db9e814"></script>
-<script src="js/fx.js?v=822db9e814"></script>
-<script src="js/nature.js?v=822db9e814"></script>
-<script src="js/life.js?v=822db9e814"></script>
-<script src="js/weather.js?v=822db9e814"></script>
-<script src="js/deco.js?v=822db9e814"></script>
-<script src="js/splash.js?v=822db9e814"></script>
-<script src="js/looks.js?v=822db9e814"></script>
-<script src="js/garden.js?v=822db9e814"></script>
-<script src="js/voyage.js?v=822db9e814"></script>
-<script src="js/harbor.js?v=822db9e814"></script>
-<script src="js/pals.js?v=822db9e814"></script>
-<script src="js/critters.js?v=822db9e814"></script>
-<script src="js/blossom.js?v=822db9e814"></script>
-<script src="js/glimmer.js?v=822db9e814"></script>
-<script src="js/cozy.js?v=822db9e814"></script>
-<script src="js/breeze.js?v=822db9e814"></script>
-<script src="js/sound.js?v=822db9e814"></script>
-<script src="js/fun.js?v=822db9e814"></script>
-<script src="js/play.js?v=822db9e814"></script>
-<script src="js/fishdex.js?v=822db9e814"></script>
-<script src="js/brain.js?v=822db9e814"></script>
-<script src="js/twin.js?v=822db9e814"></script>
-<script src="js/game.js?v=822db9e814"></script>
+<script src="js/textures.js?v=9d15a60bec"></script>
+<script src="js/world.js?v=9d15a60bec"></script>
+<script src="js/player.js?v=9d15a60bec"></script>
+<script src="js/buildings.js?v=9d15a60bec"></script>
+<script src="js/city.js?v=9d15a60bec"></script>
+<script src="js/monsters.js?v=9d15a60bec"></script>
+<script src="js/net.js?v=9d15a60bec"></script>
+<script src="js/war.js?v=9d15a60bec"></script>
+<script src="js/fx.js?v=9d15a60bec"></script>
+<script src="js/nature.js?v=9d15a60bec"></script>
+<script src="js/life.js?v=9d15a60bec"></script>
+<script src="js/weather.js?v=9d15a60bec"></script>
+<script src="js/deco.js?v=9d15a60bec"></script>
+<script src="js/splash.js?v=9d15a60bec"></script>
+<script src="js/looks.js?v=9d15a60bec"></script>
+<script src="js/garden.js?v=9d15a60bec"></script>
+<script src="js/voyage.js?v=9d15a60bec"></script>
+<script src="js/harbor.js?v=9d15a60bec"></script>
+<script src="js/pals.js?v=9d15a60bec"></script>
+<script src="js/critters.js?v=9d15a60bec"></script>
+<script src="js/blossom.js?v=9d15a60bec"></script>
+<script src="js/glimmer.js?v=9d15a60bec"></script>
+<script src="js/cozy.js?v=9d15a60bec"></script>
+<script src="js/breeze.js?v=9d15a60bec"></script>
+<script src="js/sound.js?v=9d15a60bec"></script>
+<script src="js/fun.js?v=9d15a60bec"></script>
+<script src="js/play.js?v=9d15a60bec"></script>
+<script src="js/fishdex.js?v=9d15a60bec"></script>
+<script src="js/brain.js?v=9d15a60bec"></script>
+<script src="js/twin.js?v=9d15a60bec"></script>
+<script src="js/zip.js?v=9d15a60bec"></script>
+<script src="js/game.js?v=9d15a60bec"></script>
 
 </body>
 </html>

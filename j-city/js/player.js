@@ -81,6 +81,8 @@
 
   P.update = function (dt, inp) {
     if (P.hurtT > 0) P.hurtT -= dt;
+    // 🧗 짚라인: 매달려 있는 동안은 zip.js 가 움직여요
+    if (P.zipRide) { P.zipRide(dt, inp); jumpPrev = !!inp.jump; crouchPrev = P.crouch; return; }
     // 승강기 위에서 [점프]를 막 눌렀으면 위층으로, [숙이기]를 막 했으면 아래층으로 (날 때는 안 돼요)
     const jumpEdge = inp.jump && !jumpPrev, crouchEdge = P.crouch && !crouchPrev;
     jumpPrev = !!inp.jump; crouchPrev = P.crouch;
