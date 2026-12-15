@@ -1008,7 +1008,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v260";
+const VER="v261";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -6913,6 +6913,23 @@ function twLanding(s){ return TW.pl.find(p=>p.land&&p.s===s)||null; }
 
 /* ---------- 만들기 ---------- */
 function twMatC(c,o){ return mat(Object.assign({color:c,roughness:.8},o||{})); }
+/* v261: 하늘 탑 발밑 구름바다가 천천히 흐름 — 뭉게구름 두 겹이 서로 다른 빠르기로 흘러가고, 골짜기는 옅은 하늘빛 그늘, 꼭대기는 햇빛 받은 하양.
+   판 하나 셰이더(그리기 호출·폴리곤 그대로). 높음일 때 4겹 무늬+두 겹 흐름, 아니면 2겹 한 흐름(가벼움). */
+function twSeaMat(th){ const hq=(typeof HIGH==="function"&&HIGH()&&!(typeof ECO==="function"&&ECO()))?1:0; const sk=new THREE.Color((th&&th.sky&&th.sky[0])||0x6fb8ff), wm=new THREE.Color((th&&th.sky&&th.sky[1])||0xfff6dc);
+  return new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{uTime:typeof TIME!=="undefined"?TIME:{value:0},uSk:{value:sk},uWm:{value:wm}},
+    vertexShader:"varying vec2 vW; varying float vR; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xz; vR=length(position.xy)/260.; gl_Position=projectionMatrix*viewMatrix*w; }",
+    fragmentShader:"uniform float uTime; uniform vec3 uSk,uWm; varying vec2 vW; varying float vR;"+
+      " float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }"+
+      " float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y); }"+
+      " float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<"+(hq?4:2)+";i++){ s+=a*vn(p); p=p*2.07+vec2(3.1,7.7); a*=.5; } return s/"+(hq?".9375":".75")+"; }"+
+      " void main(){ float t=uTime;"+
+      " vec2 p=vW*.06; float n=fb(p+vec2(t*.05,t*.018));"+
+      (hq?" float n2=fb(p*1.7+vec2(-t*.03,t*.04)+5.3); n=n*.62+n2*.38; float nl=fb(p+vec2(t*.05,t*.018)+vec2(.06,.04)); float lit=clamp(.55+(n-nl)*7.,0.,1.);":" float lit=.6+n*.3;")+
+      " float puff=smoothstep(.36,.66,n);"+
+      " vec3 shade=uSk*.5+vec3(.30,.36,.48);"+
+      " vec3 col=mix(shade,vec3(1.,1.,.99),puff); col*=mix(vec3(.82,.87,1.),vec3(1.),lit); col+=uWm*pow(puff,3.)*.08;"+
+      " float a=(.86+puff*.12)*(1.-smoothstep(.72,1.,vR));"+
+      " gl_FragColor=vec4(col,a); }"}); }
 function twBuild(){ const day=kday(); if(TW.built&&TW.day===day) return; twClear(); TW.built=true; TW.day=day; const lay=twLayout(day); TW.pl=lay.L; TW.T=lay.T; TW.today=lay.today;
   const th=twTh(); const add=o=>{ scene.add(o); TW.parts.push(o); return o; };
   const mTop=twMatC(th.top), mSide=twMatC(th.side), mRim=mat({color:th.rim,metalness:.4,roughness:.4}), mCloud=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.95});
@@ -6943,7 +6960,7 @@ function twBuild(){ const day=kday(); if(TW.built&&TW.day===day) return; twClear
         const halo=new THREE.Mesh(new THREE.RingGeometry(4.2,4.9,48),glowMat(0xffe08a,.4)); halo.rotation.x=-Math.PI/2; halo.position.y=.12; halo.userData.noOutline=true; g.add(halo); p.halo=halo; m.add(g); } }
     m.position.set(p.x,p.top,p.z); m.userData.cullR=-1; add(shadowify(m)); p.mesh=m; p.i=i; });
   // 구름 바다 · 떠다니는 구름
-  const sea=new THREE.Mesh(new THREE.PlaneGeometry(520,520),new THREE.MeshBasicMaterial({color:0xf4f9ff,transparent:true,opacity:.93})); sea.rotation.x=-Math.PI/2; sea.position.set(TWX,-34,TWZ); add(sea);
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(520,520),twSeaMat(th)); sea.userData.noOutline=true; sea.userData.noLod=true; sea.rotation.x=-Math.PI/2; sea.position.set(TWX,-34,TWZ); add(sea);
   const cm=twMatC(0xffffff,{roughness:1}); const CN=ECO()?18:40; for(let k=0;k<CN;k++){ const a=rnd(0,6.283), d=rnd(36,110), y=k<CN*.4?rnd(-32,-26):rnd(-10,topY+20); const c=sph(rnd(3,8),cm,TWX+Math.cos(a)*d,y,TWZ+Math.sin(a)*d); c.scale.y*=.42; c.userData.v=rnd(.5,1.5); c.userData.a=a; c.userData.d=d; add(c); }
   TW.parts.forEach(o=>o.traverse(m=>{ if(m.material&&m.material.blending===THREE.AdditiveBlending){ m.castShadow=false; m.userData.noOutline=true; } })); }
 function twClear(){ TW.parts.forEach(o=>scene.remove(o)); TW.parts=[]; TW.pl=[]; TW.built=false; TW.lbls.forEach(l=>l.remove()); TW.lbls=[]; }
@@ -15820,7 +15837,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="1ab34e3b";
+(function(){ var CUR="4981178b";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
