@@ -5,6 +5,16 @@
    → 금빛 고리가 세 번 퍼짐 → 마지막에 큰 금빛 폭발과 함께 세계 색·금빛 조각(한 번에 그리는 묶음 1개)이 사방으로 튀어 떨어짐 → 그 뒤 원래 보상 창.
    보상·저장(TB)·함께하기 메시지는 원래 titanDefeated 그대로(1.9초 늦게 부를 뿐 — 그 사이 앱을 꺼도 다음에 열면 그대로 받음).
    04zt-gacha.js 의 titanDefeated 감싸기보다 뒤 이름이라 바깥에서 감쌈(뽑기권 보상 그대로). PointLight 없음, 그리기 +1(조각) 잠깐. */
+/* v268: 마지막 큰 폭발 순간 — 화면 가장자리 금빛 번쩍(빛살이 안쪽으로 쏟아짐) + 0.4초 느린 화면 한 번 더. div 하나(처음 한 번 만들고 다시 씀), 한 번만 도는 CSS. */
+(function(){ const st=document.createElement("style"); st.textContent=`
+#tfEdge{position:fixed;inset:0;z-index:28;pointer-events:none;display:none;opacity:0}
+#tfEdge.on{display:block;animation:tfEdge 1.5s ease-out forwards}
+#tfEdge::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,230,140,0) 50%,rgba(255,214,90,.38) 76%,rgba(255,246,200,.9) 100%);box-shadow:inset 0 0 40px 14px rgba(255,236,160,.95),inset 0 0 120px 30px rgba(255,190,60,.55)}
+#tfEdge::after{content:"";position:absolute;inset:-10%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,252,225,1) 0deg 1.6deg,rgba(255,200,80,.5) 2.6deg,rgba(255,220,120,0) 4deg 11deg);-webkit-mask:radial-gradient(ellipse at 50% 50%,transparent 38%,#000 78%);mask:radial-gradient(ellipse at 50% 50%,transparent 38%,#000 78%);animation:tfRay 1.5s ease-out forwards}
+@keyframes tfEdge{0%{opacity:0}8%{opacity:1}30%{opacity:.9}100%{opacity:0}}
+@keyframes tfRay{0%{transform:scale(1.25) rotate(0deg);opacity:1}100%{transform:scale(1) rotate(14deg);opacity:0}}`; document.head.appendChild(st); })();
+function tfEdgeFlash(){ try{ let e=document.getElementById("tfEdge"); if(!e){ e=document.createElement("div"); e.id="tfEdge"; document.body.appendChild(e); }
+  e.classList.remove("on"); void e.offsetWidth; e.classList.add("on"); clearTimeout(tfEdgeFlash.t); tfEdgeFlash.t=setTimeout(()=>e.classList.remove("on"),1600); }catch(err){} }
 const TFALL={on:false,t:0,m:null,shard:null,sv:[],fired:0,base:{x:0,y:0,z:0}};
 (function(){
   if(typeof titanDefeated!=="function") return;
@@ -46,7 +56,7 @@ const TFALL={on:false,t:0,m:null,shard:null,sv:[],fired:0,base:{x:0,y:0,z:0}};
         if(fall>0&&Math.floor((t-dt-.45)/.22)!==Math.floor((t-.45)/.22)){ try{ fxSpark(X+rnd(-5,5),.6,Z+rnd(-5,5),0xcfb48a,HIGH()?16:8); }catch(e){} } }
       const at=[0.3,0.75,1.2]; while(F.fired<3&&t>=at[F.fired]){ const n=F.fired++; try{ fxRing(X,Z,n===1?0xfff3c0:0xffd86a,16+n*9,.9); thud(); }catch(e){} P.shake=Math.max(P.shake||0,.5+n*.15); }
       if(F.fired===3&&t>=1.62&&!F.boom){ F.boom=1; try{ fxFlash(X,7,Z,0xffe08a,8,.6); fxRing(X,Z,0xffe08a,44,1.7); fxRing(X,Z,0xffffff,26,1.0); fxSpark(X,6,Z,0xffe08a,HIGH()?90:40); drama(0xffe9a8,.5,1.2); }catch(e){}
-        shards(); P.shake=Math.max(P.shake||0,1.3); try{ buzz([90,40,140]); tone(60,.9,"sawtooth",0,.16); tone(523,.3,"sine",.1,.06); tone(1046,.4,"sine",.18,.05); }catch(e){}
+        shards(); tfEdgeFlash(); try{ const K=KILLCAM; K.t=0; K.d=.4; K.slow=.25; K.zoom=.05; K.boss=true; K.cool=3; }catch(e){} P.shake=Math.max(P.shake||0,1.3); try{ buzz([90,40,140]); tone(60,.9,"sawtooth",0,.16); tone(523,.3,"sine",.1,.06); tone(1046,.4,"sine",.18,.05); }catch(e){}
         if(m&&m.mesh) scene.remove(m.mesh); }
       if(t>=1.95){ F.boom=0; end(); } }
     if(TFALL.shard){ const im=TFALL.shard; TFALL.st+=dt; const st=TFALL.st, life=1.7, k=st/life;
