@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(80).fill(0); // 블록 번호 0~79 (🧗 짚라인 기둥 76)
+  const inv = G.inv = new Array(96).fill(0); // 블록 번호 0~95 (🧗 짚라인 기둥 76 · 🛋 가구 79~82 · 🍋 가판대 83)
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -53,6 +53,8 @@
     G.Zip && G.Zip.init(w, m);
     G.Camp && G.Camp.init(w, m);
     G.Cannon && G.Cannon.init(w, m);
+    G.Furn && G.Furn.init(w, m);
+    G.Stall && G.Stall.init(w, m);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -98,8 +100,8 @@
       gl_FragColor.rgb *= vCS;
       if (uNight > 0.0) {
         float gl = 0.0; vec3 gc = vec3(0.0);
-        if (vUv.y > 0.75) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
-        else if (vUv.y > 0.5) {
+        if (vUv.y > 0.875) { if (vUv.x > 0.625 && vUv.x < 0.6875) { gl = 1.0; gc = vec3(1.25, 0.95, 0.5); } }
+        else if (vUv.y > 0.75) {
           if (vUv.x > 0.25 && vUv.x < 0.3125) { gl = 0.9; gc = vec3(1.0, 0.7, 1.3); }
           else if (vUv.x > 0.0625 && vUv.x < 0.125) { gl = 0.55; gc = vec3(1.1, 0.9, 0.45); }
         }
@@ -182,10 +184,14 @@
   G.toast = function (msg) { const el = $('pop'); el.textContent = msg; el.classList.add('show'); clearTimeout(popT); popT = setTimeout(() => el.classList.remove('show'), 2200); };
   const onceT = {};
   G.toastOnce = (k, msg, sec) => { if ((onceT[k] || 0) > time) return; onceT[k] = time + sec; G.toast(msg); };
+  // 😴 침대(home.js): 지금 밤인가요 · 밤 건너뛰기(아침 선물은 그대로 받아요)
+  G.isNight = () => isK() && C.t >= DAY;
+  G.skipNight = () => { if (!isK() || C.t >= DAY + NIGHT || C.t < DAY) return false; C.t = DAY + NIGHT - 0.01; return true; };
   G.hurt = () => { const f = $('flash'); f.style.background = 'rgba(220,40,40,.35)'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 160); };
   function die() {
-    const lost = Math.floor(C.coins * 0.1); C.coins -= lost; P.hp = P.maxHp; P.spawn();
-    G.toast('쓰러졌어요! 광장에서 다시 시작해요 (코인 -' + lost + ')');
+    const lost = Math.floor(C.coins * 0.1); C.coins -= lost; P.hp = P.maxHp;
+    const bed = G.Furn && G.Furn.respawn(); if (!bed) P.spawn();
+    G.toast('쓰러졌어요! ' + (bed ? '🛏 내 침대' : '광장') + '에서 다시 시작해요 (코인 -' + lost + ')');
   }
 
   // ---------- 블록 줄(핫바) ----------
@@ -203,7 +209,7 @@
   let sel = B.PLANK, barList = [], colorSel = B.COLOR + 1;
   function renderBar() {
     if (W.isColor(sel)) colorSel = sel;
-    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
+    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.STALL, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : i === B.QUIZ ? ' qz' : i === B.TWIN ? ' tw' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[ik(sel)] + '개') + (W.isColor(sel) ? ' · 🌈 한 번 더 누르면 색 고르기' : '');
@@ -299,6 +305,11 @@
     { o: B.ZIP, n: 2, coin: 5, need: { [B.LOG]: 2 }, tip: '높은 곳·낮은 곳에 하나씩 놓으면 줄이 이어져서 슝~ 타요' },
     { o: B.CAMP, n: 1, need: { [B.LOG]: 3, [B.STONE]: 2 }, tip: '밤에 슬라임이 6칸 안으로 못 와요. 마시멜로도 구워요' },
     { o: B.CANNON, n: 1, coin: 10, need: { [B.STONE]: 3, [B.LOG]: 2 }, tip: '타고 슝~ 날아가요! 형제 마을까지 한 방에' },
+    { o: B.BED, n: 1, need: { [B.PLANK]: 3, [B.HAY]: 1 }, tip: '😴 밤에 누우면 아침으로 슝! 쓰러지면 내 침대에서 일어나요' },
+    { o: B.CHAIR, n: 2, need: { [B.PLANK]: 2 }, tip: '🪑 바라보고 앉아요. 형제랑 나란히!' },
+    { o: B.TABLE, n: 1, need: { [B.PLANK]: 2 }, tip: '체크 식탁보 탁자 (꾸미기)' },
+    { o: B.SHELF, n: 1, need: { [B.PLANK]: 3 }, tip: '알록달록 책이 꽂힌 책장 (꾸미기)' },
+    { o: B.STALL, n: 1, coin: 5, need: { [B.PLANK]: 3 }, tip: '🍋 물고기·요리를 올리면 주민 손님이 사 가요!' },
     { o: B.COLOR, n: 4, coin: 2, need: { [B.WALL]: 1 }, label: '🌈 색 블록', tip: '블록 줄 🌈 칸에서 10가지 색 중 골라 놓아요' }];
   const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
@@ -405,6 +416,9 @@
     if (G.Twin) G.Twin.placed(x, y, z, sel);
     if (G.Zip) G.Zip.placed(x, y, z, sel);
     if (sel === B.CAMP) G.toastOnce('camphelp', '🔥 모닥불! 밤에 슬라임이 6칸 안으로 못 와요. 바라보고 [🍡 굽기]로 마시멜로를 구워요', 60);
+    if (sel === B.BED) G.toastOnce('bedhelp', '🛏 침대! 바라보고 [😴 쿨쿨] — 밤에 누우면 아침으로 슝, 내 침대는 다시 일어나는 곳이 돼요', 60);
+    if (sel === B.CHAIR) G.toastOnce('chairhelp', '🪑 의자! 바라보고 [🪑 앉기] — 형제랑 나란히 앉아 봐요', 60);
+    if (sel === B.STALL) G.toastOnce('stallhelp', '🍋 가판대! 바라보고 [🍋 가판대]로 물고기·요리를 올리면 주민 손님이 사 가요', 60);
     if (sel === B.CANNON) G.toastOnce('cnhelp', '💥 대포! 바라보고 [💥 발사]를 누르면 슝~ 날아가요. 보는 쪽으로 날아가요', 60);
     if (sel === B.TWIN) G.toastOnce('twinhelp', '🤝 쌍둥이 단추! 혼자서는 안 열려요. 형제와 5초 안에 각자 쌍둥이 단추를 꾹 누르면 둘레 비밀 벽이 열려요', 60);
     if (sel === B.TANK) G.toastOnce('tankhelp', '🐠 수족관! 바라보고 [놓기]나 아래 단추를 누르면 잡은 물고기를 넣을 수 있어요', 60);
@@ -452,6 +466,7 @@
   const corner = (type, cx, cz) => ({ x0: cx - (DEFS[type].w >> 1), z0: cz - (DEFS[type].d >> 1) });
   function cityTap(sx, sy) {
     const h = screenHit(sx, sy); if (!h) return;
+    if (mode === 'war' && G.War.flagArm()) { G.War.setFlag(h.x + 0.5, h.z + 0.5); G.warHud(); return; }
     if (build && build.type) {
       const c = corner(build.type, h.x, h.z);
       if (ghostAt && Math.abs(ghostAt.x0 - c.x0) <= 1 && Math.abs(ghostAt.z0 - c.z0) <= 1) { tryBuild(build.type, ghostAt.x0, ghostAt.z0); ghostAt = null; }
@@ -721,6 +736,8 @@
     if (started && G.Zip) G.Zip.update(run ? dt : 0, { time, cityView });
     if (started && G.Camp) G.Camp.update(run ? dt : 0, { time, cityView });
     if (started && G.Cannon) G.Cannon.update(run ? dt : 0, { time, cityView });
+    if (started && G.Furn) G.Furn.update(run ? dt : 0, { time, cityView });
+    if (started && G.Stall) G.Stall.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);
@@ -807,6 +824,7 @@
     }).join('');
     if ($('warUnits').dataset.h !== html) { $('warUnits').innerHTML = html; $('warUnits').dataset.h = html; }
     document.querySelectorAll('.wo').forEach(b => b.classList.toggle('on', b.dataset.o === st.order));
+    $('warFlag').classList.toggle('arm', WR.flagArm());
   }
   function warUp() {
     const st = WR.S()[WR.myWallet()];
@@ -818,7 +836,16 @@
     if ($('warUpList').dataset.h !== html) { $('warUpList').innerHTML = html; $('warUpList').dataset.h = html; }
   }
   $('warUnits').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; e.stopPropagation(); WR.make(WR.myWallet(), +b.dataset.u); warPanel(); });
-  document.querySelectorAll('.wo').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); WR.order(WR.myWallet(), b.dataset.o); warPanel(); }));
+  document.querySelectorAll('.wo').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if (b.dataset.o === 'flag') return; WR.order(WR.myWallet(), b.dataset.o); warPanel(); }));
+  // 🚩 "여기 모여!" 깃발: 걸어 다닐 땐 바라보는 땅에 바로, [도시 보기]에선 다음에 톡 누른 땅에 꽂혀요
+  $('warFlag').addEventListener('click', e => {
+    e.stopPropagation();
+    if (cityView) { const on = !WR.flagArm(); WR.armFlag(on); G.toast(on ? '🚩 깃발 꽂을 땅을 톡 눌러요' : '🚩 깃발 꽂기 그만'); warPanel(); return; }
+    cam.getWorldDirection(dir);
+    const h = W.raycast(P.eye(), dir, 90);
+    if (!h) { G.toast('🚩 땅을 바라보고 눌러요 · [도시 보기]에선 땅을 톡 눌러도 돼요'); return; }
+    WR.setFlag(h.x + 0.5, h.z + 0.5); warPanel();
+  });
   $('warUpBtn').addEventListener('click', e => { e.stopPropagation(); $('warUp').hidden = false; warUp(); });
   $('warUpClose').addEventListener('click', () => { $('warUp').hidden = true; });
   $('warUpList').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (!b) return; WR.upgrade(WR.myWallet(), b.dataset.up); warUp(); warPanel(); });

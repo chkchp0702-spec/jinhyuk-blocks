@@ -188,6 +188,7 @@ window.G = window.G || {};
     snd('cook');
     if (potAt) { G.FX.pop(potAt.x + 0.5, potAt.y + 1.2, potAt.z + 0.5, 0xffffff, 14, 1.6); G.FX.pop(potAt.x + 0.5, potAt.y + 1.2, potAt.z + 0.5, 0xffb02e, 10, 1.2); }
   }
+  Br.payDish = i => !!DISH[i] && pay(DISH[i]); // 🍋 가판대에 요리해서 올릴 때 (stall.js)
   function eatDish(i) {
     const d = DISH[i]; if (!pay(d)) return;
     cookFx(); closeCook();

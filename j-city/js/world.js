@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83 };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -37,7 +37,10 @@ window.G = window.G || {};
     // 🧗 짚라인 기둥(30칸 안 더 낮은 기둥과 줄이 저절로 이어져요 — 줄·막대는 zip.js 가 그려요)
     { name: '짚라인 기둥', t: [58, 57, 58] },
     // 🔥 모닥불(밤에 슬라임이 6칸 안으로 못 와요 — 불꽃은 camp.js 가 그려요) · 💥 대포(타고 슝~ 날아가요 — 포신은 cannon.js 가 그려요)
-    { name: '모닥불', t: [59, 60, 3] }, { name: '대포', t: [61, 62, 61] }];
+    { name: '모닥불', t: [59, 60, 3] }, { name: '대포', t: [61, 62, 61] },
+    // 🛋 우리 집 가구(home.js — 의자 [🪑 앉기] · 침대 [😴 쿨쿨]) · 🍋 마을 가판대(stall.js — 물고기·요리를 올리면 주민 손님이 사 가요)
+    { name: '침대', t: [63, 64, 8] }, { name: '의자', t: [65, 66, 8] }, { name: '탁자', t: [67, 68, 8] }, { name: '책장', t: [8, 69, 8] },
+    { name: '가판대', t: [70, 71, 8] }];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
   const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요
@@ -211,9 +214,9 @@ window.G = window.G || {};
     { d: [0, 0, -1], ax: [0, 1], s: 0.7, v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }];
   const AOL = [0.42, 0.62, 0.8, 1];
   const UVS = [];
-  for (let i = 0; i < 64; i++) { // 무늬 그림: 16칸 × 4줄
+  for (let i = 0; i < 128; i++) { // 무늬 그림: 16칸 × 8줄
     const c = i % 16, r = Math.floor(i / 16);
-    UVS.push([c / 16 + 0.5 / 256, (c + 1) / 16 - 0.5 / 256, 1 - (r + 1) / 4 + 0.5 / 64, 1 - r / 4 - 0.5 / 64]);
+    UVS.push([c / 16 + 0.5 / 256, (c + 1) / 16 - 0.5 / 256, 1 - (r + 1) / 8 + 0.5 / 128, 1 - r / 8 - 0.5 / 128]);
   }
   // 열린 문: 문틀 한쪽에 붙은 얇은 판 (양옆이 벽이면 그 벽과 직각으로 비켜서요)
   function openDoor(A, x, y, z) {

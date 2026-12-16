@@ -234,7 +234,7 @@
   }
   const giftSave = () => { ls.set('jc-mail-' + wk(), mail); ls.set('jc-gseen-' + wk(), seen); ls.set('jc-gout-' + wk(), out); };
   const pubOut = () => { if (out.length) G.Net.pub('gift/' + who, { from: who, to: other(), list: out.slice(-8) }, true); };
-  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52, 54, 55, 76, 77, 78]);
+  const OKB = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 22, 30, 32, 33, 34, 35, 36, 40, 51, 52, 54, 55, 76, 77, 78, 79, 80, 81, 82, 83]);
   function clean(g) {
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
@@ -654,7 +654,8 @@
     G.toast('🔔 딩동! ' + name(o) + '에게 알렸어요');
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
-  const ext = v => (G.Camp && G.Camp.owns(v)) ? G.Camp : (G.Cannon && G.Cannon.owns(v)) ? G.Cannon : null;
+  // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;
@@ -679,7 +680,7 @@
   function useTick(dt, o) {
     bellCd = Math.max(0, bellCd - dt);
     const b = $('bUse'); if (!b) return;
-    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding()) || (G.Cannon && G.Cannon.busy()) || (G.Camp && G.Camp.busy())) { b.hidden = true; return; }
+    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding()) || (G.Cannon && G.Cannon.busy()) || (G.Camp && G.Camp.busy()) || (G.Stall && G.Stall.busy())) { b.hidden = true; return; }
     useT -= dt;
     if (useT <= 0) {
       useT = 0.15; useHit = null;

@@ -33,7 +33,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:'Jua',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 button{font:inherit;color:inherit;cursor:pointer}
-.sw{--s:26px;display:inline-block;width:var(--s);height:var(--s);border-radius:4px;background-image:var(--atlas);background-repeat:no-repeat;background-size:calc(var(--s) * 16) calc(var(--s) * 4);background-position:calc(var(--c,0) * var(--s) * -1) calc(var(--r,0) * var(--s) * -1);image-rendering:pixelated;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
+.sw{--s:26px;display:inline-block;width:var(--s);height:var(--s);border-radius:4px;background-image:var(--atlas);background-repeat:no-repeat;background-size:calc(var(--s) * 16) calc(var(--s) * 8);background-position:calc(var(--c,0) * var(--s) * -1) calc(var(--r,0) * var(--s) * -1);image-rendering:pixelated;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
 </style>
 </head>
 <body>
@@ -276,12 +276,13 @@ body:not([data-mode=creative]) #picBox{display:none!important}
 <div id="emoBox" hidden></div><div id="emoMe"></div>
 <div id="chatBox" hidden><div id="chatQuick"></div><div class="crow"><input id="chatIn" maxlength="60" placeholder="하고 싶은 말" autocomplete="off"><button id="chatSend">보내기</button><button id="chatClose">닫기</button></div></div>
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
-<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button class="wo" data-o="hill">⛰ 언덕</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button><button id="warFence" hidden>🪵 울타리</button></div></div>
+<div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button class="wo" data-o="hill">⛰ 언덕</button><button class="wo" data-o="flag" id="warFlag">🚩 깃발</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button><button id="warFence" hidden>🪵 울타리</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
 <div id="stampBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🏗 뚝딱 놀이 도장</b><button id="stampClose">닫기</button></div><p class="gh">고르고 땅을 보며 [놓기]! 빈 칸에만 생겨서 형제가 만든 건 안 덮어요</p><div id="stampList"></div></div>
 <div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
 <div id="quizBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🧮 수수께끼 문</b><button id="quizClose">닫기</button></div><div id="quizLv"></div><div id="quizQ"></div><div id="quizCh"></div><p id="quizMsg" class="qmsg"></p></div>
 <div id="fishDex" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🐟 물고기 도감</b><button id="fdClose">닫기</button></div><div id="fdTabs"></div><div id="fdBody"></div></div>
+<div id="stallBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🍋 가판대</b><button id="stClose">닫기</button></div><p class="gh" id="stTip"></p><p class="sth">진열대 <small>(누르면 되찾기)</small></p><div id="stShelf"></div><p class="sth">올리기 <small id="stFull" hidden>· 진열대가 꽉 찼어요 (6개)</small></p><div id="stAdd"></div></div>
 <div id="cookBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🍳 요리 냄비</b><button id="cookClose">닫기</button></div><p class="gh" id="cookTip"></p><div id="cookList"></div></div>
 <div id="tankBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🐠 우리 집 수족관</b><button id="tankClose">닫기</button></div><p class="gh" id="tankTip"></p><div id="tankList"></div></div>
 <div class="ov" id="warEnd" hidden><div class="box"><h1 id="warEndT" style="font-size:32px"></h1><p>다시 한 번 싸워 볼까요?</p><button class="big" id="warAgain">다시 하기</button></div></div>
@@ -526,44 +527,66 @@ body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{displ
   #quizBox,#cookBox{top:44px;max-height:84vh;padding:6px 10px 8px}#quizQ{font-size:34px;margin:6px 0}#quizCh button{height:50px;font-size:26px}#quizLv button span{font-size:18px}
   #bStk{bottom:52px;height:42px;font-size:16px}#stkPick{bottom:100px}#magicBadge{font-size:12px;padding:1px 9px}#magicBadge b{font-size:16px}
 }
+
+/* 🍋 가판대 · 🛋 가구 · 🚩 작전 깃발 (12/16) */
+#stallBox{position:fixed;left:50%;top:max(50px,calc(env(safe-area-inset-top) + 50px));transform:translateX(-50%);width:min(520px,96vw);max-height:80vh;overflow:auto;background:#fff8ec;border-radius:18px;padding:10px 12px 12px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:30;color:#3b2414}
+#stallBox[hidden]{display:none}
+#stallBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#stallBox .sth{margin:8px 0 4px;font-size:15px}#stallBox .sth small{font-size:12px;opacity:.7}
+#stShelf{display:flex;flex-wrap:wrap;gap:6px;min-height:40px}
+#stShelf .stg{position:relative;display:flex;flex-direction:column;align-items:center;width:74px;padding:4px 2px;border:none;border-radius:12px;background:#ffe9a8;box-shadow:0 3px 0 #d9b25a;font-family:inherit;color:#3b2414}
+#stShelf .stg span{font-size:28px;line-height:1.1}#stShelf .stg small{font-size:11px;line-height:1.2}
+#stShelf .stg i{position:absolute;right:3px;top:1px;font-style:normal;font-size:11px;opacity:.55}
+#stAdd{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+#stAdd button{display:flex;flex-direction:column;align-items:center;padding:5px 3px;border:none;border-radius:12px;background:#fff;box-shadow:0 3px 0 #d8c8a8;font-family:inherit;color:#3b2414}
+#stAdd button span{font-size:26px;line-height:1.1}#stAdd button b{font-weight:400;font-size:14px}#stAdd button small{font-size:11px;opacity:.75}
+#stAdd button:disabled{opacity:.4}
+#bUse.furn{background:#e06a8a;color:#fff;box-shadow:0 4px 0 #a8405e}#bUse.stall{background:#ffd84d;color:#3b2414;box-shadow:0 4px 0 #c9a227}
+.wo[data-o=flag].on{background:#8e5cd6}#warFlag.arm{background:#ffd23f;color:#3b2414;animation:wfa .6s infinite alternate}
+@keyframes wfa{to{transform:scale(1.08)}}
+.wrow{grid-template-columns:1fr 1fr 1fr 1.15fr 1fr 1.3fr}.wrow.fix{grid-template-columns:.9fr .9fr .9fr 1.05fr .95fr 1.2fr 1.3fr 1.3fr}.wrow.fix button{font-size:12px;letter-spacing:-.3px}
+body[data-mode=war] #stallBox{display:none!important}
+@media (orientation:landscape) and (max-height:520px){#stallBox{top:44px;max-height:84vh;padding:6px 10px 8px}}
 </style>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=d8c4473afb"></script>
-<script src="js/world.js?v=d8c4473afb"></script>
-<script src="js/player.js?v=d8c4473afb"></script>
-<script src="js/buildings.js?v=d8c4473afb"></script>
-<script src="js/city.js?v=d8c4473afb"></script>
-<script src="js/monsters.js?v=d8c4473afb"></script>
-<script src="js/net.js?v=d8c4473afb"></script>
-<script src="js/war.js?v=d8c4473afb"></script>
-<script src="js/fx.js?v=d8c4473afb"></script>
-<script src="js/nature.js?v=d8c4473afb"></script>
-<script src="js/life.js?v=d8c4473afb"></script>
-<script src="js/weather.js?v=d8c4473afb"></script>
-<script src="js/deco.js?v=d8c4473afb"></script>
-<script src="js/splash.js?v=d8c4473afb"></script>
-<script src="js/looks.js?v=d8c4473afb"></script>
-<script src="js/garden.js?v=d8c4473afb"></script>
-<script src="js/voyage.js?v=d8c4473afb"></script>
-<script src="js/harbor.js?v=d8c4473afb"></script>
-<script src="js/pals.js?v=d8c4473afb"></script>
-<script src="js/critters.js?v=d8c4473afb"></script>
-<script src="js/blossom.js?v=d8c4473afb"></script>
-<script src="js/glimmer.js?v=d8c4473afb"></script>
-<script src="js/cozy.js?v=d8c4473afb"></script>
-<script src="js/breeze.js?v=d8c4473afb"></script>
-<script src="js/wonder.js?v=d8c4473afb"></script>
-<script src="js/meadow.js?v=d8c4473afb"></script>
-<script src="js/sound.js?v=d8c4473afb"></script>
-<script src="js/fun.js?v=d8c4473afb"></script>
-<script src="js/play.js?v=d8c4473afb"></script>
-<script src="js/fishdex.js?v=d8c4473afb"></script>
-<script src="js/brain.js?v=d8c4473afb"></script>
-<script src="js/twin.js?v=d8c4473afb"></script>
-<script src="js/zip.js?v=d8c4473afb"></script>
-<script src="js/camp.js?v=d8c4473afb"></script>
-<script src="js/cannon.js?v=d8c4473afb"></script>
-<script src="js/game.js?v=d8c4473afb"></script>
+<script src="js/textures.js?v=c1216f3a9e"></script>
+<script src="js/world.js?v=c1216f3a9e"></script>
+<script src="js/player.js?v=c1216f3a9e"></script>
+<script src="js/buildings.js?v=c1216f3a9e"></script>
+<script src="js/city.js?v=c1216f3a9e"></script>
+<script src="js/monsters.js?v=c1216f3a9e"></script>
+<script src="js/net.js?v=c1216f3a9e"></script>
+<script src="js/war.js?v=c1216f3a9e"></script>
+<script src="js/fx.js?v=c1216f3a9e"></script>
+<script src="js/nature.js?v=c1216f3a9e"></script>
+<script src="js/life.js?v=c1216f3a9e"></script>
+<script src="js/weather.js?v=c1216f3a9e"></script>
+<script src="js/deco.js?v=c1216f3a9e"></script>
+<script src="js/splash.js?v=c1216f3a9e"></script>
+<script src="js/looks.js?v=c1216f3a9e"></script>
+<script src="js/garden.js?v=c1216f3a9e"></script>
+<script src="js/voyage.js?v=c1216f3a9e"></script>
+<script src="js/harbor.js?v=c1216f3a9e"></script>
+<script src="js/pals.js?v=c1216f3a9e"></script>
+<script src="js/critters.js?v=c1216f3a9e"></script>
+<script src="js/blossom.js?v=c1216f3a9e"></script>
+<script src="js/glimmer.js?v=c1216f3a9e"></script>
+<script src="js/cozy.js?v=c1216f3a9e"></script>
+<script src="js/breeze.js?v=c1216f3a9e"></script>
+<script src="js/wonder.js?v=c1216f3a9e"></script>
+<script src="js/meadow.js?v=c1216f3a9e"></script>
+<script src="js/sound.js?v=c1216f3a9e"></script>
+<script src="js/fun.js?v=c1216f3a9e"></script>
+<script src="js/play.js?v=c1216f3a9e"></script>
+<script src="js/fishdex.js?v=c1216f3a9e"></script>
+<script src="js/brain.js?v=c1216f3a9e"></script>
+<script src="js/twin.js?v=c1216f3a9e"></script>
+<script src="js/zip.js?v=c1216f3a9e"></script>
+<script src="js/camp.js?v=c1216f3a9e"></script>
+<script src="js/cannon.js?v=c1216f3a9e"></script>
+<script src="js/home.js?v=c1216f3a9e"></script>
+<script src="js/stall.js?v=c1216f3a9e"></script>
+<script src="js/game.js?v=c1216f3a9e"></script>
 
 </body>
 </html>

@@ -23,7 +23,7 @@
     armor: { n: '갑옷', max: 5, cost: l => 80 + l * 80, desc: '새 병사 체력 +25%' },
     age: { n: '시대', max: 4, cost: l => [0, 150, 350, 700][l] || 0, desc: '새로운 병사가 열려요' }};
   const AGES = ['', '나무 시대', '철 시대', '기사 시대', '마법 시대'];
-  const ORD = { charge: '돌격', advance: '전진', retreat: '후퇴', hill: '언덕 차지' };
+  const ORD = { charge: '돌격', advance: '전진', retreat: '후퇴', hill: '언덕 차지', flag: '깃발로 모여' }; // flag: 🚩 "여기 모여!" 작전 깃발 (12/16)
   const SIDE_COL = [0x2f6fd6, 0xd64a4a, 0x2fb36a], CASTLE_HP = 1500, COOP_HP = 2250, CAP = 40;
   const Wr = G.War = { UT, UP, AGES, ORD, on: false };
   let pvp = false, coop = false, host = true, myW = 0, hostSeen = 0, coopT0 = 0, mid = '', coopSeen = {}, stQ = {}, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
@@ -278,6 +278,7 @@
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
     fixN = 0; fixCd = 0; hitAt = [0, 0]; hillOwner = -1; hillN = [0, 0]; hillT = 0;
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
+    for (const k in flags) delete flags[k]; flagArm = false;
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -316,8 +317,10 @@
   };
   Wr.order = function (w, o) {
     if (notReady(w)) return;
+    if (o === 'flag' && !S[w].flag) return;
     S[w].order = o;
-    if (w === myW) G.toast((coop ? '내 병사 모두 ' : '모두 ') + ORD[o] + '!');
+    if (o !== 'flag' && flags[w]) { delete flags[w]; if (w === myW) flagSend(null); }
+    if (w === myW && o !== 'flag') G.toast((coop ? '내 병사 모두 ' : '모두 ') + ORD[o] + '!');
     if (coop && !host && w === myW) coopSend({ c: 'ord', o });
   };
 
@@ -646,6 +649,10 @@
     } else if (s.order === 'charge') {
       if (cd <= u.T.rng + 6.5) { stop = true; if (u.cd <= 0) { u.cd = u.T.cd; u.swing = 0.25; if (u.T.shot) shoot(u, ec.x, W.topSolid(ec.x | 0, ec.z | 0) + 3, ec.z, u.T.shot); hurtCastle(1 - u.side, dmgOf(u) * (u.T.siege || 1)); } }
       else { gx = ec.x; gz = ec.z; }
+    } else if (s.order === 'flag' && s.flag) {
+      // 🚩 깃발 둘레에 둥글게 모여요
+      const a = u.ph * 1.05, rr = 0.9 + (u.ph % 1) * 2.6, fx = s.flag.x + Math.cos(a) * rr, fz = s.flag.z + Math.sin(a) * rr;
+      if (Math.hypot(fx - u.x, fz - u.z) < 0.7) stop = true; else { gx = fx; gz = fz; }
     } else if (s.order === 'hill') {
       // 언덕 위 둥글게 퍼져서 지켜요
       const h = hillC(), a = u.ph * 1.05, rr = 1.2 + (u.ph % 1) * 2.4, hx = h.x + Math.cos(a) * rr, hz = h.z + Math.sin(a) * rr;
@@ -775,7 +782,10 @@
     const w = wOf(from);
     if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
     else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
-    else if (d.c === 'ord' && ORD[d.o]) Wr.order(w, d.o);
+    else if (d.c === 'ord' && ORD[d.o]) {
+      if (d.o === 'flag') { const x = +d.x, z = +d.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; S[w].flag = { x: Math.max(3, Math.min(W.SX - 4, x)), z: Math.max(3, Math.min(W.SZ - 4, z)) }; flags[w] = S[w].flag; }
+      Wr.order(w, d.o);
+    }
     else if (d.c === 'hit') { for (const [id, dmg] of d.h || []) { const u = units.find(v => v.id === id && v.side === 1); if (u) hurt(u, Math.min(40, +dmg || 0), w); } }
     else if (d.c === 'reset') { reset(true); G.toast(G.Net.name(from) + '가 새 전쟁을 시작했어요!'); }
     else if (d.c === 'fence') {
@@ -817,6 +827,7 @@
   // ---------- 매 프레임 ----------
   Wr.update = function (dt, time) {
     if (!Wr.on || !S.length) return;
+    flagTick(dt, time);
     if (fixCd > 0) fixCd = Math.max(0, fixCd - dt);
     if (coop) coopTick(dt);
     fenceTick(dt);
@@ -863,6 +874,77 @@
       }
     }
   };
+  // ---------- 🚩 "여기 모여!" 작전 깃발 (J12/16-3) ----------
+  // [🚩 깃발] → 걸어 다닐 땐 바라보는 땅에, [도시 보기]에선 다음에 톡 누른 땅에 내 깃발이 꽂혀요. 내 병사들이 깃발 둘레로 모여요.
+  // 한 사람 깃발 하나 — 다시 꽂으면 옮겨지고, 다른 명령(돌격·전진·후퇴·언덕)을 누르면 깃발이 사라져요.
+  // 연합군: 형제 화면에도 내 색 깃발이 보여요(신호 'wflag'). 깃발 색은 내 병사 색(파랑·초록), 컴퓨터랑·형제 대결은 내 편 색.
+  const flags = {}; let flagArm = false;
+  Wr.flagArm = () => flagArm;
+  Wr.armFlag = on => { flagArm = !!on; };
+  Wr.flagOf = w => flags[w ?? myW] || null;
+  function flagSend(f) { if (coop && !G.Net.off) G.Net.pub('wflag/' + G.Net.me(), { from: G.Net.me(), w: myW, on: f ? 1 : 0, x: f ? +f.x.toFixed(1) : 0, z: f ? +f.z.toFixed(1) : 0 }, false); }
+  Wr.setFlag = function (x, z) {
+    flagArm = false;
+    if (ended || notReady(myW)) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    const f = { x: Math.max(3, Math.min(W.SX - 4, x)), z: Math.max(3, Math.min(W.SZ - 4, z)) };
+    const moved = !!flags[myW];
+    S[myW].flag = f; flags[myW] = f; S[myW].order = 'flag';
+    if (coop && !host) coopSend({ c: 'ord', o: 'flag', x: f.x, z: f.z });
+    flagSend(f);
+    flagPop = { w: myW, t: 0 };
+    G.Snd && G.Snd.hill && G.Snd.hill();
+    if (G.FX && G.FX.pop) G.FX.pop(f.x, groundAt(f.x, f.z) + 1.5, f.z, SIDE_COL[myW], 14, 2.2);
+    G.toast(moved ? '🚩 깃발을 옮겼어요! 내 병사들이 새 깃발로 가요' : '🚩 여기 모여! 내 병사들이 깃발로 우르르' + (coop ? ' · ' + G.Net.name(G.Net.other(G.Net.me())) + ' 화면에도 내 깃발이 보여요' : ''));
+    return true;
+  };
+  G.Net.on('wflag/', 'wflag/+', d => {
+    if (!coop || !d || d.from === G.Net.me() || (d.from !== 'jh' && d.from !== 'jy')) return;
+    const w = d.w === 2 ? 2 : 0; if (w === myW) return;
+    if (d.on && Number.isFinite(+d.x) && Number.isFinite(+d.z)) { const had = flags[w]; flags[w] = { x: +d.x, z: +d.z }; if (!had) G.toastOnce('wflag', '🚩 ' + G.Net.name(d.from) + '가 깃발을 꽂았어요! 나는 다른 곳을 맡아 볼까요?', 6); }
+    else delete flags[w];
+  });
+  // 깃발 그림: 나무 기둥 + 펄럭이는 천 + 땅 위 빛 고리 + 이름표
+  const flagG = []; let flagPop = null;
+  function flagMesh(w) {
+    const g = new THREE.Group(), col = SIDE_COL[w];
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 6), new THREE.MeshLambertMaterial({ color: 0x6b4423 })); pole.position.y = 2.1; g.add(pole);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffd23f })); knob.position.y = 4.25; g.add(knob);
+    const cg = new THREE.PlaneGeometry(1.5, 0.95, 6, 1); cg.translate(0.75, 0, 0);
+    const cloth = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })); cloth.position.y = 3.65; g.add(cloth);
+    const star = new THREE.Mesh(new THREE.CircleGeometry(0.2, 5), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); star.position.set(0.7, 3.65, 0.01); g.add(star);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.9, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    g.userData = { cloth, star, ring, base: cg.attributes.position.array.slice(), label: null, lc: c };
+    G.scene.add(g); return g;
+  }
+  function flagLabel(g, w, text) {
+    const u = g.userData; if (u.text === text) return; u.text = text;
+    const x = u.lc.getContext('2d'); x.clearRect(0, 0, 256, 64);
+    x.fillStyle = '#' + SIDE_COL[w].toString(16).padStart(6, '0'); x.beginPath(); x.roundRect ? x.roundRect(8, 8, 240, 48, 20) : x.rect(8, 8, 240, 48); x.fill();
+    x.font = '30px Jua, sans-serif'; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 34);
+    if (!u.label) { u.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(u.lc), depthTest: false, fog: false })); u.label.scale.set(3.4, 0.85, 1); u.label.position.y = 5.1; u.label.renderOrder = 11; g.add(u.label); }
+    else u.label.material.map.needsUpdate = true;
+  }
+  function flagTick(dt, time) {
+    if (flagPop) flagPop.t += dt;
+    for (const w of [0, 1, 2]) {
+      const f = flags[w], show = !!f && (w === myW || coop) && !(w === myW && S[myW] && S[myW].order !== 'flag');
+      if (!show) { if (flagG[w]) flagG[w].visible = false; continue; }
+      const g = flagG[w] || (flagG[w] = flagMesh(w)), u = g.userData;
+      g.visible = true; g.position.set(f.x, groundAt(f.x, f.z), f.z);
+      flagLabel(g, w, w === myW ? (coop ? '🚩 내 깃발' : '🚩 여기 모여!') : '🚩 ' + G.Net.name(w === 2 ? 'jy' : 'jh'));
+      // 천 펄럭펄럭
+      const p = u.cloth.geometry.attributes.position, b = u.base;
+      for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.array[i * 3 + 2] = Math.sin(x * 3 - time * 6 + w) * 0.12 * x; }
+      p.needsUpdate = true;
+      u.star.position.z = Math.sin(0.7 * 3 - time * 6 + w) * 0.12 * 0.7 + 0.01;
+      const pop = flagPop && flagPop.w === w && flagPop.t < 0.5 ? 1 + Math.sin(flagPop.t / 0.5 * Math.PI) * 0.35 : 1;
+      g.scale.setScalar(pop);
+      u.ring.material.opacity = 0.35 + Math.abs(Math.sin(time * 2.5)) * 0.3; u.ring.rotation.z = time * 0.4;
+    }
+  }
   Wr.counts = () => [units.filter(u => u.side === 0).length, units.filter(u => u.side === 1).length];
   Wr.myCount = () => units.filter(u => u.w === myW).length;
 })(window.G);

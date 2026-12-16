@@ -128,6 +128,8 @@
     };
     return m;
   }
+  // 🍋 가판대 손님(stall.js): 주민과 똑같은 모양 하나 만들어 줘요 (걷기 흔들기는 mat.userData.sw)
+  C.makeVillager = function (i) { const mat = villMat(), g = new THREE.Group(); g.add(new THREE.Mesh(villGeo(i), mat)); g.scale.setScalar(0.92); return { g, mat }; };
   const homes = () => C.blds.filter(b => (DEFS[b.t].home && !b.off));
   const door = r => { const c = G.Bld.center(r); return { x: c.x, z: r.z - 0.6 }; };
   function makeWalker(atEdge) {

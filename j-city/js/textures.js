@@ -1,7 +1,7 @@
 // 블록 왕국 — 픽셀 블록 무늬(텍스처 아틀라스) 직접 그리기
 window.G = window.G || {};
 (function (G) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; // 16칸 × 4줄
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; // 16칸 × 8줄 (12/16: 4줄 → 8줄로 늘림)
   const g = cv.getContext('2d');
   let s = 1234;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -190,6 +190,64 @@ window.G = window.G || {};
     if (d <= 5.2 && (Math.abs(x - 7.5) < 0.7 || Math.abs(y - 8.5) < 0.7)) { p(x, y, 0x6b4423, 0); return; }
     if (y < 2) { p(x, y, 0x3a3d44, x % 4 === 0 ? .25 : 0); return; }
     p(x, y, 0xb07a3c, (y % 5 === 4 ? -.3 : 0) + (rnd() - .5) * .12);
+  }));
+
+  // ===== 12/16: 🛋 우리 집 가구 · 🍋 마을 가판대 (63~71) =====
+  const wood = (p, x, y, c) => p(x, y, c || 0xb07a44, (y % 5 === 4 ? -.28 : 0) + (rnd() - .5) * .12);
+  // 🛏 침대 윗면: 위쪽 흰 베개 + 빨간 이불(가운데 노란 별 줄무늬)
+  T(63, p => each((x, y) => {
+    if (x === 0 || x === 15) { p(x, y, 0x7a4a24, 0); return; }
+    if (y <= 4) { p(x, y, 0xffffff, (y === 0 || y === 4 || x === 1 || x === 14) ? -.12 : (rnd() - .5) * .04); return; }
+    const stripe = (y + 1) % 4 === 0; p(x, y, stripe ? 0xffd84d : 0xd94040, stripe ? 0 : (rnd() - .5) * .1 + (x === 1 || x === 14 ? -.15 : 0));
+  }));
+  // 🛏 침대 옆면: 나무 틀 위에 빨간 이불이 늘어져요
+  T(64, p => each((x, y) => {
+    if (y < 7) { p(x, y, (y + 1) % 4 === 0 ? 0xffd84d : 0xd94040, y === 6 ? -.2 : (rnd() - .5) * .1); return; }
+    if (y >= 13 && x >= 3 && x <= 12) { p(x, y, 0x2b1d14, 0); return; } // 다리 사이 그림자
+    wood(p, x, y, 0x8a5a30);
+  }));
+  // 🪑 의자 윗면: 나무 방석 + 한쪽 등받이
+  T(65, p => each((x, y) => {
+    if (y <= 2) { p(x, y, 0x6b4423, x % 4 === 1 ? .2 : 0); return; }
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 9)); p(x, y, d < 4.5 ? 0xe06a8a : 0xc89456, d < 4.5 ? (rnd() - .5) * .08 : (rnd() - .5) * .12);
+  }));
+  // 🪑 의자 옆면: 등받이 막대 + 방석 + 다리 4개 (사이는 그림자)
+  T(66, p => each((x, y) => {
+    const back = y <= 6 && (x <= 2 || x >= 13 || y === 1 || y === 4), seat = y >= 7 && y <= 9, leg = y >= 10 && (x <= 2 || x >= 13);
+    if (back || leg) { p(x, y, 0x6b4423, (rnd() - .5) * .1); return; }
+    if (seat) { p(x, y, y === 7 ? 0xe06a8a : 0xc89456, y === 9 ? -.2 : 0); return; }
+    p(x, y, 0x3a2a1e, (rnd() - .5) * .08);
+  }));
+  // 🍽 탁자 윗면: 빨강·하양 체크 식탁보
+  T(67, p => each((x, y) => { const c = ((x >> 2) + (y >> 2)) % 2; p(x, y, c ? 0xffffff : 0xe04848, (x === 0 || y === 0 || x === 15 || y === 15) ? -.15 : (rnd() - .5) * .05); }));
+  // 🍽 탁자 옆면: 식탁보 끝 + 두꺼운 상판 + 다리
+  T(68, p => each((x, y) => {
+    if (y <= 2) { p(x, y, ((x >> 2) % 2) ? 0xffffff : 0xe04848, y === 2 ? -.1 : 0); return; }
+    if (y <= 4) { wood(p, x, y, 0x9a6a3c); return; }
+    if (x <= 2 || x >= 13) { p(x, y, 0x7a4a24, (rnd() - .5) * .1); return; }
+    p(x, y, 0x3a2a1e, (rnd() - .5) * .08);
+  }));
+  // 📚 책장 옆면: 칸마다 알록달록 책
+  const BOOK = [0xd94040, 0x2f6fd6, 0xffd84d, 0x2fb36a, 0x9b59d6, 0xff8a3a, 0xf2f2f2];
+  T(69, p => { const cols = []; for (let i = 0; i < 32; i++) cols.push(BOOK[rnd() * BOOK.length | 0]); each((x, y) => {
+    if (x === 0 || x === 15 || y === 0 || y === 7 || y === 8 || y === 15) { p(x, y, 0x7a4a24, (rnd() - .5) * .1); return; }
+    const row = y < 8 ? 0 : 1, top = row ? 9 : 1, bk = cols[row * 16 + (x >> 1)], h = (x * 7 + row * 3) % 3;
+    if (y - top < h) { p(x, y, 0x2b1d14, 0); return; } // 책 위 빈자리
+    p(x, y, bk, x % 2 ? -.18 : 0);
+  }); });
+  // 🍋 가판대 윗면: 나무 진열대 + 레몬·물고기 그림
+  T(70, p => each((x, y) => {
+    if (x === 0 || x === 15 || y === 0 || y === 15) { p(x, y, 0x7a4a24, 0); return; }
+    const lem = Math.hypot((x - 4.5) / 1.4, y - 4.5) < 2.2, lem2 = Math.hypot((x - 10.5) / 1.4, y - 10.5) < 2.2, fish = y >= 9 && y <= 12 && x >= 2 && x <= 7 && Math.abs(y - 10.5) <= (x - 1) * 0.6;
+    if (lem || lem2) { p(x, y, 0xffe14d, (x + y) % 5 === 0 ? .2 : 0); return; }
+    if (fish) { p(x, y, 0x6ec6ff, x === 6 && y === 10 ? -.8 : 0); return; }
+    wood(p, x, y, 0xd8a860);
+  }));
+  // 🍋 가판대 옆면: 위에 빨강·하양 줄무늬 차양 + 노란 간판 + 나무 계산대
+  T(71, p => each((x, y) => {
+    if (y <= 4) { p(x, y, ((x >> 1) % 2) ? 0xffffff : 0xe04848, y === 4 ? -.2 : 0); return; }
+    if (y >= 6 && y <= 9 && x >= 2 && x <= 13) { const dot = y === 7 || y === 8; p(x, y, 0xffd84d, dot && x % 3 === 1 ? -.45 : 0); return; } // 간판(점 글씨)
+    wood(p, x, y, 0xb07a44);
   }));
 
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
