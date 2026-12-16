@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '6372daf182';
+{ const JCV = 'e6f6d0deca';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -548,47 +548,107 @@ body:not([data-mode=kingdom]) #bStk,body:not([data-mode=kingdom]) #stkPick{displ
 body[data-mode=war] #stallBox{display:none!important}
 @media (orientation:landscape) and (max-height:520px){#stallBox{top:44px;max-height:84vh;padding:6px 10px 8px}}
 </style>
+<style>
+/* 🎲 주사위 말판 · 🪅 피냐타 · 💌 그림 편지 (12/16 저녁) */
+#bDice{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);height:52px;padding:0 24px;border:0;border-radius:14px;background:#fffdf6;color:#3b2414;font-size:21px;box-shadow:0 4px 0 #b9824a;z-index:4;border:3px solid #3b2414}
+#bDice[hidden]{display:none}#bDice.busy{opacity:.7;animation:dcs .3s infinite alternate}
+@keyframes dcs{to{transform:translateX(-50%) rotate(4deg)}}
+#bUse.party{background:linear-gradient(90deg,#ff5a7a,#ffb02e,#ffe14d,#5fd36a,#4fb3ff);color:#3b2414;box-shadow:0 4px 0 #b0507a}
+#letterBox,#letterView{z-index:40}
+#letterBox .box,#letterView .box{width:min(480px,100%);padding:16px 16px 14px}
+#letterBox h1,#letterView h1{font-size:26px}
+#ltGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:8px auto 6px;width:min(400px,100%);aspect-ratio:10/6;background:#d94a7a;padding:4px;border-radius:8px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#ltGrid i{display:block;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+#ltPal{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:4px 0}
+#ltPal button{aspect-ratio:1;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 0 rgba(0,0,0,.25);padding:0}
+#ltPal button.on{border-color:#3b2414;transform:scale(1.18)}
+#ltLines{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 2px}
+#ltLines button{height:38px;padding:0 12px;border:2px solid #e9a3bf;border-radius:999px;background:#fff;font-size:16px;font-family:inherit;color:#3b2414}
+#ltLines button.on{background:#ff6fa8;border-color:#ff6fa8;color:#fff}
+#ltTo{font-size:14px;margin:4px 0 0;color:#a8405e}
+#letterBox .frow{display:grid;grid-template-columns:1fr 1fr;gap:8px}#letterBox .frow .sub{margin-top:6px}
+#lvPic{margin:10px auto 6px}#lvLine{font-size:30px;margin:6px 0 4px}
+.lmini{display:inline-grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(6,1fr);gap:1px;width:80px;height:50px;box-sizing:border-box;background:#d94a7a;padding:2px;border-radius:4px;vertical-align:middle}
+.lmini i{display:block}
+.lmini.lbig{display:grid;width:min(380px,100%);height:auto;aspect-ratio:10/6;margin:0 auto;gap:2px;padding:5px;border-radius:10px;box-shadow:0 4px 0 #a8405e}
+.lalbum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.lalbum button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border:none;border-radius:10px;background:#ffe3ee;box-shadow:0 3px 0 #e9a3bf;font-family:inherit;color:#3b2414}
+.lalbum small{font-size:12px}
+body[data-mode=war] #letterBox,body[data-mode=war] #letterView,body:not([data-mode=creative]) #bDice{display:none!important}
+@media (max-height:520px) and (orientation:landscape){
+  #letterBox .box{width:min(760px,100%);display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:center;padding:10px 14px}
+  #letterBox h1{font-size:20px}#letterBox p{font-size:13px;margin:2px 0 0}
+  #ltGrid{margin:4px auto 0}#ltLines button{height:32px;font-size:14px}
+  #letterBox .big{height:44px;font-size:18px}#letterBox .sub{height:36px;font-size:14px}
+  #letterView .box{padding:10px 14px}#lvLine{font-size:22px;margin:2px 0}#lvPic{margin:6px auto 2px}.lmini.lbig{width:min(260px,100%)}#letterView .big{height:44px;font-size:18px}#letterView .sub{height:38px;margin-top:6px}
+  #bDice{bottom:52px;height:44px;font-size:17px}
+}
+</style>
+<button id="bDice" hidden>🎲 굴리기</button>
+<div class="ov" id="letterBox" hidden>
+  <div class="box">
+    <div class="fl"><h1>💌 그림 편지</h1>
+    <p style="margin:4px 0 0">색을 고르고 칸을 톡톡! 쭉 그어도 돼요</p>
+    <div id="ltGrid"></div></div>
+    <div class="fr"><div id="ltPal"></div>
+    <div id="ltLines"></div><p id="ltTo"></p>
+    <div class="frow"><button class="sub" id="ltClear">다 지우기</button><button class="sub" id="ltHeart">하트 그림으로</button></div>
+    <button class="big" id="ltSend" style="margin-top:8px;background:#ff6fa8;box-shadow:0 5px 0 #b0507a">💌 보내기</button>
+    <button class="sub" id="ltClose">그만두기</button></div>
+  </div>
+</div>
+<div class="ov" id="letterView" hidden>
+  <div class="box">
+    <p id="lvFrom" style="margin:0;font-size:17px"></p>
+    <div id="lvPic"></div>
+    <p id="lvLine"></p>
+    <button class="big" id="lvThx" style="background:#ff6fa8;box-shadow:0 5px 0 #b0507a">💛 고마워</button>
+    <button class="sub" id="lvClose">닫기</button>
+  </div>
+</div>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=6372daf182"></script>
-<script src="js/world.js?v=6372daf182"></script>
-<script src="js/player.js?v=6372daf182"></script>
-<script src="js/buildings.js?v=6372daf182"></script>
-<script src="js/city.js?v=6372daf182"></script>
-<script src="js/monsters.js?v=6372daf182"></script>
-<script src="js/net.js?v=6372daf182"></script>
-<script src="js/war.js?v=6372daf182"></script>
-<script src="js/fx.js?v=6372daf182"></script>
-<script src="js/nature.js?v=6372daf182"></script>
-<script src="js/life.js?v=6372daf182"></script>
-<script src="js/weather.js?v=6372daf182"></script>
-<script src="js/deco.js?v=6372daf182"></script>
-<script src="js/splash.js?v=6372daf182"></script>
-<script src="js/looks.js?v=6372daf182"></script>
-<script src="js/garden.js?v=6372daf182"></script>
-<script src="js/voyage.js?v=6372daf182"></script>
-<script src="js/harbor.js?v=6372daf182"></script>
-<script src="js/pals.js?v=6372daf182"></script>
-<script src="js/critters.js?v=6372daf182"></script>
-<script src="js/blossom.js?v=6372daf182"></script>
-<script src="js/glimmer.js?v=6372daf182"></script>
-<script src="js/cozy.js?v=6372daf182"></script>
-<script src="js/breeze.js?v=6372daf182"></script>
-<script src="js/wonder.js?v=6372daf182"></script>
-<script src="js/meadow.js?v=6372daf182"></script>
-<script src="js/grove.js?v=6372daf182"></script>
-<script src="js/frolic.js?v=6372daf182"></script>
-<script src="js/sound.js?v=6372daf182"></script>
-<script src="js/fun.js?v=6372daf182"></script>
-<script src="js/play.js?v=6372daf182"></script>
-<script src="js/fishdex.js?v=6372daf182"></script>
-<script src="js/brain.js?v=6372daf182"></script>
-<script src="js/twin.js?v=6372daf182"></script>
-<script src="js/zip.js?v=6372daf182"></script>
-<script src="js/camp.js?v=6372daf182"></script>
-<script src="js/cannon.js?v=6372daf182"></script>
-<script src="js/home.js?v=6372daf182"></script>
-<script src="js/stall.js?v=6372daf182"></script>
-<script src="js/game.js?v=6372daf182"></script>
+<script src="js/textures.js?v=e6f6d0deca"></script>
+<script src="js/world.js?v=e6f6d0deca"></script>
+<script src="js/player.js?v=e6f6d0deca"></script>
+<script src="js/buildings.js?v=e6f6d0deca"></script>
+<script src="js/city.js?v=e6f6d0deca"></script>
+<script src="js/monsters.js?v=e6f6d0deca"></script>
+<script src="js/net.js?v=e6f6d0deca"></script>
+<script src="js/war.js?v=e6f6d0deca"></script>
+<script src="js/fx.js?v=e6f6d0deca"></script>
+<script src="js/nature.js?v=e6f6d0deca"></script>
+<script src="js/life.js?v=e6f6d0deca"></script>
+<script src="js/weather.js?v=e6f6d0deca"></script>
+<script src="js/deco.js?v=e6f6d0deca"></script>
+<script src="js/splash.js?v=e6f6d0deca"></script>
+<script src="js/looks.js?v=e6f6d0deca"></script>
+<script src="js/garden.js?v=e6f6d0deca"></script>
+<script src="js/voyage.js?v=e6f6d0deca"></script>
+<script src="js/harbor.js?v=e6f6d0deca"></script>
+<script src="js/pals.js?v=e6f6d0deca"></script>
+<script src="js/critters.js?v=e6f6d0deca"></script>
+<script src="js/blossom.js?v=e6f6d0deca"></script>
+<script src="js/glimmer.js?v=e6f6d0deca"></script>
+<script src="js/cozy.js?v=e6f6d0deca"></script>
+<script src="js/breeze.js?v=e6f6d0deca"></script>
+<script src="js/wonder.js?v=e6f6d0deca"></script>
+<script src="js/meadow.js?v=e6f6d0deca"></script>
+<script src="js/grove.js?v=e6f6d0deca"></script>
+<script src="js/frolic.js?v=e6f6d0deca"></script>
+<script src="js/sound.js?v=e6f6d0deca"></script>
+<script src="js/fun.js?v=e6f6d0deca"></script>
+<script src="js/play.js?v=e6f6d0deca"></script>
+<script src="js/fishdex.js?v=e6f6d0deca"></script>
+<script src="js/brain.js?v=e6f6d0deca"></script>
+<script src="js/twin.js?v=e6f6d0deca"></script>
+<script src="js/zip.js?v=e6f6d0deca"></script>
+<script src="js/camp.js?v=e6f6d0deca"></script>
+<script src="js/cannon.js?v=e6f6d0deca"></script>
+<script src="js/home.js?v=e6f6d0deca"></script>
+<script src="js/stall.js?v=e6f6d0deca"></script>
+<script src="js/party.js?v=e6f6d0deca"></script>
+<script src="js/letter.js?v=e6f6d0deca"></script>
+<script src="js/game.js?v=e6f6d0deca"></script>
 
 </body>
 </html>

@@ -1,4 +1,4 @@
-// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내 · 12/13: 🌀 뒤죽박죽 미로 도장 · 12/15: 🖼 큰 그림 도장 (J12/15-4)
+// J-City — 새 놀이 12/12: 🏗 뚝딱 놀이 도장(창조 세상) · 🧊 얼음 첫 안내 · 12/13: 🌀 뒤죽박죽 미로 도장 · 12/15: 🖼 큰 그림 도장 (J12/15-4) · 12/16: 🎲 주사위 말판 (J12/16-4)
 // 🖼 큰 그림 도장: 그림판(가로 10 × 세로 6)에 색칠하면 색 블록(41~50)으로 내 앞에 세로 벽 그림이 뿅! 크기 ×1(10×6) · ×2(20×12)
 //   '빈칸' 칸은 블록을 안 놓아서 그림 모양대로 서요. 그림은 'jc-pic-<누구>'에 따로 저장(마을 깃발은 그대로)
 // 놀이 도장: 큰 나무·얼음 미끄럼틀·통통 놀이터·점프 코스·도레미 계단을 바라보는 쪽으로 한 번에 뿅!
@@ -93,6 +93,21 @@ window.G = window.G || {};
     {
       // 🖼 큰 그림 도장: 고르면 그림판이 먼저 떠요. 칸은 picCells() 가 그림으로 만들어요
       k: 'pic', e: '🖼', n: '큰 그림', s: '그림판에 색칠하면 블록 그림이 크게 뿅! 형제랑 나란히 세워 미술관 만들기', b: B.COLOR + 8, pic: true, make: () => picCells()
+    },
+    {
+      // 🎲 주사위 말판 (J12/16-4): 출발 → 18칸 → 도착, 칸은 2×2. 4줄로 꼬불꼬불, 줄 바뀌는 곳은 회색 다리
+      //   노랑 +2 · 초록 별 '한 번 더' 칸(party.js 가 멈춘 칸을 알려 줘요). 뒤로 가기·쉬기 칸은 없어요. 출발 옆에 주사위 블록
+      k: 'board', e: '🎲', n: '주사위 말판', s: '출발 → 도착 20칸! 굴린 만큼 가요 · 노랑 +2 · 초록 별 한 번 더', b: B.DICE, make() {
+        const L = [], SP = { 3: B.BD_FWD, 7: B.BD_AGAIN, 11: B.BD_FWD, 14: B.BD_AGAIN, 17: B.BD_FWD };
+        for (let i = 0; i < 20; i++) {
+          const row = i / 5 | 0, c0 = i % 5, col = row % 2 ? 4 - c0 : c0;
+          const b = i === 0 ? B.BD_GO : i === 19 ? B.BD_GOAL : SP[i] || (i % 2 ? B.BD_A : B.BD_B);
+          for (let a = 0; a < 2; a++) for (let d = 0; d < 2; d++) L.push([row * 3 + a, 0, col * 2 + d - 5, b]);
+        }
+        for (const [row, col] of [[0, 4], [1, 0], [2, 4]]) for (let d = 0; d < 2; d++) L.push([row * 3 + 2, 0, col * 2 + d - 5, B.COBBLE]);
+        L.push([0, 0, -7, B.DICE]);
+        return L;
+      }
     },
     {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
@@ -260,8 +275,10 @@ window.G = window.G || {};
     G.Snd && G.Snd.stamp && G.Snd.stamp();
     G.toast('🏗 쾅! ' + cur.e + ' ' + cur.n + ' 뿅! (블록 ' + n + '개)' + (G.Net.peerOnline(G.Net.other(who)) ? ' · ' + G.Net.name(G.Net.other(who)) + ' 화면에도 생겼어요' : ''));
     if (was.pic) G.toastOnce('pichelp', '🖼 그림 옆에 ' + (G.Net.peerOnline(G.Net.other(who)) ? G.Net.name(G.Net.other(who)) + '도' : '형제도') + ' 그림을 세우면 우리 미술관! [도장] → 🖼 큰 그림에서 또 그려요', 30);
+    if (was.k === 'board') G.toastOnce('boardhelp', '🎲 초록 출발 칸에 올라가서 [🎲 굴리기]! 나온 숫자만큼 칸을 가요. 도착 칸을 넘치면 그냥 도착! 둘 다 도착하면 폭죽 펑펑', 30);
     if (was.k === 'maze') G.toastOnce('mazehelp', '🌀 출발 깃발을 밟고 가운데 바둑판 깃발까지! 금 블록이 가운데 표시예요. 날면 반칙, 시계 도는 동안 울타리는 안 부서져요', 30);
     if (was.fresh) was.cells = was.make(); // 다음엔 또 다른 미로
+    if (was.k === 'board') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

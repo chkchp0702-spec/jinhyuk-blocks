@@ -239,6 +239,7 @@
     if (g.k === 'c') return { id: g.id, from: g.from, k: 'c', n: Math.max(1, Math.min(50, g.n | 0)) };
     if (g.k === 'b' && OKB.has(g.b | 0)) return { id: g.id, from: g.from, k: 'b', b: g.b | 0, n: Math.max(1, Math.min(10, g.n | 0)) };
     if (g.k === 'heart') return { id: g.id, from: g.from, k: 'heart' };
+    if (g.k === 'pic' && G.Letter && G.Letter.ok(g.p)) return { id: g.id, from: g.from, k: 'pic', p: g.p, s: Math.max(0, Math.min(G.Letter.LINES.length - 1, g.s | 0)) };
     if (g.k === 'f') return { id: g.id, from: g.from, k: 'f', f: Math.max(0, Math.min(NF - 1, g.f | 0)) };
     if (g.k === 'd') return { id: g.id, from: g.from, k: 'd', d: Math.max(0, Math.min((G.Brain && G.Brain.dishN ? G.Brain.dishN : 4) - 1, g.d | 0)) };
     return { id: g.id, from: g.from, k: 'fw' };
@@ -248,18 +249,20 @@
     let n = 0;
     for (const g of d.list) {
       if (!g || typeof g.id !== 'string' || seen[g.id]) continue;
-      if (g.k !== 'f' && g.k !== 'd' && (mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
+      if (g.k === 'pic' && !(G.Letter && G.Letter.ok(g.p))) continue;
+      if (g.k !== 'f' && g.k !== 'd' && g.k !== 'pic' && (mode === 'kingdom') !== (g.k === 'c' || g.k === 'b')) continue;
       seen[g.id] = 1; mail.push(clean(Object.assign({}, g, { from: d.from }))); n++;
     }
     if (n) { giftSave(); badge(); G.toast('🎁 ' + name(d.from) + '가 선물 상자를 ' + (n > 1 ? n + '개 ' : '') + '보냈어요! [선물]을 눌러 열어요'); }
   };
   function badge() { const b = $('giftN'); if (b) { b.textContent = mail.length; b.hidden = !mail.length; } }
-  const what = g => g.k === 'd' ? (G.Brain ? G.Brain.dishName(g.d) : '요리') : g.k === 'f' ? FISH[g.f].e + ' ' + FISH[g.f].n + ' 1마리' : g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
+  const what = g => g.k === 'pic' ? '💌 그림 편지' : g.k === 'd' ? (G.Brain ? G.Brain.dishName(g.d) : '요리') : g.k === 'f' ? FISH[g.f].e + ' ' + FISH[g.f].n + ' 1마리' : g.k === 'c' ? '코인 ' + g.n : g.k === 'b' ? INFO[g.b].name + ' ' + g.n + '개' : g.k === 'heart' ? '하트 가득' : '불꽃놀이';
   function sendOptions() {
     const fs = [];
     FISH.forEach((f, i) => { if (fishData && fishData.c[i] > 0) fs.push({ k: 'f', f: i, t: f.e + ' ' + f.n + ' 1마리', s: '가진 것 ' + fishData.c[i] + '마리' }); });
-    if (mode === 'creative') return [{ k: 'fw', t: '🎆 불꽃놀이 상자', s: '열면 하늘에 폭죽이 펑펑!' }, { k: 'heart', t: '💖 하트 상자', s: '열면 하트가 퐁퐁!' }].concat(fs);
-    const a = fs.length ? fs.slice() : [];
+    const pic = { k: 'pic', t: '💌 그림 편지', s: '그림 그리고 한 줄 붙여 보내요' }; // J12/16-5 (letter.js)
+    if (mode === 'creative') return [pic, { k: 'fw', t: '🎆 불꽃놀이 상자', s: '열면 하늘에 폭죽이 펑펑!' }, { k: 'heart', t: '💖 하트 상자', s: '열면 하트가 퐁퐁!' }].concat(fs);
+    const a = [pic].concat(fs);
     a.push({ k: 'c', n: 10, t: '코인 10', s: '가진 코인 ' + Math.floor(C.coins) }, { k: 'c', n: 50, t: '코인 50', s: '한 상자에 50까지' });
     for (const b of OKB) if (G.inv[b] > 0) a.push({ k: 'b', b, n: Math.min(5, G.inv[b]), t: INFO[b].name + ' ' + Math.min(5, G.inv[b]) + '개', s: '가진 것 ' + G.inv[b] });
     return a;
@@ -272,9 +275,9 @@
   }
   function renderGift() {
     $('giftMail').innerHTML = mail.length
-      ? mail.map((g, i) => `<button class="card gm" data-open="${i}"><b>🎁 ${name(g.from)}의 선물</b><small>눌러서 열어요!</small><em>열기</em></button>`).join('')
+      ? mail.map((g, i) => `<button class="card gm" data-open="${i}"><b>${g.k === 'pic' ? '💌' : '🎁'} ${name(g.from)}의 ${g.k === 'pic' ? '그림 편지' : '선물'}</b><small>눌러서 열어요!</small><em>열기</em></button>`).join('')
       : `<p class="gh">받은 상자가 없어요</p>`;
-    $('giftDex').innerHTML = renderDex();
+    $('giftDex').innerHTML = (G.Letter ? G.Letter.albumHtml() : '') + renderDex();
     const opts = sendOptions();
     $('giftTo').textContent = name(other()) + '에게 보내기 (주기만 해요)';
     $('giftSend').innerHTML = opts.map((o, i) => {
@@ -286,21 +289,25 @@
   function openGiftBox() { $('giftBox').hidden = false; renderGift(); if (document.exitPointerLock) document.exitPointerLock(); }
   function sendGift(o) {
     if (G.Net.off) { G.toast('여기서는 함께하기가 안 돼서 선물을 보낼 수 없어요'); return; }
+    if (o.k === 'pic' && !(G.Letter && G.Letter.ok(o.p))) { if (G.Letter) G.Letter.open(); return; } // 💌 그림판 먼저
     if (o.k === 'c') { if (C.coins < o.n) { G.toast('코인이 ' + Math.ceil(o.n - C.coins) + ' 모자라요'); return; } C.coins -= o.n; }
     if (o.k === 'b') { const n = Math.min(o.n, G.inv[o.b]); if (n <= 0) { G.toast(INFO[o.b].name + '이 없어요'); return; } G.inv[o.b] -= n; o = Object.assign({}, o, { n }); }
     if (o.k === 'f') { if (!(fishData.c[o.f] > 0)) { G.toast('그 물고기가 없어요'); return; } fishData.c[o.f]--; fishSave(); }
     const g = { id: who + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k: o.k, n: o.n, b: o.b, f: o.f, d: o.d, ts: Date.now() };
+    if (o.k === 'pic') { g.p = o.p; g.s = o.s | 0; }
     out.push(g); out = out.slice(-8); giftSave(); pubOut(); outT = 30;
     G.FX.pop(P.x, P.y + 1.2, P.z, 0xffd166, 18, 3);
     G.toast('🎁 ' + what(g) + ' 상자를 ' + name(other()) + ' 우편함에 쏙! ' + (G.Net.peerOnline(other()) ? '' : '(' + name(other()) + '가 들어오면 받아요)'));
     G.ui.renderBar(); G.ui.queueSave(); G.ui.updateHud(); renderGift();
   }
+  F.sendGift = o => sendGift(o); // 💌 그림 편지(letter.js)가 그림을 다 그리면 불러요
   function openGift(i) {
     const g = mail[i]; if (!g) return;
     mail.splice(i, 1); giftSave(); badge();
     if (g.k === 'c') C.coins += g.n;
     if (g.k === 'b') G.inv[g.b] += g.n;
     if (g.k === 'f') { const isNew = addFish(g.f, 1); if (isNew) G.toastOnce('fishgift', '도감에 새 물고기가 생겼어요!', 5); }
+    if (g.k === 'pic') { G.toast('💌 ' + name(g.from) + '가 보낸 그림 편지!'); $('giftBox').hidden = true; if (G.Letter) G.Letter.receive(g); renderGift(); return; }
     if (g.k === 'd') { G.toast('🎁 펑! ' + name(g.from) + '가 보낸 ' + what(g) + '! 냠냠~'); if (G.Brain) G.Brain.eat(g.d, g.from); G.ui.renderBar(); G.ui.queueSave(); G.ui.updateHud(); renderGift(); return; }
     if (g.k === 'heart') { for (let k = 0; k < 6; k++) setTimeout(() => G.FX.pop(P.x + (Math.random() - .5) * 3, P.y + 1.5 + Math.random() * 2, P.z + (Math.random() - .5) * 3, 0xff6fa8, 16, 3), k * 200); }
     else G.FX.fireworks(P.x, P.y + 3, P.z, g.k === 'fw' ? 10 : 5);
@@ -311,6 +318,7 @@
   $('giftClose').addEventListener('click', () => { $('giftBox').hidden = true; });
   $('giftBox').addEventListener('click', e => {
     const a = e.target.closest('[data-open]'); if (a) { openGift(+a.dataset.open); return; }
+    const lt = e.target.closest('[data-letter]'); if (lt) { if (G.Letter) G.Letter.showId(lt.dataset.letter); return; }
     const s = e.target.closest('[data-send]'); if (s && F._opts) sendGift(F._opts[+s.dataset.send]);
   });
   $('ctx').addEventListener('click', e => { e.stopPropagation(); givebone(); });
@@ -655,7 +663,7 @@
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
   // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
-  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall]) if (m && m.owns(v)) return m; return null; };
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;

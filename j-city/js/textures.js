@@ -250,6 +250,56 @@ window.G = window.G || {};
     wood(p, x, y, 0xb07a44);
   }));
 
+  // ===== 12/16 저녁: 🎲 주사위 · 말판 칸 · 🪅 피냐타 (72~82) =====
+  // 🎲 주사위: 하얀 둥근 면 + 점 (윗면 5, 옆면 3)
+  const dice = pips => p => each((x, y) => {
+    const cx = Math.min(x, 15 - x), cy = Math.min(y, 15 - y), corner = cx + cy < 2;
+    if (corner) { p(x, y, 0x8a8a8f, -.2); return; }
+    const pip = pips.some(([a, b]) => (x - a) ** 2 + (y - b) ** 2 <= 2.3);
+    if (pip) { p(x, y, pips.length === 1 ? 0xe23b3b : 0x22222a, 0); return; }
+    p(x, y, 0xfbfbf6, (x === 0 || y === 0 || x === 15 || y === 15) ? -.14 : (rnd() - .5) * .03);
+  });
+  T(72, dice([[4, 4], [11.5, 4], [7.5, 7.5], [4, 11.5], [11.5, 11.5]]));
+  T(73, dice([[4, 4], [7.5, 7.5], [11.5, 11.5]]));
+  // 말판 칸: 굵은 테두리 + 가운데 그림
+  // (2×2 블록이 한 칸이라 블록마다 테두리를 그리면 네 칸처럼 보여요 → 테두리 없이 색과 무늬만)
+  const tile = (c, mark) => p => each((x, y) => {
+    const m = mark && mark(x, y);
+    if (m) { p(x, y, m, 0); return; }
+    p(x, y, c, (rnd() - .5) * .05);
+  });
+  // 출발: 초록 바탕 + 하얀 ▶
+  T(74, tile(0x2fb36a, (x, y) => (x >= 5 && x <= 11 && Math.abs(y - 7.5) <= (11 - x) * 0.62 + 0.3) ? 0xffffff : 0));
+  // 보통 칸: 파랑 · 분홍 (가운데 작은 점)
+  T(75, tile(0x5fb3ee));
+  T(76, tile(0xff8fc0));
+  // +2 칸: 노랑 바탕 + 빨간 "+2" 픽셀 글씨
+  const PLUS2 = ['..........', '.......XX.', '..X...X..X', '.XXX.....X', '..X.....X.', '.......X..', '......XXXX'];
+  T(77, tile(0xffd84d, (x, y) => { const r = y - 4, c = x - 3; return r >= 0 && r < PLUS2.length && c >= 0 && c < 10 && PLUS2[r][c] === 'X' ? 0xd8322a : 0; }));
+  // 한 번 더 칸: 초록 바탕 + 노란 별
+  T(78, tile(0x58c23a, (x, y) => {
+    const dx = x - 7.5, dy = y - 8, a = Math.atan2(dy, dx), r = Math.hypot(dx, dy);
+    const k = Math.cos(5 * (a + Math.PI / 2)) * 0.5 + 0.5; return r <= 2.6 + k * 3.2 ? 0xffe14d : 0;
+  }));
+  // 도착: 금빛 바탕 + 하얀 왕관
+  T(79, tile(0xf2b630, (x, y) => {
+    const base = y >= 10 && y <= 12 && x >= 3 && x <= 12, spikes = y >= 4 && y < 10 && x >= 3 && x <= 12 && (Math.abs(x - 3.5) <= (y - 3) * 0.35 || Math.abs(x - 7.5) <= (y - 3) * 0.35 || Math.abs(x - 11.5) <= (y - 3) * 0.35 || y >= 8);
+    return base || spikes ? 0xffffff : 0;
+  }));
+  // 말판 칸 옆면: 나무 받침
+  T(80, p => each((x, y) => { if (y <= 1) { p(x, y, 0xffffff, 0); return; } wood(p, x, y, 0xc89456); }));
+  // 🪅 피냐타 윗면: 알록달록 별 무늬 종이
+  const PIN = [0xff5a7a, 0xffb02e, 0xffe14d, 0x5fd36a, 0x4fb3ff, 0xb06aff];
+  T(81, p => each((x, y) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) | 0;
+    p(x, y, PIN[d % PIN.length], (x + y) % 2 ? -.06 : .04);
+  }));
+  // 🪅 피냐타 옆면: 무지개 줄무늬 + 종이 술(꼬불꼬불 끝)
+  T(82, p => each((x, y) => {
+    const band = (y / 3) | 0, fringe = y % 3 === 2 && (x + band) % 2 === 0;
+    p(x, y, PIN[band % PIN.length], fringe ? -.28 : (rnd() - .5) * .06);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

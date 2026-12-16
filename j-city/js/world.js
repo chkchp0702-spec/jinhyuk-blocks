@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91 };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -40,7 +40,11 @@ window.G = window.G || {};
     { name: '모닥불', t: [59, 60, 3] }, { name: '대포', t: [61, 62, 61] },
     // 🛋 우리 집 가구(home.js — 의자 [🪑 앉기] · 침대 [😴 쿨쿨]) · 🍋 마을 가판대(stall.js — 물고기·요리를 올리면 주민 손님이 사 가요)
     { name: '침대', t: [63, 64, 8] }, { name: '의자', t: [65, 66, 8] }, { name: '탁자', t: [67, 68, 8] }, { name: '책장', t: [8, 69, 8] },
-    { name: '가판대', t: [70, 71, 8] }];
+    { name: '가판대', t: [70, 71, 8] },
+    // 12/16 저녁: 🎲 주사위(party.js — [🎲 굴리기]) · 말판 칸(출발·파랑·분홍·+2·한 번 더·도착 — 밟으면 party.js 가 알려 줘요) · 🪅 피냐타(왕국, 15번 치면 팡!)
+    { name: '주사위', t: [72, 73, 73] }, { name: '말판 출발', t: [74, 80, 80] }, { name: '말판 칸 파랑', t: [75, 80, 80] }, { name: '말판 칸 분홍', t: [76, 80, 80] },
+    { name: '말판 +2칸', t: [77, 80, 80] }, { name: '말판 한 번 더', t: [78, 80, 80] }, { name: '말판 도착', t: [79, 80, 80] },
+    { name: '피냐타', t: [81, 82, 81] }];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
   const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요

@@ -55,6 +55,8 @@
     G.Cannon && G.Cannon.init(w, m);
     G.Furn && G.Furn.init(w, m);
     G.Stall && G.Stall.init(w, m);
+    G.Party && G.Party.init(w, m);
+    G.Letter && G.Letter.init(w);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -209,7 +211,7 @@
   let sel = B.PLANK, barList = [], colorSel = B.COLOR + 1;
   function renderBar() {
     if (W.isColor(sel)) colorSel = sel;
-    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.STALL, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
+    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.DICE, B.BD_A, B.BD_FWD, B.BD_AGAIN, B.BD_GOAL, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.STALL, B.PINATA, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : i === B.QUIZ ? ' qz' : i === B.TWIN ? ' tw' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[ik(sel)] + '개') + (W.isColor(sel) ? ' · 🌈 한 번 더 누르면 색 고르기' : '');
@@ -310,8 +312,9 @@
     { o: B.TABLE, n: 1, need: { [B.PLANK]: 2 }, tip: '체크 식탁보 탁자 (꾸미기)' },
     { o: B.SHELF, n: 1, need: { [B.PLANK]: 3 }, tip: '알록달록 책이 꽂힌 책장 (꾸미기)' },
     { o: B.STALL, n: 1, coin: 5, need: { [B.PLANK]: 3 }, tip: '🍋 물고기·요리를 올리면 주민 손님이 사 가요!' },
+    { o: B.PINATA, n: 1, coin: 20, need: {}, ok: () => !G.Party || G.Party.canBuyPinata(), made: () => G.Party && G.Party.boughtPinata(), get tip() { return '🪅 15번 치면 팡! 사탕 코인 30 · 형제랑 같이 치면 둘 다 60! (오늘 ' + (G.Party ? G.Party.pinataLeft() : 3) + '개 더 살 수 있어요)'; } },
     { o: B.COLOR, n: 4, coin: 2, need: { [B.WALL]: 1 }, label: '🌈 색 블록', tip: '블록 줄 🌈 칸에서 10가지 색 중 골라 놓아요' }];
-  const canCraft = r => C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
+  const canCraft = r => (!r.ok || r.ok()) && C.coins >= (r.coin || 0) && Object.entries(r.need).every(([k, v]) => inv[k] >= v);
   let shopTab = 'b';
   function renderShop() {
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.t === shopTab));
@@ -336,7 +339,7 @@
     const cb = e.target.closest('button[data-r]');
     if (cb) {
       const r = RECIPES[+cb.dataset.r]; let made = 0;
-      for (let i = 0; i < +cb.dataset.x && canCraft(r); i++) { C.coins -= r.coin || 0; for (const k in r.need) inv[k] -= r.need[k]; inv[r.o] += r.n; made++; }
+      for (let i = 0; i < +cb.dataset.x && canCraft(r); i++) { C.coins -= r.coin || 0; for (const k in r.need) inv[k] -= r.need[k]; inv[r.o] += r.n; made++; if (r.made) r.made(); }
       if (made) G.toast((r.label || INFO[r.o].name) + ' ' + (r.n * made) + '개 만들었어요!');
       renderShop(); renderBar(); queueSave(); return;
     }
@@ -379,6 +382,7 @@
     if (isK() && M.playerAttack(P.eye(), dir)) return;
     let t = target();
     if (!t) { const w = W.raycast(P.eye(), dir, 6, true); if (w && W.get(w.x, w.y, w.z) === B.WATER && !guard(w.x, w.y, w.z)) { W.setBlock(w.x, w.y, w.z, 0); G.Net.edit(w.x, w.y, w.z, 0); queueSave(); } return; }
+    if (G.Party && G.Party.dig(t)) return; // 🪅 피냐타는 부서지지 않고 톡! (형제 피냐타도 같이 쳐요)
     if (guard(t.x, t.y, t.z)) return;
     let b = W.get(t.x, t.y, t.z);
     // 🌀 미로 울타리: 시계가 도는 동안엔 부술 수 없어요 (지름길 반칙 막기)
@@ -418,6 +422,8 @@
     if (sel === B.CAMP) G.toastOnce('camphelp', '🔥 모닥불! 밤에 슬라임이 6칸 안으로 못 와요. 바라보고 [🍡 굽기]로 마시멜로를 구워요', 60);
     if (sel === B.BED) G.toastOnce('bedhelp', '🛏 침대! 바라보고 [😴 쿨쿨] — 밤에 누우면 아침으로 슝, 내 침대는 다시 일어나는 곳이 돼요', 60);
     if (sel === B.CHAIR) G.toastOnce('chairhelp', '🪑 의자! 바라보고 [🪑 앉기] — 형제랑 나란히 앉아 봐요', 60);
+    if (sel === B.PINATA) G.toastOnce('pinhelp0', '🪅 피냐타! [캐기]나 아래 [🪅 톡!]으로 15번 치면 팡! 형제랑 같이 치면 둘 다 두 배', 60);
+    if (sel === B.DICE) G.toastOnce('dicehelp0', '🎲 주사위! 바라보고 [🎲 굴리기] · [도장] → 🎲 주사위 말판으로 말판도 찍어요', 60);
     if (sel === B.STALL) G.toastOnce('stallhelp', '🍋 가판대! 바라보고 [🍋 가판대]로 물고기·요리를 올리면 주민 손님이 사 가요', 60);
     if (sel === B.CANNON) G.toastOnce('cnhelp', '💥 대포! 바라보고 [💥 발사]를 누르면 슝~ 날아가요. 보는 쪽으로 날아가요', 60);
     if (sel === B.TWIN) G.toastOnce('twinhelp', '🤝 쌍둥이 단추! 혼자서는 안 열려요. 형제와 5초 안에 각자 쌍둥이 단추를 꾹 누르면 둘레 비밀 벽이 열려요', 60);
@@ -738,6 +744,7 @@
     if (started && G.Cannon) G.Cannon.update(run ? dt : 0, { time, cityView });
     if (started && G.Furn) G.Furn.update(run ? dt : 0, { time, cityView });
     if (started && G.Stall) G.Stall.update(run ? dt : 0, { time, cityView });
+    if (started && G.Party) G.Party.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);
