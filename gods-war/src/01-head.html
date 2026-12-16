@@ -671,6 +671,14 @@ body.eco .act.atk.full,body.eco .act.atk.full::before{animation:none}
 .layer.out .card{animation:cardOut .2s ease-in forwards}
 @keyframes cardOut{to{transform:translateY(16px) scale(.93);opacity:0}}
 .layer.out .card::after{display:none}
+/* v267 창 열 때: 테두리를 따라 금빛 빛줄기가 한 바퀴 돌고, 창 둘레가 금빛으로 한 번 환하게 */
+@property --cbA{syntax:"<angle>";inherits:false;initial-value:0deg}
+.layer .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:5px;pointer-events:none;z-index:3;background:conic-gradient(from var(--cbA),transparent 0deg,transparent 205deg,rgba(255,190,60,.35) 250deg,rgba(255,207,74,.95) 300deg,#fff3c0 338deg,#ffffff 353deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:cbSpin 1s .08s cubic-bezier(.35,.1,.3,1) both}
+.layer:not(.swap):not(.out) > .card:not(.fsjolt){animation-name:cardIn,cardRim;animation-duration:.4s,1s;animation-delay:0s,.1s;animation-timing-function:cubic-bezier(.2,1.3,.4,1),ease-out}
+.layer.sheet:not(.swap):not(.out) > .card:not(.fsjolt){animation-name:sheetIn,cardRim;animation-duration:.36s,1s}
+@keyframes cardRim{35%{border-color:#fff3c4;outline-color:rgba(255,236,170,.85)}}
+@keyframes cbSpin{0%{--cbA:0deg;opacity:0}12%{opacity:1}80%{opacity:1}100%{--cbA:380deg;opacity:0}}
+.layer.swap .card::before,.layer.out .card::before,.layer.death .card::before{display:none}
 /* v96 경험치 바: 흐르는 빛·끝 반짝·오를 때 번쩍·꽉 차기 직전 금빛 두근 */
 #status{position:relative}
 .bar.xp{overflow:hidden}

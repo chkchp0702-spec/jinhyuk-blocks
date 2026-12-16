@@ -671,6 +671,14 @@ body.eco .act.atk.full,body.eco .act.atk.full::before{animation:none}
 .layer.out .card{animation:cardOut .2s ease-in forwards}
 @keyframes cardOut{to{transform:translateY(16px) scale(.93);opacity:0}}
 .layer.out .card::after{display:none}
+/* v267 창 열 때: 테두리를 따라 금빛 빛줄기가 한 바퀴 돌고, 창 둘레가 금빛으로 한 번 환하게 */
+@property --cbA{syntax:"<angle>";inherits:false;initial-value:0deg}
+.layer .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:5px;pointer-events:none;z-index:3;background:conic-gradient(from var(--cbA),transparent 0deg,transparent 205deg,rgba(255,190,60,.35) 250deg,rgba(255,207,74,.95) 300deg,#fff3c0 338deg,#ffffff 353deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:cbSpin 1s .08s cubic-bezier(.35,.1,.3,1) both}
+.layer:not(.swap):not(.out) > .card:not(.fsjolt){animation-name:cardIn,cardRim;animation-duration:.4s,1s;animation-delay:0s,.1s;animation-timing-function:cubic-bezier(.2,1.3,.4,1),ease-out}
+.layer.sheet:not(.swap):not(.out) > .card:not(.fsjolt){animation-name:sheetIn,cardRim;animation-duration:.36s,1s}
+@keyframes cardRim{35%{border-color:#fff3c4;outline-color:rgba(255,236,170,.85)}}
+@keyframes cbSpin{0%{--cbA:0deg;opacity:0}12%{opacity:1}80%{opacity:1}100%{--cbA:380deg;opacity:0}}
+.layer.swap .card::before,.layer.out .card::before,.layer.death .card::before{display:none}
 /* v96 경험치 바: 흐르는 빛·끝 반짝·오를 때 번쩍·꽉 차기 직전 금빛 두근 */
 #status{position:relative}
 .bar.xp{overflow:hidden}
@@ -1008,7 +1016,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v266";
+const VER="v267";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -16091,6 +16099,20 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<!--auto-update--><script>
+(function(){ var CUR="a5b0d9ee";
+  function check(){ if(!/^https?:/.test(location.protocol)) return;
+    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
+      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
+      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
+        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
+        Promise.all(p).then(go,go); }catch(e){ go(); }
+    }).catch(function(){});
+  }
+  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
+})();
+</script><!--/auto-update-->
 </body>
 </html>
 <script>
