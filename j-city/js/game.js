@@ -56,6 +56,7 @@
     G.Furn && G.Furn.init(w, m);
     G.Stall && G.Stall.init(w, m);
     G.Party && G.Party.init(w, m);
+    G.Tune && G.Tune.init(w, m);
     G.Letter && G.Letter.init(w);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
@@ -211,7 +212,7 @@
   let sel = B.PLANK, barList = [], colorSel = B.COLOR + 1;
   function renderBar() {
     if (W.isColor(sel)) colorSel = sel;
-    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.DICE, B.BD_A, B.BD_FWD, B.BD_AGAIN, B.BD_GOAL, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.STALL, B.PINATA, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
+    barList = mode === 'creative' ? PLACEABLE.concat([colorSel, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK, B.START, B.FINISH, B.DICE, B.BD_A, B.BD_FWD, B.BD_AGAIN, B.BD_GOAL, B.BOUNCE, B.ICE, 23, 24, 25, 26, 27, 28, 29, B.TUNE]) : PLACEABLE.concat([colorSel, B.BOUNCE, B.ICE, B.DOOR, B.BELL, B.LIFT, B.ZIP, B.CAMP, B.CANNON, B.BED, B.CHAIR, B.TABLE, B.SHELF, B.STALL, B.PINATA, B.BUTTON, B.SECRET, B.TWIN, B.QUIZ, B.POT, B.TANK]);
     const html = barList.map((i, n) => `<button class="slot${i === sel ? ' on' : ''}${inv[ik(i)] > 0 || infB(i) ? '' : ' empty'}${W.isColor(i) ? ' rb' : i === B.SECRET ? ' sec' : i === B.QUIZ ? ' qz' : i === B.TWIN ? ' tw' : ''}" data-i="${i}" aria-label="${INFO[i].name}">${sw(i, i === B.FARM ? 0 : 1)}<b>${cnt(i)}</b>${n < 9 ? `<em>${n + 1}</em>` : ''}</button>`).join('');
     if ($('bar').dataset.h !== html) { $('bar').innerHTML = html; $('bar').dataset.h = html; }
     $('selname').textContent = INFO[sel].name + (infB(sel) ? ' · 무한' : ' ' + inv[ik(sel)] + '개') + (W.isColor(sel) ? ' · 🌈 한 번 더 누르면 색 고르기' : '');
@@ -423,6 +424,7 @@
     if (sel === B.BED) G.toastOnce('bedhelp', '🛏 침대! 바라보고 [😴 쿨쿨] — 밤에 누우면 아침으로 슝, 내 침대는 다시 일어나는 곳이 돼요', 60);
     if (sel === B.CHAIR) G.toastOnce('chairhelp', '🪑 의자! 바라보고 [🪑 앉기] — 형제랑 나란히 앉아 봐요', 60);
     if (sel === B.PINATA) G.toastOnce('pinhelp0', '🪅 피냐타! [캐기]나 아래 [🪅 톡!]으로 15번 치면 팡! 형제랑 같이 치면 둘 다 두 배', 60);
+    if (sel === B.TUNE) G.toastOnce('tunehelp0', '🎼 기억 블록! 둘레에 도레미 블록을 놓고 바라보며 [🎼 기억 놀이] · [도장] → 🎼 기억 실로폰도 있어요', 60);
     if (sel === B.DICE) G.toastOnce('dicehelp0', '🎲 주사위! 바라보고 [🎲 굴리기] · [도장] → 🎲 주사위 말판으로 말판도 찍어요', 60);
     if (sel === B.STALL) G.toastOnce('stallhelp', '🍋 가판대! 바라보고 [🍋 가판대]로 물고기·요리를 올리면 주민 손님이 사 가요', 60);
     if (sel === B.CANNON) G.toastOnce('cnhelp', '💥 대포! 바라보고 [💥 발사]를 누르면 슝~ 날아가요. 보는 쪽으로 날아가요', 60);
@@ -745,6 +747,7 @@
     if (started && G.Furn) G.Furn.update(run ? dt : 0, { time, cityView });
     if (started && G.Stall) G.Stall.update(run ? dt : 0, { time, cityView });
     if (started && G.Party) G.Party.update(run ? dt : 0, { time, cityView });
+    if (started && G.Tune) G.Tune.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);

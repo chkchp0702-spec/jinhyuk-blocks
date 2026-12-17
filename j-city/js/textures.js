@@ -300,6 +300,25 @@ window.G = window.G || {};
     p(x, y, PIN[band % PIN.length], fringe ? -.28 : (rnd() - .5) * .06);
   }));
 
+  // ===== 12/17: 🎼 기억 블록 (83 윗면 · 84 옆면) =====
+  // 윗면: 짙은 남색 바탕 + 일곱 색 동그라미(도레미파솔라시)가 둥글게 + 가운데 노란 음표
+  const RAINBOW7 = [0xe74c3c, 0xf39c12, 0xf1c40f, 0x2ecc71, 0x3fa7f0, 0x3f5fd6, 0x9b59b6];
+  T(83, p => each((x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy);
+    if (x === 0 || y === 0 || x === 15 || y === 15) { p(x, y, 0xd9a441, -.1); return; }
+    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 7, cx = 7.5 + Math.cos(a) * 5, cy = 7.5 + Math.sin(a) * 5; if ((x - cx) ** 2 + (y - cy) ** 2 <= 2.2) { p(x, y, RAINBOW7[k], 0); return; } }
+    const note = ((x - 6) ** 2 / 2.2 + (y - 9.5) ** 2 / 1.4 <= 1) || (x === 7 && y >= 5 && y <= 9) || (y === 5 && x >= 7 && x <= 9) || (x === 9 && y === 6);
+    if (note) { p(x, y, 0xffe14d, 0); return; }
+    p(x, y, 0x2b2f5e, r > 6.8 ? -.12 : (rnd() - .5) * .06);
+  }));
+  // 옆면: 실로폰 건반 7색 줄 + 나무 받침
+  T(84, p => each((x, y) => {
+    if (y >= 13) { wood(p, x, y, 0xb07a44); return; }
+    if (y <= 1) { p(x, y, 0xd9a441, -.05); return; }
+    const k = Math.min(6, (x / 16 * 7) | 0), edge = ((x * 7) % 16) < 7 && (x * 7 / 16 | 0) !== ((x - 1) * 7 / 16 | 0);
+    p(x, y, edge ? 0x3b2414 : RAINBOW7[k], y === 2 ? .2 : (rnd() - .5) * .05);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

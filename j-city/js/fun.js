@@ -466,7 +466,8 @@
     const h = (P.ground && !P.fly) ? noteUnder(P.x, P.y, P.z, 0.27) : null;
     if (h && (h.key !== noteKey || P.lands !== noteLands)) {
       ding(h, 1);
-      if (!course) { timerText(`🎵 <b>${SN().NAMES[h.n]}</b>`, 'ready'); showT = 1.2; }
+      if (G.Tune) G.Tune.step(h); // 🎼 따라 쳐 봐! (tune.js)
+      if (!course && !(G.Tune && G.Tune.active())) { timerText(`🎵 <b>${SN().NAMES[h.n]}</b>`, 'ready'); showT = 1.2; }
       G.toastOnce('note', '🎹 소리 블록! 밟으면 도레미 소리가 나요. 메뉴 → "나비야 소리 길 깔기"도 해 봐요', 120);
     }
     noteKey = h ? h.key : null; noteLands = P.lands;
@@ -663,7 +664,7 @@
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
   // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
-  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party]) if (m && m.owns(v)) return m; return null; };
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;

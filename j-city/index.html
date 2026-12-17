@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = 'fdf92f193e';
+{ const JCV = 'abe566836d';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -585,6 +585,31 @@ body[data-mode=war] #letterBox,body[data-mode=war] #letterView,body:not([data-mo
 }
 </style>
 <button id="bDice" hidden>🎲 굴리기</button>
+<style>
+/* 🎼 따라 쳐 봐! 소리 기억 놀이 (12/17) */
+#bUse.tune{background:#2b2f5e;color:#ffe14d;box-shadow:0 4px 0 #14173a}
+#tunePick{position:fixed;left:50%;bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px));transform:translateX(-50%);width:min(380px,92vw);background:#fff8ec;border-radius:16px;padding:8px;box-shadow:0 4px 0 #2b2f5e,0 10px 24px rgba(0,0,0,.25);z-index:6;color:#3b2414}
+#tunePick[hidden]{display:none}
+#tunePick p{margin:2px 4px 6px;font-size:16px}#tunePick p small{font-size:12px;color:#7a6a5a}
+#tunePick div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#tunePick button{border:0;border-radius:12px;background:#e6e8ff;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;font-size:15px;color:#2b2f5e;box-shadow:0 3px 0 #9aa0d6;font-family:inherit}
+#tunePick button span{font-size:28px;line-height:1.1}#tunePick button small{font-size:11px;color:#6a7280}
+#tunePick button[data-k=rec]{background:#ffe9a8;box-shadow:0 3px 0 #d2a83a}
+#tunePick button.off{opacity:.45}
+#tunePick button[data-k=x],#tunePick button[data-k=stop]{background:#f3e6cf;box-shadow:0 3px 0 #b9824a}
+#tuneBar{position:fixed;left:50%;bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);display:flex;gap:6px;z-index:4}
+#tuneBar[hidden]{display:none}
+#tuneBar button{height:50px;border:3px solid #14173a;border-radius:14px;background:#2b2f5e;color:#ffe14d;font-size:19px;padding:0 18px;box-shadow:0 4px 0 #14173a;font-family:inherit;white-space:nowrap}
+#tuneBar #tbX{padding:0 14px;background:#f3e6cf;color:#3b2414;border-color:#b9824a;box-shadow:0 4px 0 #b9824a}
+#tuneBar button.busy{opacity:.7}
+#tuneHud{position:fixed;left:50%;bottom:max(140px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);background:rgba(43,47,94,.92);color:#fff8ec;border-radius:14px;padding:6px 16px;font-size:18px;pointer-events:none;white-space:nowrap;z-index:3}
+#tuneHud[hidden]{display:none}#tuneHud b{font-weight:400;font-size:26px}#tuneHud small{font-size:13px;opacity:.85}#tuneHud i{font-style:normal}
+body:not([data-mode=creative]) #tunePick,body:not([data-mode=creative]) #tuneBar,body:not([data-mode=creative]) #tuneHud{display:none!important}
+@media (max-height:520px) and (orientation:landscape){#tunePick{bottom:100px}#tunePick button span{font-size:22px}#tuneBar{bottom:52px}#tuneBar button{height:42px;font-size:16px}#tuneHud{bottom:104px;font-size:15px}#tuneHud b{font-size:20px}}
+</style>
+<div id="tunePick" hidden></div>
+<div id="tuneBar" hidden><button id="tbMain">🔁 다시 듣기</button><button id="tbX" aria-label="그만">✕</button></div>
+<div id="tuneHud" hidden></div>
 <div class="ov" id="letterBox" hidden>
   <div class="box">
     <div class="fl"><h1>💌 그림 편지</h1>
@@ -607,49 +632,50 @@ body[data-mode=war] #letterBox,body[data-mode=war] #letterView,body:not([data-mo
   </div>
 </div>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=fdf92f193e"></script>
-<script src="js/world.js?v=fdf92f193e"></script>
-<script src="js/player.js?v=fdf92f193e"></script>
-<script src="js/buildings.js?v=fdf92f193e"></script>
-<script src="js/city.js?v=fdf92f193e"></script>
-<script src="js/monsters.js?v=fdf92f193e"></script>
-<script src="js/net.js?v=fdf92f193e"></script>
-<script src="js/war.js?v=fdf92f193e"></script>
-<script src="js/fx.js?v=fdf92f193e"></script>
-<script src="js/nature.js?v=fdf92f193e"></script>
-<script src="js/life.js?v=fdf92f193e"></script>
-<script src="js/weather.js?v=fdf92f193e"></script>
-<script src="js/deco.js?v=fdf92f193e"></script>
-<script src="js/splash.js?v=fdf92f193e"></script>
-<script src="js/looks.js?v=fdf92f193e"></script>
-<script src="js/garden.js?v=fdf92f193e"></script>
-<script src="js/voyage.js?v=fdf92f193e"></script>
-<script src="js/harbor.js?v=fdf92f193e"></script>
-<script src="js/pals.js?v=fdf92f193e"></script>
-<script src="js/critters.js?v=fdf92f193e"></script>
-<script src="js/blossom.js?v=fdf92f193e"></script>
-<script src="js/glimmer.js?v=fdf92f193e"></script>
-<script src="js/cozy.js?v=fdf92f193e"></script>
-<script src="js/breeze.js?v=fdf92f193e"></script>
-<script src="js/wonder.js?v=fdf92f193e"></script>
-<script src="js/meadow.js?v=fdf92f193e"></script>
-<script src="js/grove.js?v=fdf92f193e"></script>
-<script src="js/frolic.js?v=fdf92f193e"></script>
-<script src="js/hillside.js?v=fdf92f193e"></script>
-<script src="js/sound.js?v=fdf92f193e"></script>
-<script src="js/fun.js?v=fdf92f193e"></script>
-<script src="js/play.js?v=fdf92f193e"></script>
-<script src="js/fishdex.js?v=fdf92f193e"></script>
-<script src="js/brain.js?v=fdf92f193e"></script>
-<script src="js/twin.js?v=fdf92f193e"></script>
-<script src="js/zip.js?v=fdf92f193e"></script>
-<script src="js/camp.js?v=fdf92f193e"></script>
-<script src="js/cannon.js?v=fdf92f193e"></script>
-<script src="js/home.js?v=fdf92f193e"></script>
-<script src="js/stall.js?v=fdf92f193e"></script>
-<script src="js/party.js?v=fdf92f193e"></script>
-<script src="js/letter.js?v=fdf92f193e"></script>
-<script src="js/game.js?v=fdf92f193e"></script>
+<script src="js/textures.js?v=abe566836d"></script>
+<script src="js/world.js?v=abe566836d"></script>
+<script src="js/player.js?v=abe566836d"></script>
+<script src="js/buildings.js?v=abe566836d"></script>
+<script src="js/city.js?v=abe566836d"></script>
+<script src="js/monsters.js?v=abe566836d"></script>
+<script src="js/net.js?v=abe566836d"></script>
+<script src="js/war.js?v=abe566836d"></script>
+<script src="js/fx.js?v=abe566836d"></script>
+<script src="js/nature.js?v=abe566836d"></script>
+<script src="js/life.js?v=abe566836d"></script>
+<script src="js/weather.js?v=abe566836d"></script>
+<script src="js/deco.js?v=abe566836d"></script>
+<script src="js/splash.js?v=abe566836d"></script>
+<script src="js/looks.js?v=abe566836d"></script>
+<script src="js/garden.js?v=abe566836d"></script>
+<script src="js/voyage.js?v=abe566836d"></script>
+<script src="js/harbor.js?v=abe566836d"></script>
+<script src="js/pals.js?v=abe566836d"></script>
+<script src="js/critters.js?v=abe566836d"></script>
+<script src="js/blossom.js?v=abe566836d"></script>
+<script src="js/glimmer.js?v=abe566836d"></script>
+<script src="js/cozy.js?v=abe566836d"></script>
+<script src="js/breeze.js?v=abe566836d"></script>
+<script src="js/wonder.js?v=abe566836d"></script>
+<script src="js/meadow.js?v=abe566836d"></script>
+<script src="js/grove.js?v=abe566836d"></script>
+<script src="js/frolic.js?v=abe566836d"></script>
+<script src="js/hillside.js?v=abe566836d"></script>
+<script src="js/sound.js?v=abe566836d"></script>
+<script src="js/fun.js?v=abe566836d"></script>
+<script src="js/play.js?v=abe566836d"></script>
+<script src="js/fishdex.js?v=abe566836d"></script>
+<script src="js/brain.js?v=abe566836d"></script>
+<script src="js/twin.js?v=abe566836d"></script>
+<script src="js/zip.js?v=abe566836d"></script>
+<script src="js/camp.js?v=abe566836d"></script>
+<script src="js/cannon.js?v=abe566836d"></script>
+<script src="js/home.js?v=abe566836d"></script>
+<script src="js/stall.js?v=abe566836d"></script>
+<script src="js/party.js?v=abe566836d"></script>
+<script src="js/tune.js?v=abe566836d"></script>
+<script src="js/letter.js?v=abe566836d"></script>
+<script src="js/game.js?v=abe566836d"></script>
 
 </body>
 </html>

@@ -110,6 +110,21 @@ window.G = window.G || {};
       }
     },
     {
+      // 🎼 기억 실로폰 (J12/17-1): 기억 블록을 가운데 두고 도레미파솔라시 7칸이 반원으로 빙 둘러요(칸 사이 한 칸씩 띄움)
+      //   기억 블록을 바라보고 [🎼 기억 놀이] → 반짝이는 차례대로 따라 밟기 (tune.js)
+      k: 'tune', e: '🎼', n: '기억 실로폰', s: '반짝이는 순서대로 따라 밟기! 형제에게 소리 문제도 내요', b: B.TUNE, make() {
+        //   나무 마루(7×13) 위에 소리 블록이 마루와 같은 높이로 박혀 있어서 뛰지 않고 걸어 다니며 밟아요
+        const L = [], at = {};
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / 6, f = 1 + Math.round(Math.cos(a) * 4), r = Math.round(Math.sin(a) * 4.6);
+          at[f + ',' + r] = B.NOTE + i;
+        }
+        for (let f = 0; f <= 6; f++) for (let r = -6; r <= 6; r++) L.push([f, 0, r, at[f + ',' + r] || B.PLANK]);
+        L.push([1, 1, 0, B.TUNE]);
+        return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -278,7 +293,8 @@ window.G = window.G || {};
     if (was.k === 'board') G.toastOnce('boardhelp', '🎲 초록 출발 칸에 올라가서 [🎲 굴리기]! 나온 숫자만큼 칸을 가요. 도착 칸을 넘치면 그냥 도착! 둘 다 도착하면 폭죽 펑펑', 30);
     if (was.k === 'maze') G.toastOnce('mazehelp', '🌀 출발 깃발을 밟고 가운데 바둑판 깃발까지! 금 블록이 가운데 표시예요. 날면 반칙, 시계 도는 동안 울타리는 안 부서져요', 30);
     if (was.fresh) was.cells = was.make(); // 다음엔 또 다른 미로
-    if (was.k === 'board') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'tune') G.toastOnce('tunehelp', '🎼 마루 위 가운데 기억 블록을 바라보고 [🎼 기억 놀이]! 반짝이는 순서대로 따라 밟아요', 60);
+    if (was.k === 'board' || was.k === 'tune') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };
