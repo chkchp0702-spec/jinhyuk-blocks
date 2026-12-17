@@ -411,4 +411,6 @@ window.G = window.G || {};
   Gv._hideAll = () => { for (const m of [mush, mGlow, owl, castle, crab, dand, seeds]) m.visible = false; };
   Gv._pts = () => ({ d: dPts.map(d => [d.x, d.y, d.z, d.yel ? 1 : 0]), m: Array.from({ length: nMush }, (_, i) => [mGlowPos[i * 3], mGlowPos[i * 3 + 1], mGlowPos[i * 3 + 2]]) });
   Gv._dbg = () => ({ n: +uNight.value.toFixed(2), trees: trees.length, mush: nMush, owls: owls.filter(b => b.on).map(b => [+b.x.toFixed(1), b.y, +b.z.toFixed(1), +b.r.toFixed(2)]), castles: castles.map(c => c.on ? [c.x, c.y, c.z] : 0), crabs: crabs.filter(k => k.on).length, dand: dPts.length, seeds: sds.filter(s => s.on).length });
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Gv.spots = () => { const a = []; if (owl && owl.visible) for (const o of owls) if (o.on) a.push(['owl', o.x, o.z]); if (crab && crab.visible) for (const c of crabs) if (c.on) a.push(['crab', c.x, c.z]); return a; };
 })(window.G);

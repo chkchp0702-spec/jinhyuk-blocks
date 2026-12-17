@@ -416,4 +416,6 @@ window.G = window.G || {};
   };
   Md._fam = (k, x, z) => { const f = fams[k]; f.on = true; f.x = x; f.z = z; f.y = ground(x, z); for (const d of deers) if (d.fam === k) d.on = false; famT = 99; };
   Md._dbg = () => ({ lan: lans.filter(l => l.on).length, fill: +lanFill.toFixed(2), fams: fams.map(f => f.on ? [Math.round(f.x), Math.round(f.z)] : 0), deer: deers.filter(d => d.on).map(d => d.st), snails: snails.filter(s => s.on).length, sn: snails.filter(s => s.on).map(s => [+s.x.toFixed(1), s.y, +s.z.toFixed(1)]), school: school.on ? [+school.x.toFixed(1), +school.z.toFixed(1)] : 0, eag: eags.map(e => [Math.round(e.x), Math.round(e.y), Math.round(e.z)]) });
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Md.spots = () => { const a = []; if (deer && deer.visible) for (const d of deers) if (d.on) a.push(['deer', d.x, d.z]); if (eag && eag.visible) for (const e of eags) a.push(['eagle', e.x, e.z]); return a; };
 })(window.G);

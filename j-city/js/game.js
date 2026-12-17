@@ -58,6 +58,8 @@
     G.Party && G.Party.init(w, m);
     G.Tune && G.Tune.init(w, m);
     G.Letter && G.Letter.init(w);
+    G.Trick && G.Trick.init(w, m);
+    G.Explore && G.Explore.init(w, m);
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -507,7 +509,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -748,6 +750,8 @@
     if (started && G.Stall) G.Stall.update(run ? dt : 0, { time, cityView });
     if (started && G.Party) G.Party.update(run ? dt : 0, { time, cityView });
     if (started && G.Tune) G.Tune.update(run ? dt : 0, { time, cityView });
+    if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
+    if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
     // 하늘과 빛
     const L = light(C.t);
@@ -895,9 +899,23 @@
       if (wb.textContent !== t) wb.textContent = t;
       wb.classList.toggle('wait', fi.cd > 0 || fi.left <= 0 || !fi.ok || st.coins < fi.cost);
     }
+    // 🏹 궁수탑 단추 · 올라가기/쏘기 (컴퓨터랑·연합군만)
+    const ti = WR.towerInfo ? WR.towerInfo() : { on: false }, tb = $('warTower'), sb = $('warShoot');
+    tb.hidden = !ti.on;
+    if (ti.on) {
+      const t = ti.left <= 0 ? '🏹 다 썼어요' : '🏹 탑 ' + ti.left;
+      if (tb.textContent !== t) tb.textContent = t;
+      tb.classList.toggle('wait', ti.left <= 0 || !ti.ok || st.coins < ti.cost);
+    }
+    const sv = ti.on && !cityView && (ti.top || ti.near);
+    sb.hidden = !sv;
+    if (sv) { const t = ti.top ? (ti.shootCd > 0 ? '🏹 장전 중…' : '🏹 쏘기') : '🏹 탑에 올라가기'; if (sb.textContent !== t) sb.textContent = t; sb.classList.toggle('wait', ti.top && ti.shootCd > 0); }
   };
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
+  $('warTower').addEventListener('click', e => { e.stopPropagation(); WR.tower(); G.warHud(); });
+  $('warShoot').addEventListener('pointerdown', e => e.stopPropagation());
+  $('warShoot').addEventListener('click', e => { e.stopPropagation(); const i = WR.towerInfo(); if (i.top) WR.towerShoot(); else WR.climb(); G.warHud(); });
   G.warEnd = function (r) {
     if (!r) { $('warEnd').hidden = true; return; }
     if (r === 'win') { G.FX.fireworks(P.x, P.y + 4, P.z, 8); G.Harbor.confetti(P.x, P.y, P.z, 8); }

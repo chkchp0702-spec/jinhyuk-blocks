@@ -414,4 +414,6 @@ window.G = window.G || {};
   };
   Wn._dbg = () => ({ plazas: plazas.length, pigs: pigs.filter(p => p.on).length, fly: pigs.filter(p => p.st === 1).length, sea: sea.count, plane: pl.on ? [pl.kind, +pl.t.toFixed(1)] : 0, con: +conP.toFixed(2) });
   Wn._pos = () => ({ plaza: plazas[0] ? { x: plazas[0].x, y: plazas[0].y, z: plazas[0].z } : null, pl: pl.on ? { x: pl.x, y: pl.y, z: pl.z } : null });
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Wn.spots = () => { const a = []; if (pig && pig.visible) for (const p of pigs) if (p.on) a.push(['pigeon', p.x, p.z]); return a; };
 })(window.G);

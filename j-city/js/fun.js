@@ -140,6 +140,7 @@
   }
   const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
   function stepDog(d, tx, tz, dt, keep) {
+    if (d.trk) { tx = d.x; tz = d.z; keep = 0; } // 재주 부리는 동안은 제자리
     const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz);
     let moving = false;
     if (dist > 30) { d.x = tx - dx / dist * keep; d.z = tz - dz / dist * keep; d.y = W.ground(d.x, d.z) + 1; }
@@ -167,9 +168,12 @@
     d.body.rotation.x = moving || happy ? 0 : -0.22;
     const hop = happy ? Math.abs(Math.sin(time * 9)) * 0.35 : moving ? Math.abs(Math.sin(d.ph)) * 0.06 : 0;
     d.g.position.set(d.x, d.y + hop, d.z);
+    if (d.trk && G.Trick) G.Trick.pose(d, dt); // 🐾 재주 부리는 중 (trick.js)
     if (d.show > 0) { d.show -= dt; if (d.show <= 0) d.bark.visible = d.heart.visible = false; }
   }
   function say(d, which, sec) { d.bark.visible = which === 'bark'; d.heart.visible = which === 'heart'; d.show = sec; }
+  // 🐾 강아지 재주(trick.js)가 내 강아지·형제 강아지를 써요
+  F.dog = () => myDog; F.peerDog = w => peerDogs[w]; F.dogSay = (d, which, sec) => say(d, which, sec);
   let myDog = null, strayAt = null;
   const peerDogs = {};
   function petInit() {

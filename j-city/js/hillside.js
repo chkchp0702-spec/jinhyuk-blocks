@@ -458,4 +458,6 @@ window.G = window.G || {};
   H._hideAll = () => { for (const m of [fox, swan, heart, mill, lb, cat, kite, line]) m.visible = false; };
   H._dbg = () => ({ foxes: foxes.filter(f => f.on).map(f => [+f.x.toFixed(1), +f.y, +f.z.toFixed(1), f.st]), swan: sw.on ? [sw.cx, sw.cz, +sw.hp.toFixed(1)] : 0, mills: mills.map(m => [m.x, m.y, m.z]), lbs: lbs.filter(b => b.on).length, cats: cats.filter(c => c.on).length, kite: kt.on ? [kt.ax, kt.ay, kt.az] : 0 });
   H._sw = sw; H._m = () => ({ fox, swan, mill, lb, cat, kite });
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  H.spots = () => { const a = []; if (fox && fox.visible) for (const f of foxes) if (f.on) a.push(['fox', f.x, f.z]); if (swan && swan.visible && sw.on) a.push(['swan', sw.cx, sw.cz]); return a; };
 })(window.G);

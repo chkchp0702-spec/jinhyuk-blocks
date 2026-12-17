@@ -373,4 +373,6 @@ window.G = window.G || {};
     shield.visible = shield.count > 0;
     if (shield.visible) shield.material.color.setScalar(Math.min(1, o.L + 0.2));
   };
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Pa.spots = () => { const a = []; if (mom && mom.visible) for (const f of fams) if (f.on) a.push(['duck', f.x, f.z]); if (cat && cat.visible) for (const c of cats) a.push(['cat', c.x, c.z]); return a; };
 })(window.G);

@@ -375,4 +375,6 @@ window.G = window.G || {};
       snow.material.color.setRGB(Math.min(1, o.L * 1.02 + 0.05), Math.min(1, o.L * 1.02 + 0.06), Math.min(1, o.L + 0.12));
     } else snowKey = '';
   };
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Cr.spots = () => { const a = []; if (dol && dol.visible) for (const d of dols) if (d.t >= 0) a.push(['dolphin', d.x, d.z]); return a; };
 })(window.G);

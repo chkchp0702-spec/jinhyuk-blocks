@@ -410,4 +410,6 @@ window.G = window.G || {};
   Fr._dbg = () => ({ fams: fams.map(f => f.on ? [f.x, f.y, f.z] : 0), rabs: rabs.filter(r => r.on).length, turs: turs.filter(t => t.on).map(t => [+t.x.toFixed(1), +t.z.toFixed(1), +t.d.toFixed(2)]), whale: [wh.st, +wh.t.toFixed(1), +wh.x.toFixed(1), +wh.z.toFixed(1)], spout: sps.filter(s => s.life > 0).length, pins: pins.map(p => [p.x, p.y, p.z]) });
   Fr._wh = wh; Fr._m = () => ({ whale, spout, rab, tur, pin });
   Fr._whaleNow = (o) => { wh.wait = 0; wh.st = 0; return tickWhale(0, o); };
+  // 🔍 동물 탐험 수첩(explore.js)이 '지금 보이는 동물'을 물어봐요: [종류, x, z]
+  Fr.spots = () => { const a = []; if (rab && rab.visible) for (const r of rabs) if (r.on) a.push(['rabbit', r.x, r.z]); if (tur && tur.visible) for (const t of turs) if (t.on && !(t.gone > 0)) a.push(['turtle', t.x, t.z]); if (whale && whale.visible) a.push(['whale', wh.x, wh.z]); return a; };
 })(window.G);

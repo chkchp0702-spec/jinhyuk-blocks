@@ -369,4 +369,6 @@ window.G = window.G || {};
     web.visible = walk && webs.length > 0 && w.mode !== 'war' && wv > 0.03;
     if (web.visible) { web.material.uniforms.uWet.value = Math.min(1, wv * 1.5); web.material.uniforms.uL.value = lit; }
   };
+  // 🔍 동물 탐험 수첩(explore.js)용: [종류, x, z]
+  Co.spots = () => { const a = []; if (frog && frog.visible) for (const f of frogs) if (f.on) a.push(['frog', f.x, f.z]); if (sq && sq.visible) for (const s of sqs) if (s.on) a.push(['squirrel', s.x, s.z]); return a; };
 })(window.G);

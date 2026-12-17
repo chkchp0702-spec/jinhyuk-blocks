@@ -28,10 +28,11 @@
   const Wr = G.War = { UT, UP, AGES, ORD, on: false };
   let pvp = false, coop = false, host = true, myW = 0, hostSeen = 0, coopT0 = 0, mid = '', coopSeen = {}, stQ = {}, me = 0, foe = 1, S = [], units = [], shots = [], nid = 1, ended = false, aiT = 0, sendT = 0, hitQ = { h: [], c: 0 }, foeSeen = 0;
 
+  const twCells = new Set(); // 🏹 궁수탑 블록 칸: 병사는 탑을 그냥 지나가요
   // 병사가 밟는 땅 높이 (나무는 지나가요)
   function groundAt(x, z) {
     x = Math.max(0, Math.min(W.SX - 1, x | 0)); z = Math.max(0, Math.min(W.SZ - 1, z | 0));
-    for (let y = W.SY - 1; y >= 0; y--) { const v = W.get(x, y, z); if (v && v !== W.B.LOG && v !== W.B.LEAF && v !== W.B.WATER) return y + 1; }
+    for (let y = W.SY - 1; y >= 0; y--) { const v = W.get(x, y, z); if (v && v !== W.B.LOG && v !== W.B.LEAF && v !== W.B.WATER && !(twCells.size && twCells.has(x + ',' + y + ',' + z))) return y + 1; }
     return 1;
   }
   const castleX = s => (s === 0 ? 6 : W.SX - 17);
@@ -278,6 +279,7 @@
     S = coop ? [newSide(), newSide(), newSide()] : [newSide(), newSide()]; ended = false; nid = 1 + Math.floor(Math.random() * 1000) * 1000;
     fixN = 0; fixCd = 0; hitAt = [0, 0]; hillOwner = -1; hillN = [0, 0]; hillT = 0;
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
+    towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
@@ -430,6 +432,131 @@
       const k = Math.max(0, f.hp / FEN.hp);
       f.g.rotation.z = f.shake > 0 ? Math.sin(f.shake * 80) * 0.06 : (1 - k) * 0.12; // 다칠수록 살짝 기울어요
       f.g.position.y = f.base - (f.t < 1 && (host || !coop) ? (1 - f.t) * 1.2 : 0); // 시간이 다 되면 땅으로 쏙
+    }
+  }
+
+  // ---------- 🏹 내가 올라가는 궁수탑 (J12/17-6 · 컴퓨터랑·연합군) ----------
+  // [🏹 탑] → 내 앞 3칸에 나무 탑이 뚝딱(40원, 한 판 2개 — 연합군은 각자 2개). 꼭대기 궁수가 8칸 안 적을 쏙쏙 쏴요.
+  // 울타리 4.5칸 안에 세우면 궁수가 2칸 더 멀리 쏴요. 적 병사가 탑을 때려 부술 수 있어요(와르르).
+  // 탑 옆에서 [🏹 올라가기] → 꼭대기 마루로 쑥! 거기서 [🏹 쏘기] → 바라보는 쪽 적에게 화살 휙(1초 쉬기).
+  // 탑은 진짜 블록(기둥·마루)이라 올라설 수 있어요. 병사들은 탑 기둥을 그냥 지나가요(groundAt 이 탑 칸을 빼고 봐요).
+  // 형제 대결엔 없어요(서로 막기 싸움 방지). 연합군은 방장이 계산하고 형제 화면에도 같은 탑이 생겨요.
+  const TOW = { cost: 40, max: 2, hp: 450, rng: 8, bonus: 2, cd: 1.3, h: 5, shootCd: 1 };
+  let towers = [], towN = 0, towCd = 0, shootCd = 0, tid = 1 + Math.floor(Math.random() * 1e6);
+  const TSKIN = new THREE.MeshLambertMaterial({ color: 0xf2c9a0 }), TBOW = new THREE.MeshLambertMaterial({ color: 0x7a4a22 });
+  function towerCells(x0, z0, base) {
+    const c = [];
+    for (let k = 0; k < TOW.h; k++) c.push([x0, base + k, z0, W.B.LOG]);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.push([x0 + dx, base + TOW.h, z0 + dz, W.B.PLANK]);
+    const bk = -dirOf(me); for (const dz of [-1, 1]) c.push([x0 + bk, base + TOW.h + 1, z0 + dz, W.B.LOG]); // 뒤쪽 기둥 둘만 (앞은 활 쏘는 쪽이라 비워요)
+    return c;
+  }
+  function towerSpot() {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const x0 = Math.floor(P.x + fx * 3), z0 = Math.max(4, Math.min(W.SZ - 5, Math.floor(P.z + fz * 3)));
+    const c = castleC(me), d = (x0 + 0.5 - c.x) * dirOf(me);
+    let ok = d > 7 && Math.abs(x0 + 0.5 - W.SX / 2) > 10 && (x0 + 0.5 < W.SX / 2) === (me === 0);
+    const base = W.topSolid(x0, z0) + 1;
+    if (ok) for (const [x, y, z] of towerCells(x0, z0, base)) if (y >= W.SY || W.get(x, y, z)) { ok = false; break; }
+    if (ok && towers.some(t => Math.hypot(t.x0 - x0, t.z0 - z0) < 4)) ok = false;
+    return { x0, z0, base, ok };
+  }
+  function makeTower(id, x0, z0, side, w) {
+    const base = W.topSolid(x0, z0) + 1, cells = towerCells(x0, z0, base).filter(([x, y, z]) => y < W.SY && !W.get(x, y, z));
+    for (const [x, y, z, v] of cells) { W.setBlock(x, y, z, v); twCells.add(x + ',' + y + ',' + z); }
+    // 꼭대기 궁수 (장식) + 우리 색 깃발
+    const g = new THREE.Group(); g.position.set(x0 + 0.5, base + TOW.h + 1, z0 + 0.5);
+    const ar = new THREE.Group(); ar.position.set(dirOf(side) * 0.6, 0, 0.95); g.add(ar);
+    const bm = new THREE.MeshLambertMaterial({ color: SIDE_COL[w] ?? SIDE_COL[side] });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.3), bm); body.position.y = 0.55; ar.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), TSKIN); head.position.y = 1.05; ar.add(head);
+    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.4), bm); hat.position.y = 1.26; ar.add(hat);
+    for (const sx of [-0.12, 0.12]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.14), TBOW); l.position.set(sx, 0.13, 0); ar.add(l); }
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.05), TBOW); bow.position.set(0, 0.62, 0.26); ar.add(bow);
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.06), TBOW); pole.position.set(-dirOf(side) * 1, 0.55 + 1, -1); g.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.5), new THREE.MeshBasicMaterial({ color: SIDE_COL[w] ?? SIDE_COL[side] })); flag.position.set(-dirOf(side) * 1, 1.92, -0.72); g.add(flag);
+    G.scene.add(g);
+    if (G.FX && G.FX.pop) G.FX.pop(x0 + 0.5, base + 3, z0 + 0.5, 0xd9a35a, 22, 3);
+    G.Snd && G.Snd.hammer && G.Snd.hammer();
+    const t = { id, x0, z0, x: x0 + 0.5, z: z0 + 0.5, base, side, w, hp: TOW.hp, cd: 0.6, g, ar, cells, shake: 0 };
+    towers.push(t); return t;
+  }
+  function dropTower(t, broke) {
+    const i = towers.indexOf(t); if (i < 0) return;
+    towers.splice(i, 1); G.scene.remove(t.g);
+    const onTop = onTower(t);
+    for (const [x, y, z, v] of t.cells) { twCells.delete(x + ',' + y + ',' + z); if (W.get(x, y, z) === v) W.setBlock(x, y, z, 0); }
+    if (onTop) { P.y = W.topSolid(Math.floor(P.x), Math.floor(P.z)) + 1; P.vy = 0; }
+    if (G.Mon) G.Mon.puff(t.x, t.base + 2.5, t.z, broke ? 0x8a5a2e : 0xc9a27a, broke ? 16 : 8);
+    if (broke && Math.hypot(P.x - t.x, P.z - t.z) < 30) { G.Snd && G.Snd.fence && G.Snd.fence(true); if (t.side === me) G.toastOnce('towbrk', '🏹 우리 궁수탑이 와르르 무너졌어요!', 2); }
+  }
+  const onTower = t => Math.abs(P.x - t.x) < 1.7 && Math.abs(P.z - t.z) < 1.7 && P.y >= t.base + TOW.h + 0.6 && P.y < t.base + TOW.h + 3;
+  const myTowerOn = () => towers.find(t => t.side === me && onTower(t)) || null;
+  const myTowerNear = () => towers.find(t => t.side === me && !onTower(t) && Math.hypot(P.x - t.x, P.z - t.z) < 4) || null;
+  function hitTower(u, t) {
+    u.cd = u.T.cd; u.swing = 0.25; u.face = Math.atan2(t.x - u.x, t.z - u.z);
+    if (u.T.shot) shoot(u, t.x, t.base + 2, t.z, u.T.shot);
+    t.hp -= dmgOf(u) * (u.T.siege || 1); t.shake = 0.15;
+    if (t.hp <= 0) dropTower(t, true);
+  }
+  function towerRange(t) { return TOW.rng + (fences.some(f => f.side === t.side && Math.hypot(f.x - t.x, f.z - t.z) < 4.5) ? TOW.bonus : 0); }
+  Wr.towerInfo = () => {
+    if (pvp || !Wr.on) return { on: false };
+    const sp = towerSpot();
+    return { on: true, left: TOW.max - towN, cd: towCd, cost: TOW.cost, ok: sp.ok, near: !!myTowerNear(), top: !!myTowerOn(), shootCd };
+  };
+  Wr.tower = function () {
+    if (pvp || ended || !S.length) return;
+    if (towN >= TOW.max) { G.toastOnce('towmax', '🏹 이번 판에는 탑을 다 세웠어요 (한 판 ' + TOW.max + '개)', 2); return; }
+    if (towCd > 0) return;
+    const sp = towerSpot();
+    if (!sp.ok) { G.toastOnce('towfar', '🏹 탑은 ' + (coop ? '우리' : '내') + ' 성 쪽 들판, 빈 땅에만 세워요 (언덕·성 바로 앞·다른 탑 옆은 안 돼요)', 2); return; }
+    const s = S[myW];
+    if (s.coins < TOW.cost) { G.toastOnce('towpoor', '🏹 돈이 ' + Math.ceil(TOW.cost - s.coins) + ' 모자라요', 1.5); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'tower', x: sp.x0, z: sp.z0 }); s.coins -= TOW.cost; G.Snd && G.Snd.hammer && G.Snd.hammer(); }
+    else { s.coins -= TOW.cost; makeTower(tid++, sp.x0, sp.z0, me, myW); }
+    towN++; towCd = TOW.cd;
+    G.toast('🏹 뚝딱! 궁수탑을 세웠어요. 궁수가 적을 쏙쏙 쏴요 · 탑 옆에서 [🏹 올라가기] 하면 내가 꼭대기에서 쏠 수 있어요 (남은 탑 ' + (TOW.max - towN) + '개)');
+  };
+  Wr.climb = function () {
+    const t = myTowerNear(); if (!t) return false;
+    P.x = t.x - dirOf(me) * 0.2; P.z = t.z - 0.35; P.y = t.base + TOW.h + 1.02; P.vy = 0;
+    P.yaw = dirOf(me) > 0 ? -Math.PI / 2 : Math.PI / 2; P.pitch = -0.25;
+    if (G.FX && G.FX.pop) G.FX.pop(P.x, P.y + 0.5, P.z, 0xffe14d, 10, 2);
+    G.toastOnce('towup', '🏹 꼭대기에 올라왔어요! 적을 바라보고 [🏹 쏘기] (내려갈 땐 그냥 뛰어내려요)', 4);
+    return true;
+  };
+  // 꼭대기에서 바라보는 쪽 적 병사에게 화살 (멀리 16칸까지, 조금 빗나가도 맞아요)
+  Wr.towerShoot = function () {
+    if (!myTowerOn() || shootCd > 0 || ended) return false;
+    shootCd = TOW.shootCd;
+    const o = P.eye(), d = new THREE.Vector3(); G.cam.getWorldDirection(d);
+    let best = null, bt = 16;
+    for (const u of units) {
+      if (u.side === me) continue;
+      const cy = u.y + (u.T.big ? 1.5 : 1), ox = u.x - o.x, oy = cy - o.y, oz = u.z - o.z, t = ox * d.x + oy * d.y + oz * d.z;
+      if (t < 0 || t > bt) continue;
+      const px = ox - d.x * t, py = oy - d.y * t, pz = oz - d.z * t;
+      if (px * px + py * py + pz * pz < (1.2 + t * 0.06) ** 2) { best = u; bt = t; }
+    }
+    const from = { x: o.x, y: o.y - 1.6, z: o.z };
+    if (best) { shoot(from, best.x, best.y + 1, best.z, 1); hurt(best, 10 + 3 * S[myW].lv.weapon, myW); G.Snd && G.Snd.pop && G.Snd.pop(); }
+    else { shoot(from, o.x + d.x * 12, o.y + d.y * 12, o.z + d.z * 12, 1); G.toastOnce('towmiss', '🏹 휙~ 빗나갔어요! 적 병사를 가운데에 두고 쏴요', 3); }
+    return !!best;
+  };
+  function towerTick(dt, run) {
+    if (towCd > 0) towCd = Math.max(0, towCd - dt);
+    if (shootCd > 0) shootCd = Math.max(0, shootCd - dt);
+    for (const t of towers.slice()) {
+      if (t.shake > 0) { t.shake -= dt; t.g.position.x = t.x + Math.sin(t.shake * 90) * 0.06; } else t.g.position.x = t.x;
+      if (!run) continue;
+      t.cd -= dt; if (t.cd > 0) continue;
+      const r = towerRange(t); let best = null, bd = r;
+      for (const u of units) if (u.side !== t.side) { const d = Math.hypot(u.x - t.x, u.z - t.z); if (d < bd) { bd = d; best = u; } }
+      if (!best) { t.cd = 0.3; continue; }
+      t.cd = TOW.cd; t.ar.rotation.y = Math.atan2(best.x - (t.x + t.ar.position.x), best.z - (t.z + t.ar.position.z));
+      shoot({ x: t.x + t.ar.position.x, y: t.base + TOW.h - 0.2, z: t.z + t.ar.position.z }, best.x, best.y + 1, best.z, 1);
+      hurt(best, 7 + 2 * S[t.w].lv.weapon, t.w);
     }
   }
 
@@ -642,8 +769,13 @@
     for (const v of units) { if (v.side === u.side) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
     const ec = castleC(1 - u.side), cd = Math.hypot(ec.x - u.x, ec.z - u.z);
     let gx = u.x, gz = u.z, stop = false;
-    u.fight = !!tgt && td <= u.T.rng + 1;
-    if (tgt) {
+    let tw = null; // 🏹 가까운 적 궁수탑도 때려요
+    if (towers.length) for (const t of towers) { if (t.side === u.side) continue; const d = Math.hypot(t.x - u.x, t.z - u.z) - 0.6; if (d < td) { td = d; tw = t; tgt = null; } }
+    u.fight = (!!tgt || !!tw) && td <= u.T.rng + 1;
+    if (tw) {
+      if (td <= u.T.rng + 0.4) { stop = true; if (u.cd <= 0) hitTower(u, tw); }
+      else { gx = tw.x; gz = tw.z; }
+    } else if (tgt) {
       if (td <= u.T.rng) { stop = true; if (u.cd <= 0) attack(u, tgt); }
       else { gx = tgt.x; gz = tgt.z; }
     } else if (s.order === 'charge') {
@@ -680,7 +812,7 @@
         u.x = nx; u.z = nz;
         u.face = Math.atan2(dx, dz); u.walk = true;
       }
-    } else { u.walk = false; if (tgt) u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); else u.face = Math.atan2(dir, 0); }
+    } else { u.walk = false; if (tw) u.face = Math.atan2(tw.x - u.x, tw.z - u.z); else if (tgt) u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); else u.face = Math.atan2(dir, 0); }
     if (u.hop > 0) { u.hop -= dt; const k = 1 - Math.max(0, u.hop) / 0.4; u.y = u.hopA + (u.hopB - u.hopA) * k; u.jump = Math.sin(k * Math.PI) * (0.6 + (u.hopB - u.hopA) * 0.25); }
     else { u.jump = 0; const gy = groundAt(u.x, u.z); u.y = gy > u.y ? gy : Math.max(gy, u.y - 12 * dt); }
   }
@@ -742,7 +874,7 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; }
+    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
@@ -765,6 +897,19 @@
         f.hp = hp; f.t = t;
       }
       for (const f of fences.slice()) if (!fs.has(f.id)) dropFence(f, f.hp < FEN.hp * 0.25);
+    }
+    // 🏹 궁수탑: 방장이 보낸 그대로
+    if (Array.isArray(d.tw)) {
+      const ts = new Set();
+      for (const [id, x0, z0, hp, w] of d.tw) {
+        if (!Number.isFinite(+x0) || !Number.isFinite(+z0)) continue;
+        ts.add(id);
+        let t = towers.find(v => v.id === id);
+        if (!t) t = makeTower(id, x0 | 0, z0 | 0, 0, S[w] ? w : 0);
+        if (hp < t.hp) t.shake = 0.15;
+        t.hp = hp;
+      }
+      for (const t of towers.slice()) if (!ts.has(t.id)) dropTower(t, t.hp < TOW.hp * 0.3);
     }
     // 🪂 보급 상자: 방장이 보낸 그대로
     if ('k' in d) {
@@ -792,6 +937,11 @@
       const x = Math.round((+d.x || 0) * 2) / 2, z = Math.round(+d.z || 0), c = castleC(0), s = S[w];
       if (x - c.x > 6 && x < W.SX / 2 - 9 && z >= 4 && z <= W.SZ - 5 && s.coins >= FEN.cost && fences.length < FEN.max * 2) { s.coins -= FEN.cost; addFence(x, z, 0); G.toastOnce('fenby', '🪵 ' + G.Net.name(from) + '가 울타리를 세웠어요!', 2); }
     }
+    else if (d.c === 'tower') {
+      const x0 = d.x | 0, z0 = d.z | 0, c = castleC(0), s = S[w], base = W.topSolid(x0, z0) + 1;
+      const free = towerCells(x0, z0, base).every(([x, y, z]) => y < W.SY && !W.get(x, y, z));
+      if (free && x0 + 0.5 - c.x > 7 && x0 + 0.5 < W.SX / 2 - 10 && z0 >= 4 && z0 <= W.SZ - 5 && s.coins >= TOW.cost && towers.filter(t => t.w === w).length < TOW.max) { s.coins -= TOW.cost; makeTower(tid++, x0, z0, 0, w); G.toastOnce('towby', '🏹 ' + G.Net.name(from) + '가 궁수탑을 세웠어요!', 2); }
+    }
     else if (d.c === 'crate') { if (crate && crate.id === d.id && crate.fall <= 0 && !ended) pickCrate(0, w, from); }
     else if (d.c === 'fix') { if (applyFix(0)) { const c = castleC(0); if (G.FX && G.FX.pop) G.FX.pop(c.x, W.topSolid(Math.floor(c.x), Math.floor(c.z)) + 1.5, c.z, 0xffd23f, 16, 3); G.toastOnce('fixby', '🔨 ' + G.Net.name(from) + '가 우리 성을 고쳤어요! +' + FIX.hp, 2); } }
   }
@@ -811,6 +961,7 @@
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
         u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
+        tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
         k: crate ? [crate.id, +crate.x.toFixed(1), +crate.z.toFixed(1), +crate.fall.toFixed(1)] : 0,
         kl: crLast ? [crLast.id, crLast.side, crLast.by || ''] : 0
       }, false);
@@ -831,6 +982,7 @@
     if (fixCd > 0) fixCd = Math.max(0, fixCd - dt);
     if (coop) coopTick(dt);
     fenceTick(dt);
+    towerTick(dt, !ended && (host || !coop));
     hillTick(dt, time);
     crateTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }

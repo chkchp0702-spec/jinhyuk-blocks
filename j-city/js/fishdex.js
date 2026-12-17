@@ -1,4 +1,4 @@
-// J-City — 📖 물고기 도감 창 · 🧺 내 물고기 (왕국·창조)
+// J-City — 📖 물고기 도감 창 · 🧺 내 물고기 · 🐾 동물 수첩(explore.js, 12/17) (왕국·창조)
 // [도감] 단추를 누르면 열려요. 잡은 물고기는 그림·크기 기록·사는 곳·재미있는 이야기가 보이고, 못 잡은 물고기는 까만 그림자 + 힌트.
 // 저장은 fun.js 의 'jc-fish-<누구>' 그대로 읽기만 해요.
 window.G = window.G || {};
@@ -50,7 +50,9 @@ window.G = window.G || {};
   function render() {
     const F = G.Fun, FISH = F.FISH, fd = F.fishData(); if (!fd) return;
     const N = FISH.length, found = fd.d.reduce((a, b) => a + b, 0), total = fd.c.reduce((a, b) => a + b, 0);
-    $('fdTabs').innerHTML = `<button data-tab="dex" class="${tab === 'dex' ? 'on' : ''}">📖 도감 ${found}/${N}</button><button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">🧺 내 물고기 ${total}마리</button>`;
+    $('fdTabs').innerHTML = `<button data-tab="dex" class="${tab === 'dex' ? 'on' : ''}">📖 도감 ${found}/${N}</button><button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">🧺 내 물고기 ${total}마리</button>` +
+      (G.Explore ? `<button data-tab="ani" class="${tab === 'ani' ? 'on' : ''}">🐾 동물 수첩 ${G.Explore.count()}/${G.Explore.ANI.length}</button>` : '');
+    if (tab === 'ani' && G.Explore) { $('fdBody').innerHTML = G.Explore.html(); return; }
     const bar = `<div class="fdbar"><i style="width:${Math.round(found / N * 100)}%"></i><span>${found === N ? '🎉 도감 완성!' : '모은 물고기 ' + found + ' / ' + N}</span></div>`;
     const dishes = i => G.Brain && G.Brain.usesFish ? G.Brain.usesFish(i).map(d => d.e + ' ' + d.n).join(' · ') : '';
     if (tab === 'dex') {
@@ -72,7 +74,7 @@ window.G = window.G || {};
         : `<p class="gh fdempty">아직 물고기가 없어요 🎣<br>물을 바라보면 [🎣 낚시] 단추가 나와요!</p>`;
     }
   }
-  FD.open = function () { tab = 'dex'; render(); $('fishDex').hidden = false; if (document.exitPointerLock) document.exitPointerLock(); };
+  FD.open = function (tb) { tab = tb || 'dex'; render(); $('fishDex').hidden = false; if (document.exitPointerLock) document.exitPointerLock(); };
   FD.close = () => { $('fishDex').hidden = true; };
   FD.refresh = () => { if (!$('fishDex').hidden) render(); };
 
