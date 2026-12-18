@@ -147,7 +147,7 @@ function treeTone(sh){
 vTT=vec4(.5,.5,position.y,0.);
 #endif`);
   sh.fragmentShader="varying vec4 vTT;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-{ vec3 _c=diffuseColor.rgb; float _g=smoothstep(.0,.06,_c.g-max(_c.r,_c.b*.9));
+{ vec3 _c=diffuseColor.rgb; float _g=smoothstep(.0,.06,_c.g-max(_c.r,_c.b*.9))*smoothstep(.8,.55,_c.r/max(_c.g,.001));   /* 쌓인 눈은 그대로 하얗게 */
   float _k=fract(vTT.x+vTT.w*.13); vec3 _a=_k<.4?mix(vec3(.10,.62,.30),vec3(.22,.80,.20),_k/.4):_k<.75?mix(vec3(.22,.80,.20),vec3(.50,.95,.14),(_k-.4)/.35):mix(vec3(.04,.44,.30),vec3(.10,.62,.30),(_k-.75)/.25);
   float _h=smoothstep(.1,1.15,vTT.z); vec3 _t=_a*_c.g*mix(.9,1.2,vTT.y)*mix(.5,1.25,_h)*(1.+.14*vTT.w); _t.r+=_h*.12*_c.g; _t=mix(_c,_t,.85)*mix(1.55,1.,uVivid);   /* 밤엔 너무 까매지지 않게 */
   diffuseColor.rgb=mix(_c,_t,_g); }`); }
