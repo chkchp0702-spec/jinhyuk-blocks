@@ -125,6 +125,23 @@ window.G = window.G || {};
       }
     },
     {
+      // 💪 줄다리기 마당 (J12/18-1): 시작 블록 값에 방향이 들어가요(cellsAt). 줄·골렘은 tug.js 가 그려요
+      k: 'tug', e: '💪', n: '줄다리기 마당', s: '둥! 할 때 영차! 순둥이 골렘이랑 줄다리기 (형제는 같은 편)', b: B.TUG, make() {
+        const L = [];
+        for (let f = 0; f <= 14; f++) for (let r = -2; r <= 2; r++) L.push([f, 0, r, f === 7 ? B.COLOR + 1 : f === 5 ? B.COLOR + 4 : f === 9 ? B.COLOR + 5 : B.PLANK]);
+        L.push([1, 1, 2, B.TUG]);
+        return L;
+      }
+    },
+    {
+      // 🎨 물감 벽 (J12/18-4): 통나무 틀 안에 하얀 캔버스 12×6 (paint.js)
+      k: 'paint', e: '🎨', n: '물감 벽', s: '물감 공을 휙~ 철퍽! 형제랑 하얀 데가 없어질 때까지', b: B.CANVAS + 6, make() {
+        const L = [];
+        for (let y = 0; y <= 7; y++) for (let r = -7; r <= 6; r++) L.push([4, y, r, y === 0 || y === 7 || r === -7 || r === 6 ? B.LOG : B.CANVAS]);
+        return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -211,7 +228,7 @@ window.G = window.G || {};
   }
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
-    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b]);
+    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b === B.TUG ? B.TUG + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
     return out;
   }
   const empty = (x, y, z) => { const v = W.get(x, y, z); return v === 0 || v === B.WATER; };
@@ -294,7 +311,8 @@ window.G = window.G || {};
     if (was.k === 'maze') G.toastOnce('mazehelp', '🌀 출발 깃발을 밟고 가운데 바둑판 깃발까지! 금 블록이 가운데 표시예요. 날면 반칙, 시계 도는 동안 울타리는 안 부서져요', 30);
     if (was.fresh) was.cells = was.make(); // 다음엔 또 다른 미로
     if (was.k === 'tune') G.toastOnce('tunehelp', '🎼 마루 위 가운데 기억 블록을 바라보고 [🎼 기억 놀이]! 반짝이는 순서대로 따라 밟아요', 60);
-    if (was.k === 'board' || was.k === 'tune') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'tug') G.toastOnce('tughelp', '💪 앞쪽 시작 블록을 바라보고 [💪 줄다리기]! 북이 "둥!" 할 때 [영차!]를 눌러요', 60);
+    if (was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

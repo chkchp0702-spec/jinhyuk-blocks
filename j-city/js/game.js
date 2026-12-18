@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(96).fill(0); // 블록 번호 0~95 (🧗 짚라인 기둥 76 · 🛋 가구 79~82 · 🍋 가판대 83)
+  const inv = G.inv = new Array(112).fill(0); // 블록 번호 0~111 (🧗 짚라인 기둥 76 · 🛋 가구 79~82 · 🍋 가판대 83)
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -57,6 +57,9 @@
     G.Stall && G.Stall.init(w, m);
     G.Party && G.Party.init(w, m);
     G.Tune && G.Tune.init(w, m);
+    G.Tug && G.Tug.init(w, m);
+    G.Piggy && G.Piggy.init(w, m);
+    G.Paint && G.Paint.init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -509,7 +512,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -750,6 +753,9 @@
     if (started && G.Stall) G.Stall.update(run ? dt : 0, { time, cityView });
     if (started && G.Party) G.Party.update(run ? dt : 0, { time, cityView });
     if (started && G.Tune) G.Tune.update(run ? dt : 0, { time, cityView });
+    if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
+    if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
+    if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
@@ -911,10 +917,14 @@
     const sv = ti.on && !cityView && (ti.top || ti.near);
     sb.hidden = !sv;
     if (sv) { const t = ti.top ? (ti.shootCd > 0 ? '🏹 장전 중…' : '🏹 쏘기') : '🏹 탑에 올라가기'; if (sb.textContent !== t) sb.textContent = t; sb.classList.toggle('wait', ti.top && ti.shootCd > 0); }
+    // ✨ 병사 합체: 검병 5명이 모였을 때만 나타나요
+    $('warMerge').hidden = cityView || !WR.mergeInfo().ok;
   };
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
   $('warTower').addEventListener('click', e => { e.stopPropagation(); WR.tower(); G.warHud(); });
+  $('warMerge').addEventListener('pointerdown', e => e.stopPropagation());
+  $('warMerge').addEventListener('click', e => { e.stopPropagation(); WR.merge(); G.warHud(); });
   $('warShoot').addEventListener('pointerdown', e => e.stopPropagation());
   $('warShoot').addEventListener('click', e => { e.stopPropagation(); const i = WR.towerInfo(); if (i.top) WR.towerShoot(); else WR.climb(); G.warHud(); });
   G.warEnd = function (r) {

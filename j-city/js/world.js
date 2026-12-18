@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92 };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92, TUG: 93 /* 93~96 줄다리기 시작(마당 방향 4가지) */, CANVAS: 97 /* 97~106 물감 벽 캔버스(하양~검정) */ };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -46,7 +46,10 @@ window.G = window.G || {};
     { name: '말판 +2칸', t: [77, 80, 80] }, { name: '말판 한 번 더', t: [78, 80, 80] }, { name: '말판 도착', t: [79, 80, 80] },
     { name: '피냐타', t: [81, 82, 81] },
     // 12/17: 🎼 기억 블록(tune.js — 둘레 도레미 블록으로 '따라 쳐 봐!' 소리 기억 놀이)
-    { name: '기억 블록', t: [83, 84, 84] }];
+    { name: '기억 블록', t: [83, 84, 84] },
+    // 12/18: 💪 줄다리기 시작 블록(tug.js — 값에 마당 방향 4가지) · 🎨 물감 벽 캔버스(paint.js — 물감 공을 던지면 색이 바뀌어요)
+    ...Array.from({ length: 4 }, () => ({ name: '줄다리기 시작', t: [85, 86, 86] })),
+    ...Array.from({ length: 10 }, (_, i) => ({ name: '물감 벽', t: [87 + i, 87 + i, 87 + i] }))];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
   const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요
@@ -300,6 +303,7 @@ window.G = window.G || {};
           let b = sh * ao[k];
           // 물가 반짝이는 띠: 물 윗면 꼭짓점 옆이 땅이면 밝게
           if (water && f.d[1] > 0) { const ex = v[0] ? 1 : -1, ez = v[2] ? 1 : -1; b = opaque(x + ex, y, z) || opaque(x, y, z + ez) || opaque(x + ex, y, z + ez) ? 1.45 : 1; }
+          if (t >= B.CANVAS && t <= B.CANVAS + 9 && !f.d[1]) b = 1; // 🎨 물감 벽은 그늘 없이 환하게
           if (lt) A.c.push(b * lt[0], b * lt[1], b * lt[2]); else A.c.push(b, b, b);
         }
         const n = A.n;

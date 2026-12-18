@@ -313,7 +313,7 @@
       if (G.Camp) G.Camp.repel(m);
       // 주인공 공격
       const d3 = Math.hypot(P.x - m.x, (P.y + 0.8) - (m.y + 0.5), P.z - m.z);
-      if (!cityView && d3 < 1.2 + m.T.r * 0.5 && P.hurtT <= 0 && !(G.Camp && G.Camp.safe(P.x, P.z))) { P.hurtT = 1; P.hp--; G.hurt(); }
+      if (!cityView && d3 < 1.2 + m.T.r * 0.5 && P.hurtT <= 0 && !(G.Piggy && G.Piggy.safe()) && !(G.Camp && G.Camp.safe(P.x, P.z))) { P.hurtT = 1; P.hp--; G.hurt(); }
       // 모양 움직임
       m.ph += dt * 8;
       if (m.t === 'slime' || m.t === 'mini' || m.t === 'king') { const s = Math.abs(Math.sin(m.t === 'king' ? m.ph * 0.5 : m.ph)), k = m.sc; m.g.scale.set((1 + (1 - s) * 0.15) * k, (0.8 + s * 0.3) * k, (1 + (1 - s) * 0.15) * k); }

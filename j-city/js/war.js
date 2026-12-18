@@ -175,7 +175,7 @@
   function animate(u, dt, time) {
     const R = u.rig, k0 = u.T.k;
     // 나타날 때 뿅
-    if (u.born < 0.35) { u.born += dt; const x = Math.min(1, u.born / 0.35), s = 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; u.g.scale.setScalar(Math.max(0.01, s)); }
+    if (u.born < 0.35) { u.born += dt; const x = Math.min(1, u.born / 0.35), s = 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; u.g.scale.setScalar(Math.max(0.01, s) * (u.king ? KING.sc : 1)); }
     // 실제로 움직인 거리만큼 다리가 움직여요 (미끄러지지 않게)
     const mv = u.lx === undefined ? 0 : Math.hypot(u.x - u.lx, u.z - u.lz); u.lx = u.x; u.lz = u.z;
     u.wa += ((u.walk && mv > 0.0004 ? 1 : 0) - u.wa) * Math.min(1, dt * 7);
@@ -281,6 +281,7 @@
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
+    merging = []; gone = [];
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -534,7 +535,7 @@
     let best = null, bt = 16;
     for (const u of units) {
       if (u.side === me) continue;
-      const cy = u.y + (u.T.big ? 1.5 : 1), ox = u.x - o.x, oy = cy - o.y, oz = u.z - o.z, t = ox * d.x + oy * d.y + oz * d.z;
+      const cy = u.y + (u.T.big || u.king ? 1.5 : 1), ox = u.x - o.x, oy = cy - o.y, oz = u.z - o.z, t = ox * d.x + oy * d.y + oz * d.z;
       if (t < 0 || t > bt) continue;
       const px = ox - d.x * t, py = oy - d.y * t, pz = oz - d.z * t;
       if (px * px + py * py + pz * pz < (1.2 + t * 0.06) ** 2) { best = u; bt = t; }
@@ -559,6 +560,58 @@
       hurt(best, 7 + 2 * S[t.w].lv.weapon, t.w);
     }
   }
+
+  // ---------- ✨ 병사 합체! 왕검병 (J12/18-3 · 컴퓨터랑·연합군) ----------
+  // 내 검병이 5명 모이면 [✨ 합체]가 나타나요 → 가장 가까이 모인 5명이 뱅글뱅글 돌다 펑! 커다란 왕검병 1명
+  // 힘은 5명을 합친 만큼(체력은 남은 체력까지 그대로 더해요). 연합군은 각자 자기 검병만 합쳐요(자기 색·자기 명령). 형제 대결엔 없어요
+  // 병사 종류 줄(UT)에는 안 넣어서 만들기 단추·컴퓨터 뽑기엔 안 나와요. 연합군 신호: 병사 줄 끝에 왕 표시 1, 합쳐진 병사 번호는 mg
+  const KING = { n: 5, sc: 1.8, t: 0.8 };
+  const KT = Object.assign({}, UT[0], { n: '왕검병', atk: UT[0].atk * KING.n, rng: 2.1, cost: UT[0].cost * KING.n });
+  const CROWN = merge([[0.5, 0.12, 0.5, GOLDC, 0, 0, 0], [0.1, 0.18, 0.1, GOLDC, -0.2, 0.13, 0.2], [0.1, 0.18, 0.1, GOLDC, 0.2, 0.13, 0.2], [0.1, 0.18, 0.1, GOLDC, -0.2, 0.13, -0.2], [0.1, 0.18, 0.1, GOLDC, 0.2, 0.13, -0.2], [0.12, 0.1, 0.04, 0xe74c3c, 0, 0.02, 0.26]]);
+  let gone = []; // 방금 합쳐진 병사 번호 [번호, 때]
+  const swords = w => units.filter(u => u.w === w && u.t === 0 && !u.king && !u.mg);
+  function makeKing(u) {
+    u.king = 1; u.T = KT;
+    const c = new THREE.Mesh(CROWN, VC); c.position.y = 2.02; u.rig.core.add(c); u.born = 0;
+    G.FX.pop(u.x, u.y + 1.6, u.z, 0xffe14d, 26, 3.5); G.FX.pop(u.x, u.y + 1.2, u.z, SIDE_COL[u.w], 14, 2.5);
+    if (G.Snd) { G.Snd.boom(); setTimeout(() => G.Snd.yay(), 250); }
+    if (u.side === me) G.toast('✨ 합체! ' + (coop && u.w !== myW ? G.Net.name(G.Net.other(G.Net.me())) + '의 ' : '') + '왕검병이 쿵쿵 나왔어요!');
+    return u;
+  }
+  Wr.mergeInfo = () => ({ ok: Wr.on && !pvp && !ended && !!S.length && swords(myW).length >= KING.n && !units.some(u => u.w === myW && u.mg) });
+  function mergeStart(w) {
+    const sw = swords(w); if (ended || sw.length < KING.n || units.some(u => u.w === w && u.mg)) return false;
+    let best = null, bd = 1e9; // 서로 가장 가까이 있는 다섯
+    for (const a of sw) {
+      const l = sw.map(b => [Math.hypot(a.x - b.x, a.z - b.z), b]).sort((p, q) => p[0] - q[0]).slice(0, KING.n), d = l.reduce((s, p) => s + p[0], 0);
+      if (d < bd) { bd = d; best = l.map(p => p[1]); }
+    }
+    const c = best[0], g = { t: 0, x: c.x, z: c.z, w, us: best };
+    best.forEach((u, i) => { u.mg = g; u.mr = Math.hypot(u.x - g.x, u.z - g.z); u.ma = u.mr < 0.2 ? i * 1.26 : Math.atan2(u.z - g.z, u.x - g.x); u.walk = true; u.hop = 0; });
+    merging.push(g);
+    if (G.Snd) G.Snd.magic(0);
+    return true;
+  }
+  let merging = [];
+  function mergeTick(dt) {
+    for (let i = merging.length - 1; i >= 0; i--) {
+      const g = merging[i]; g.t += dt;
+      const k = Math.min(1, g.t / KING.t);
+      for (const u of g.us) { const a = u.ma + k * k * 9, r = Math.max(0.9, u.mr) * (1 - k); u.x = g.x + Math.cos(a) * r; u.z = g.z + Math.sin(a) * r; u.y = groundAt(u.x, u.z); u.jump = Math.sin(k * Math.PI) * 0.8; u.face = -a; }
+      if (k < 1) continue;
+      merging.splice(i, 1);
+      let hp = 0; const now = performance.now();
+      for (const u of g.us) { hp += u.hp; gone.push([u.id, now]); if (units.includes(u)) removeUnit(u, false); }
+      const u = addUnit(sideOfW(g.w), 0, nid++, g.x, g.z, g.w);
+      u.maxhp *= KING.n; u.hp = Math.min(u.maxhp, hp); makeKing(u);
+    }
+    if (gone.length) { const now = performance.now(); gone = gone.filter(a => now - a[1] < 3000); }
+  }
+  Wr.merge = function () {
+    if (!Wr.mergeInfo().ok) { if (!pvp && Wr.on && !ended) G.toastOnce('mgfew', '✨ 검병이 ' + KING.n + '명 모이면 왕검병으로 합체할 수 있어요', 2); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'merge' }); if (G.Snd) G.Snd.magic(0); return; }
+    mergeStart(myW);
+  };
 
   // ---------- ⛰ 깃발 언덕 (가운데) ----------
   // 언덕 둘레 6칸 안에 병사가 더 많은 편이 깃발을 차지하고 1초에 돈 +2 (연합군이면 진혁이·진율이 지갑 둘 다)
@@ -722,7 +775,7 @@
   // ---------- 싸우기 ----------
   const dmgOf = u => u.T.atk * (1 + 0.25 * S[u.w].lv.weapon);
   function hurt(u, d, by) {
-    if (!units.includes(u)) return;
+    if (!units.includes(u) || u.mg) return; // 합체하는 동안엔 안 다쳐요
     if (u.remote) { hitQ.h.push([u.id, Math.round(d)]); return; }
     u.hp -= d; u.flash = 0.12;
     if (u.hp <= 0) {
@@ -751,10 +804,10 @@
     let best = null, bt = 5;
     for (const u of units) {
       if (u.side === me) continue;
-      const cy = u.y + (u.T.big ? 1.5 : 1), ox = u.x - o.x, oy = cy - o.y, oz = u.z - o.z, t = ox * d.x + oy * d.y + oz * d.z;
+      const cy = u.y + (u.T.big || u.king ? 1.5 : 1), ox = u.x - o.x, oy = cy - o.y, oz = u.z - o.z, t = ox * d.x + oy * d.y + oz * d.z;
       if (t < 0 || t > bt) continue;
       const px = ox - d.x * t, py = oy - d.y * t, pz = oz - d.z * t;
-      if (px * px + py * py + pz * pz < (u.T.big ? 1.3 : 0.8) ** 2) { best = u; bt = t; }
+      if (px * px + py * py + pz * pz < (u.T.big || u.king ? 1.3 : 0.8) ** 2) { best = u; bt = t; }
     }
     if (!best) return false;
     hurt(best, 6 * (1 + 0.25 * S[myW].lv.weapon), myW); best.swing = 0.2;
@@ -762,6 +815,7 @@
   };
 
   function stepUnit(u, dt) {
+    if (u.mg) return; // 합체 중 (mergeTick 이 움직여요)
     const s = S[u.w], dir = dirOf(u.side);
     u.cd -= dt;
     // 가장 가까운 적
@@ -878,14 +932,16 @@
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
-    for (const [id, t, x, z, hp, mx, sw, w] of d.u || []) {
+    for (const [id, t, x, z, hp, mx, sw, w, kg] of d.u || []) {
       if (!UT[t] || !S[w]) continue;
       seen.add(id);
       let u = units.find(v => v.id === id);
       if (!u) u = addUnit(sideOfW(w), t, id, x, z, w);
+      if (kg && !u.king) makeKing(u);
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
-    for (const u of units.slice()) if (!seen.has(u.id)) removeUnit(u, true);
+    const mgd = new Set(Array.isArray(d.mg) ? d.mg : []); // 합쳐진 병사는 쓰러지지 않고 쏙 사라져요
+    for (const u of units.slice()) if (!seen.has(u.id)) removeUnit(u, !mgd.has(u.id));
     // 🪵 울타리: 방장이 보낸 그대로
     if (Array.isArray(d.f)) {
       const fs = new Set();
@@ -927,6 +983,7 @@
     const w = wOf(from);
     if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
     else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
+    else if (d.c === 'merge') mergeStart(w);
     else if (d.c === 'ord' && ORD[d.o]) {
       if (d.o === 'flag') { const x = +d.x, z = +d.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; S[w].flag = { x: Math.max(3, Math.min(W.SX - 4, x)), z: Math.max(3, Math.min(W.SZ - 4, z)) }; flags[w] = S[w].flag; }
       Wr.order(w, d.o);
@@ -959,7 +1016,8 @@
       G.Net.pub('coop/st/' + G.Net.me(), {
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
-        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w]),
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : 0]),
+        mg: gone.map(a => a[0]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
         tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
         k: crate ? [crate.id, +crate.x.toFixed(1), +crate.z.toFixed(1), +crate.fall.toFixed(1)] : 0,
@@ -983,6 +1041,7 @@
     if (coop) coopTick(dt);
     fenceTick(dt);
     towerTick(dt, !ended && (host || !coop));
+    if (merging.length || gone.length) mergeTick(dt);
     hillTick(dt, time);
     crateTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }

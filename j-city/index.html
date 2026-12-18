@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = '8501adbf6c';
+{ const JCV = '430c82f687';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -632,6 +632,49 @@ body:not([data-mode=creative]) #tunePick,body:not([data-mode=creative]) #tuneBar
 /* 12/17 🏹 궁수탑 단추가 한 줄에 들어가게 */
 .wrow.fix{grid-template-columns:.85fr .85fr .85fr 1fr .9fr 1.15fr 1.2fr 1.2fr .95fr}.wrow.fix button{font-size:12px;letter-spacing:-.4px}
 </style>
+<style>
+/* 12/18: 💪 골렘 줄다리기 · 🐨 어부바 · ✨ 병사 합체 · 🎨 물감 공 */
+#bUse.tug{background:#2f8f4e;color:#fff;box-shadow:0 4px 0 #1c5a30}
+#tugBar,#pntBar,#pigBar,#pigAsk{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:5}
+#tugBar[hidden],#pntBar[hidden],#pigBar[hidden],#pigAsk[hidden],#bPig[hidden],#warMerge[hidden],#tugHud[hidden],#pntNew[hidden]{display:none}
+#tugBar button,#pntBar button,#pigBar button,#pigAsk button,#bPig,#warMerge{border:0;font-family:inherit;white-space:nowrap;touch-action:manipulation}
+#tugBar{bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px))}
+#tugGo{height:84px;min-width:180px;padding:0 26px;border-radius:24px;background:#ffd23f;color:#3b2414;font-size:34px;box-shadow:0 6px 0 #c9921a}
+#tugGo.beat{animation:tgb .45s ease-out}#tugGo.good{background:#5fd36a;box-shadow:0 6px 0 #2f8f4e}#tugGo.weak{background:#ffe9a8}
+@keyframes tgb{0%{transform:scale(1.14);outline:8px solid rgba(255,210,63,.75)}100%{transform:scale(1);outline:0 solid rgba(255,210,63,0)}}
+#tugX{height:44px;width:44px;border-radius:14px;background:#f3e6cf;color:#3b2414;font-size:18px;box-shadow:0 4px 0 #b9824a}
+#tugHud{position:fixed;left:50%;bottom:max(176px,calc(env(safe-area-inset-bottom) + 176px));transform:translateX(-50%);width:min(360px,80vw);z-index:4;pointer-events:none;text-align:center;color:#fff;font-size:17px;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+#tugTrack{position:relative;height:22px;margin-top:4px;border-radius:11px;border:3px solid #3b2414;background:linear-gradient(90deg,#5fd36a 0 12%,#f7ecd4 12% 88%,#5fd3ee 88%)}
+#tugMark{position:absolute;top:-5px;width:12px;height:26px;margin-left:-6px;border-radius:4px;background:#e74c3c;border:2px solid #3b2414;box-sizing:border-box;left:50%}
+#pntBar{bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));flex-wrap:wrap;justify-content:center;background:rgba(255,248,236,.94);border-radius:16px;padding:6px 8px;box-shadow:0 4px 0 #b9824a;width:max-content;max-width:94vw;color:#3b2414}
+#pntPal{display:flex;gap:4px}#pntPal button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.28);padding:0}
+#pntPal button.on{border-color:#3b2414;transform:scale(1.14)}
+#pntGo{height:44px;padding:0 18px;border-radius:13px;background:#ff6fa8;color:#fff;font-size:19px;box-shadow:0 4px 0 #b0507a}
+#pntNew{height:40px;padding:0 12px;border-radius:12px;background:#dff3ff;color:#1d5a7a;font-size:16px;box-shadow:0 3px 0 #8cc3e0}
+#pntLeft{font-size:14px;white-space:nowrap}#pntLeft:empty{display:none}
+#bPig{position:fixed;left:50%;transform:translateX(-50%);bottom:max(184px,calc(env(safe-area-inset-bottom) + 184px));height:44px;padding:0 18px;border-radius:14px;background:#9a7bd6;color:#fff;font-size:18px;box-shadow:0 4px 0 #5f4699;z-index:4}
+#pigAsk{bottom:max(184px,calc(env(safe-area-inset-bottom) + 184px))}#pigBar{left:max(8px,env(safe-area-inset-left));transform:none;top:190px}
+#pigBar,#pigAsk{background:rgba(255,248,236,.94);border-radius:14px;padding:6px 8px;box-shadow:0 4px 0 #5f4699;color:#3b2414;font-size:16px;white-space:nowrap}
+#pigBar button,#pigAsk button{height:40px;padding:0 14px;border-radius:12px;font-size:16px;background:#e6dcff;color:#3f2c73;box-shadow:0 3px 0 #a894d6}
+#pigAsk #pigYes{background:#5fd36a;color:#fff;box-shadow:0 3px 0 #2f8f4e}
+#warMerge{position:fixed;left:50%;transform:translateX(-50%);bottom:max(206px,calc(env(safe-area-inset-bottom) + 206px));height:46px;padding:0 20px;border-radius:14px;background:linear-gradient(90deg,#ffe14d,#ffb02e);color:#3b2414;font-size:19px;box-shadow:0 4px 0 #b9791a;z-index:4;animation:mgp .7s infinite alternate}
+@keyframes mgp{to{transform:translateX(-50%) scale(1.07)}}
+body:not([data-mode=war]) #warMerge,body:not([data-mode=creative]) #tugBar,body:not([data-mode=creative]) #tugHud,body:not([data-mode=creative]) #pntBar,body[data-mode=war] #bPig,body[data-mode=war] #pigBar,body[data-mode=war] #pigAsk{display:none!important}
+body.tugging #bUse,body.tugging #bLook,body.tugging #bDice,body.tugging #tuneBar,body.tugging #bFish,body.tugging #bPig,body.piggy #bUse,body.piggy #bLook,body.piggy #bTrick,body.piggy #bDice,body.piggy #tuneBar,body.piggy #bFish,body.painting #bLook{display:none!important}
+body.tugging #bDig,body.tugging #bPlace{display:none!important}
+@media (orientation:portrait){#pntBar{bottom:290px}#pigAsk{bottom:300px}}
+@media (max-height:520px) and (orientation:landscape){
+  #tugBar{bottom:56px}#tugGo{height:66px;min-width:160px;font-size:28px}#tugHud{bottom:132px;font-size:15px;width:300px}
+  #pntBar{bottom:50px;flex-wrap:nowrap;padding:4px 8px}#pntPal button{width:27px;height:27px}#pntGo{height:38px;font-size:17px}#pntNew{height:36px;font-size:14px}
+  #bPig{bottom:146px;height:38px;font-size:16px}#pigAsk{bottom:146px}#pigBar{top:106px}#pigBar button{height:36px;font-size:15px;padding:0 10px}#warMerge{bottom:160px;height:40px;font-size:17px}}
+</style>
+<div id="tugHud" hidden><span id="tugTip"></span><div id="tugTrack"><i id="tugMark"></i></div></div>
+<div id="tugBar" hidden><button id="tugGo">영차!</button><button id="tugX" aria-label="줄 놓기">✕</button></div>
+<div id="pntBar" hidden><div id="pntPal"></div><button id="pntGo">🎨 던지기</button><button id="pntNew" hidden>🧽 새 벽</button><span id="pntLeft"></span></div>
+<button id="bPig" hidden>🐨 업히기</button>
+<div id="pigAsk" hidden><span id="pigTxt"></span><button id="pigYes">좋아!</button><button id="pigNo">다음에</button></div>
+<div id="pigBar" hidden><button id="pigOff">🙋 내리기</button><button id="pigSwap">🔄 바꾸기</button></div>
+<button id="warMerge" hidden>✨ 합체! 왕검병</button>
 <div id="tunePick" hidden></div>
 <button id="bTrick" hidden>🐾 재주</button>
 <div id="trickPick" hidden></div>
@@ -661,53 +704,56 @@ body:not([data-mode=creative]) #tunePick,body:not([data-mode=creative]) #tuneBar
   </div>
 </div>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=8501adbf6c"></script>
-<script src="js/world.js?v=8501adbf6c"></script>
-<script src="js/player.js?v=8501adbf6c"></script>
-<script src="js/buildings.js?v=8501adbf6c"></script>
-<script src="js/city.js?v=8501adbf6c"></script>
-<script src="js/monsters.js?v=8501adbf6c"></script>
-<script src="js/net.js?v=8501adbf6c"></script>
-<script src="js/war.js?v=8501adbf6c"></script>
-<script src="js/fx.js?v=8501adbf6c"></script>
-<script src="js/nature.js?v=8501adbf6c"></script>
-<script src="js/life.js?v=8501adbf6c"></script>
-<script src="js/weather.js?v=8501adbf6c"></script>
-<script src="js/deco.js?v=8501adbf6c"></script>
-<script src="js/splash.js?v=8501adbf6c"></script>
-<script src="js/looks.js?v=8501adbf6c"></script>
-<script src="js/garden.js?v=8501adbf6c"></script>
-<script src="js/voyage.js?v=8501adbf6c"></script>
-<script src="js/harbor.js?v=8501adbf6c"></script>
-<script src="js/pals.js?v=8501adbf6c"></script>
-<script src="js/critters.js?v=8501adbf6c"></script>
-<script src="js/blossom.js?v=8501adbf6c"></script>
-<script src="js/glimmer.js?v=8501adbf6c"></script>
-<script src="js/cozy.js?v=8501adbf6c"></script>
-<script src="js/breeze.js?v=8501adbf6c"></script>
-<script src="js/wonder.js?v=8501adbf6c"></script>
-<script src="js/meadow.js?v=8501adbf6c"></script>
-<script src="js/grove.js?v=8501adbf6c"></script>
-<script src="js/frolic.js?v=8501adbf6c"></script>
-<script src="js/hillside.js?v=8501adbf6c"></script>
-<script src="js/festival.js?v=8501adbf6c"></script>
-<script src="js/sound.js?v=8501adbf6c"></script>
-<script src="js/fun.js?v=8501adbf6c"></script>
-<script src="js/play.js?v=8501adbf6c"></script>
-<script src="js/fishdex.js?v=8501adbf6c"></script>
-<script src="js/brain.js?v=8501adbf6c"></script>
-<script src="js/twin.js?v=8501adbf6c"></script>
-<script src="js/zip.js?v=8501adbf6c"></script>
-<script src="js/camp.js?v=8501adbf6c"></script>
-<script src="js/cannon.js?v=8501adbf6c"></script>
-<script src="js/home.js?v=8501adbf6c"></script>
-<script src="js/stall.js?v=8501adbf6c"></script>
-<script src="js/party.js?v=8501adbf6c"></script>
-<script src="js/tune.js?v=8501adbf6c"></script>
-<script src="js/letter.js?v=8501adbf6c"></script>
-<script src="js/trick.js?v=8501adbf6c"></script>
-<script src="js/explore.js?v=8501adbf6c"></script>
-<script src="js/game.js?v=8501adbf6c"></script>
+<script src="js/textures.js?v=430c82f687"></script>
+<script src="js/world.js?v=430c82f687"></script>
+<script src="js/player.js?v=430c82f687"></script>
+<script src="js/buildings.js?v=430c82f687"></script>
+<script src="js/city.js?v=430c82f687"></script>
+<script src="js/monsters.js?v=430c82f687"></script>
+<script src="js/net.js?v=430c82f687"></script>
+<script src="js/war.js?v=430c82f687"></script>
+<script src="js/fx.js?v=430c82f687"></script>
+<script src="js/nature.js?v=430c82f687"></script>
+<script src="js/life.js?v=430c82f687"></script>
+<script src="js/weather.js?v=430c82f687"></script>
+<script src="js/deco.js?v=430c82f687"></script>
+<script src="js/splash.js?v=430c82f687"></script>
+<script src="js/looks.js?v=430c82f687"></script>
+<script src="js/garden.js?v=430c82f687"></script>
+<script src="js/voyage.js?v=430c82f687"></script>
+<script src="js/harbor.js?v=430c82f687"></script>
+<script src="js/pals.js?v=430c82f687"></script>
+<script src="js/critters.js?v=430c82f687"></script>
+<script src="js/blossom.js?v=430c82f687"></script>
+<script src="js/glimmer.js?v=430c82f687"></script>
+<script src="js/cozy.js?v=430c82f687"></script>
+<script src="js/breeze.js?v=430c82f687"></script>
+<script src="js/wonder.js?v=430c82f687"></script>
+<script src="js/meadow.js?v=430c82f687"></script>
+<script src="js/grove.js?v=430c82f687"></script>
+<script src="js/frolic.js?v=430c82f687"></script>
+<script src="js/hillside.js?v=430c82f687"></script>
+<script src="js/festival.js?v=430c82f687"></script>
+<script src="js/sound.js?v=430c82f687"></script>
+<script src="js/fun.js?v=430c82f687"></script>
+<script src="js/play.js?v=430c82f687"></script>
+<script src="js/fishdex.js?v=430c82f687"></script>
+<script src="js/brain.js?v=430c82f687"></script>
+<script src="js/twin.js?v=430c82f687"></script>
+<script src="js/zip.js?v=430c82f687"></script>
+<script src="js/camp.js?v=430c82f687"></script>
+<script src="js/cannon.js?v=430c82f687"></script>
+<script src="js/home.js?v=430c82f687"></script>
+<script src="js/stall.js?v=430c82f687"></script>
+<script src="js/party.js?v=430c82f687"></script>
+<script src="js/tune.js?v=430c82f687"></script>
+<script src="js/tug.js?v=430c82f687"></script>
+<script src="js/piggy.js?v=430c82f687"></script>
+<script src="js/paint.js?v=430c82f687"></script>
+<script src="js/letter.js?v=430c82f687"></script>
+<script src="js/trick.js?v=430c82f687"></script>
+<script src="js/explore.js?v=430c82f687"></script>
+<script src="js/game.js?v=430c82f687"></script>
 
 </body>
 </html>
