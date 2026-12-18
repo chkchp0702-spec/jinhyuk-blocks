@@ -1016,7 +1016,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v276";
+const VER="v277";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -3656,7 +3656,7 @@ function forceWar(rgId,att){ const now=Date.now(); cleanupUnits(); const slot=wa
    - 전장에 진영 깃발: 수비대 큰 깃발 2개(제단 양옆) + 공격대 깃발 3개(세 갈래 진지). 천은 셰이더로 펄럭임.
    - 병사 발밑에 진영 색 빛 고리(한 번에 그리는 InstancedMesh).
    - 전투가 시작되는 순간 "⚔ 전투 개시!" 큰 배너 + 뿔나팔·함성 소리 + 화면 흔들림.
-   그리기 호출: 깃대 1 + 꼭지 1 + 천 5 + 고리 1 + 깃발 빛 웅덩이 1(v272) + 떠오르는 빛 알갱이 1(v275). PointLight 없음. 게임 규칙·점수는 그대로(모습만). */
+   그리기 호출: 깃대 1 + 꼭지 1 + 천 5 + 고리 1 + 깃발 빛 웅덩이 1(v272) + 떠오르는 빛 알갱이 1(v275) + 전투 개시 빛기둥·파동 1(v277, 1.9초만). PointLight 없음. 게임 규칙·점수는 그대로(모습만). */
 const WARFX=(function(){
   const root=new THREE.Group(); root.userData.noOutline=true; root.userData.cullR=-1; root.visible=false; scene.add(root);
   const uT={value:0};
@@ -3717,12 +3717,18 @@ const WARFX=(function(){
   const MN=26, mPos=new Float32Array(5*MN*3), mSd=new Float32Array(5*MN*4), mCl=new Float32Array(5*MN*3);
   for(let f=0;f<5;f++) for(let k=0;k<MN;k++){ const i=f*MN+k; mSd.set([Math.random(),.35+Math.random()*.55,Math.random()*6.2832,k<MN/2?0:1],i*4); }
   const moteG=new THREE.BufferGeometry(); moteG.setAttribute("position",new THREE.BufferAttribute(mPos,3)); moteG.setAttribute("msd",new THREE.BufferAttribute(mSd,4)); moteG.setAttribute("mcl",new THREE.BufferAttribute(mCl,3));
-  const mU={t:uT,uH:{value:800},uE:{value:0}};
+  const mU={t:uT,uH:{value:800},uE:{value:0},uB:{value:-1}}; /* v277 uB: 전투 개시 뒤 지난 시간(초), -1 이면 없음 */
   const motes=new THREE.Points(moteG,new THREE.ShaderMaterial({uniforms:mU,transparent:true,depthWrite:false,fog:false,
-    vertexShader:`uniform float t,uH,uE; attribute vec4 msd; attribute vec3 mcl; varying vec3 vC; varying float vA; void main(){
+    vertexShader:`uniform float t,uH,uE,uB; attribute vec4 msd; attribute vec3 mcl; varying vec3 vC; varying float vA; void main(){
       float u=fract(t*.16*msd.y+msd.x); vec3 p=position; p.y+=u*u*.6*7.+u*1.2; p.x+=sin(t*1.3+msd.z)*.35*u; p.z+=cos(t*1.1+msd.z*1.7)*.35*u;
       vA=smoothstep(0.,.12,u)*(1.-smoothstep(.6,1.,u))*(1.-msd.w*uE); vC=mcl;
-      vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=vA<.01?0.:clamp(1.35*(1.-u*.4)*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z),5.,64.); }`,
+      vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; float sz=1.35*(1.-u*.4);
+      if(uB>=0.){ /* v277 분수처럼 솟구쳤다 포물선으로 흩어짐: 깃발마다 3번 나눠 쏨 */
+        float b=uB-fract(msd.x*7.3)*.5; float L=1.15+msd.y*.5; float k=clamp(b/L,0.,1.); vec2 od=vec2(cos(msd.z),sin(msd.z));
+        vec3 q=position; q.xz+=od*(1.+msd.x*4.5)*b; q.y+=(9.+msd.y*9.)*b-5.2*b*b;
+        float on=step(0.,b)*step(b,L); p=q; vA=on*(1.-smoothstep(.65,1.,k)); sz=1.9*(1.-k*.45);
+        mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; }
+      gl_PointSize=vA<.01?0.:clamp(sz*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z),5.,72.); }`,
     fragmentShader:`varying vec3 vC; varying float vA; void main(){ vec2 q=gl_PointCoord-.5; float d=length(q); if(d>.5) discard;
       vec3 sat=clamp(mix(vec3(dot(vC,vec3(.3,.59,.11))),vC,1.6),0.,1.);
       float core=1.-smoothstep(.0,.16,d); float ball=1.-smoothstep(.22,.3,d); float halo=(1.-smoothstep(.26,.5,d))*.5; float edge=smoothstep(.25,.29,d)*(1.-smoothstep(.29,.35,d));
@@ -3730,6 +3736,25 @@ const WARFX=(function(){
   motes.userData.noOutline=true; motes.userData.noLod=true; motes.frustumCulled=false; root.add(motes);
   function motesAt(f,x,z,R,hexc){ _c.set(hexc); for(let k=0;k<MN;k++){ const i=f*MN+k, a=mSd[i*4+2]+k*.21, rr=R*(.72+.22*((k*37%11)/10)); const px=x+Math.cos(a)*rr, pz=z+Math.sin(a)*rr;
       mPos.set([px,hAt(px,pz)+.2,pz],i*3); mCl.set([_c.r,_c.g,_c.b],i*3); } }
+  /* v277 전투 개시 순간: 깃발 5곳에서 진영 색 빛기둥이 하늘로 확 솟고, 땅에 진영 색 파동 고리가 퍼짐 — 한 덩어리(그리기 +1, 1.9초 동안만) */
+  const BD=1.9, CS=48, cP=[], cA=[], cI=[]; /* cA: 깃발 번호, 종류(0 기둥·1 파동), u, v */
+  for(let f=0;f<5;f++) for(let kind=0;kind<2;kind++){ const b=cP.length/3, H=kind?1:4; for(let j=0;j<=H;j++) for(let k=0;k<=CS;k++){ const a=k/CS*6.2832; cP.push(Math.cos(a),j/H,Math.sin(a)); cA.push(f,kind,k/CS,j/H); }
+    for(let j=0;j<H;j++) for(let k=0;k<CS;k++){ const i=b+j*(CS+1)+k; cI.push(i,i+1,i+CS+1,i+1,i+CS+2,i+CS+1); } }
+  const colG=new THREE.BufferGeometry(); colG.setAttribute("position",new THREE.Float32BufferAttribute(cP,3)); colG.setAttribute("bi",new THREE.Float32BufferAttribute(cA,4)); colG.setIndex(cI);
+  const colU={uB:mU.uB,fp:{value:[0,1,2,3,4].map(()=>new THREE.Vector4())},fc:{value:[0,1,2,3,4].map(()=>new THREE.Color())}};
+  const beams=new THREE.Mesh(colG,new THREE.ShaderMaterial({uniforms:colU,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,
+    vertexShader:`uniform float uB; uniform vec4 fp[5]; uniform vec3 fc[5]; attribute vec4 bi; varying vec4 vB; varying vec3 vC; varying float vF; void main(){ int f=int(bi.x+.5); vec4 c=fp[0]; vec3 cc=fc[0]; if(f==1){c=fp[1];cc=fc[1];} if(f==2){c=fp[2];cc=fc[2];} if(f==3){c=fp[3];cc=fc[3];} if(f==4){c=fp[4];cc=fc[4];}
+      float k=clamp(uB/1.9,0.,1.); vec3 p=c.xyz; vB=bi; vC=cc;
+      if(bi.y<.5){ float r=c.w*.3*(1.-k*.75)*(.55+.45*smoothstep(0.,.12,k)); p.xz+=position.xz*r; p.y+=position.y*24.*smoothstep(0.,.16,k)-.2; }
+      else { float e=1.-pow(1.-clamp(k*1.5,0.,1.),2.5); float r=c.w*(.4+e*1.9); p.xz+=position.xz*(r-(1.-position.y)*(2.2*(1.-k)+.3)); p.y+=.55; }
+      vec4 mv=modelViewMatrix*vec4(p,1.); vec3 n=normalize(normalMatrix*vec3(position.x,0.,position.z)); vF=abs(n.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`uniform float uB; varying vec4 vB; varying vec3 vC; varying float vF; void main(){ float k=clamp(uB/1.9,0.,1.);
+      vec3 sat=clamp(mix(vec3(dot(vC,vec3(.3,.59,.11))),vC,1.6),0.,1.); float a; vec3 c;
+      if(vB.y<.5){ float st=.65+.35*sin(vB.z*6.2832*6.+vB.w*5.-uB*16.); float core=smoothstep(.45,1.,vF); a=(.5+.45*core)*st*pow(1.-vB.w,.9)*(1.-smoothstep(.45,1.,k)); c=mix(sat*.8,vec3(1.,.98,.9),core*core*.6*(1.-vB.w)); }
+      else { float e=vB.w; a=pow(e,1.6)*(1.-smoothstep(.35,.68,k))*.9; c=mix(sat*.85,vec3(1.,.97,.85),smoothstep(.78,.96,e)*.7); }
+      if(a<.01) discard; gl_FragColor=vec4(c,a); }`}));
+  beams.userData.noOutline=true; beams.userData.noLod=true; beams.frustumCulled=false; beams.visible=false; beams.renderOrder=4; root.add(beams);
+  function burst(){ mU.uB.value=0; beams.visible=true; }
   /* 배너 */
   const st=document.createElement("style"); st.textContent=`
 #warban{position:fixed;left:0;right:0;top:30%;z-index:9;pointer-events:none;text-align:center;opacity:0;font-family:var(--font)}
@@ -3760,15 +3785,16 @@ const WARFX=(function(){
     /* 깃발은 바람 방향(공격대 → 제단) 반대로 날리게 */
     [-1,1].forEach((sd,k)=>place(k,A.g.x-A.ux*2+A.uz*sd*6.5,A.g.z-A.uz*2-A.ux*sd*6.5,Math.atan2(A.ux,A.uz)+Math.PI/2));
     for(let l=0;l<3;l++){ const d=laneDir(l); place(l+2,A.g.x+d.x*36,A.g.z+d.z*36,Math.atan2(-d.x,-d.z)+Math.PI/2); }
-    for(let i=0;i<5;i++) poolAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); for(let i=0;i<5;i++) motesAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); poolG.attributes.position.needsUpdate=true; poolG.attributes.color.needsUpdate=true; moteG.attributes.position.needsUpdate=true; moteG.attributes.mcl.needsUpdate=true;
+    for(let i=0;i<5;i++) poolAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); for(let i=0;i<5;i++) motesAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); for(let i=0;i<5;i++){ colU.fp.value[i].set(cloths[i].position.x,cloths[i].position.y,cloths[i].position.z,i<2?6.5:5.5); colU.fc.value[i].set(i<2?s.dc:s.ac); } poolG.attributes.position.needsUpdate=true; poolG.attributes.color.needsUpdate=true; moteG.attributes.position.needsUpdate=true; moteG.attributes.mcl.needsUpdate=true;
     poles.instanceMatrix.needsUpdate=true; tips.instanceMatrix.needsUpdate=true; }
   function tick(dt){ const ev=WAR.cur; const on=!!(ev&&!ev.none&&!ev.resolved&&warActive());
     if(!on){ if(root.visible) root.visible=false; F.ev=ev; return; }
     const g=TERR_RINGS[ev.rg].position; const near=WAR.joined||Math.hypot(g.x-P.x,g.z-P.z)<90;
     if(F.ev!==ev){ F.ev=ev; F.fought=Date.now()>=ev.start+4000; setup(ev); }
     root.visible=near; if(!near) return; uT.value+=dt; mU.uH.value=renderer.domElement.height; mU.uE.value=ECO()?1:0;
+    if(mU.uB.value>=0){ mU.uB.value+=dt; if(mU.uB.value>BD){ mU.uB.value=-1; beams.visible=false; } }
     if(!F.fought&&Date.now()>=ev.start){ F.fought=true; const s=warSides(ev);
-      banner("⚔ 전투 개시!",`<b style="color:${s.ac}">${s.an}</b> <span style="color:#fff">⚔</span> <b style="color:${s.dc}">${s.dn}</b>`); horn(); P.shake=Math.max(P.shake||0,.7); buzz([120,60,120]);
+      banner("⚔ 전투 개시!",`<b style="color:${s.ac}">${s.an}</b> <span style="color:#fff">⚔</span> <b style="color:${s.dc}">${s.dn}</b>`); horn(); burst(); P.shake=Math.max(P.shake||0,.7); buzz([120,60,120]);
       fxFlash(g.x,2,g.z,0xffb050,6,.5); }
     /* 고리: 가까운 병사만 */
     let n=0; const ca=hex(warSides(ev).ac), cd=hex(warSides(ev).dc);
@@ -3776,7 +3802,7 @@ const WARFX=(function(){
       const sc=(u.captain?1.7:1)*(1+.08*Math.sin(uT.value*4+n)); const da=Math.hypot(u.x-g.x,u.z-g.z); dm.position.set(u.x,hAt(u.x,u.z)+(da<4.3?.78:.2),u.z); /* 제단 받침돌 위에 선 병사 */ dm.rotation.set(0,uT.value*(u.side==="att"?.8:-.8),0); dm.scale.set(sc,1,sc); dm.updateMatrix(); rings.setMatrixAt(n,dm.matrix);
       _c.setHex(u.side==="att"?ca:cd); if(u.hit>0) _c.lerp(new THREE.Color(1,1,1),.6); rings.setColorAt(n,_c); n++; }
     rings.count=n; if(n){ rings.instanceMatrix.needsUpdate=true; if(rings.instanceColor) rings.instanceColor.needsUpdate=true; } }
-  return {tick,banner,root};
+  return {tick,banner,root,burst,uB:mU.uB};
 })();
 </script>
 <script>
@@ -16220,7 +16246,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="aa1463e3";
+(function(){ var CUR="eabaf255";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
