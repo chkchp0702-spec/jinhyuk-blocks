@@ -141,7 +141,7 @@
     for (let i = 0; i < Math.min(budget, want.length); i++) rebuild(want[i][1]);
   }
   // 하늘: 해, 달, 별, 구름
-  // 해: 둥근 빛 원판 + 둘레 빛무리 / 달: 크레이터 무늬 + 은은한 빛무리 (캔버스로 그려요)
+  // 해: 둥근 빛 원판 + 둘레 빛무리 / 달: 달 토끼 + 은은한 빛무리 (캔버스로 그려요)
   function skyTex(draw) { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); }
   const sunTex = skyTex(x => {
     let g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -149,22 +149,9 @@
     g.addColorStop(0.55, 'rgba(255,200,90,0.25)'); g.addColorStop(1, 'rgba(255,190,80,0)');
     x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   });
-  const moonTex = skyTex(x => {
-    let g = x.createRadialGradient(64, 64, 20, 64, 64, 64);
-    g.addColorStop(0, 'rgba(200,220,255,0.35)'); g.addColorStop(1, 'rgba(200,220,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    x.save(); x.beginPath(); x.arc(64, 64, 30, 0, Math.PI * 2); x.clip();
-    g = x.createRadialGradient(56, 54, 4, 64, 64, 32); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d7deef');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    for (const [cx, cy, r] of [[52, 52, 7], [74, 60, 5], [62, 78, 8], [80, 44, 3.5], [46, 70, 4], [70, 84, 3]]) {
-      x.fillStyle = 'rgba(150,160,190,0.55)'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.5)'; x.beginPath(); x.arc(cx + r * 0.25, cy + r * 0.25, r * 0.7, 0, Math.PI * 2); x.fill();
-      x.fillStyle = 'rgba(170,180,205,0.5)'; x.beginPath(); x.arc(cx - r * 0.15, cy - r * 0.15, r * 0.65, 0, Math.PI * 2); x.fill();
-    }
-    x.restore();
-  });
+  const moonTex = G.Carnival.moonTexture(); // 떡방아 찧는 달 토끼 (carnival.js)
   const sun = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  const moon = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, depthWrite: false, fog: false }));
+  const moon = new THREE.Mesh(new THREE.PlaneGeometry(48, 48), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, depthWrite: false, fog: false }));
   scene.add(sun, moon);
   const starG = new THREE.BufferGeometry(), sp = [];
   for (let i = 0; i < 400; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 1.3 + 0.15; sp.push(Math.cos(a) * Math.cos(b) * 180, Math.sin(b) * 180, Math.sin(a) * Math.cos(b) * 180); }
@@ -172,7 +159,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -808,6 +795,7 @@
     G.Frolic.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Hillside.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Festival.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Carnival.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Looks.update(dt);
 
     // 바라보는 블록 / 건물 미리보기

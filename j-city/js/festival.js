@@ -242,6 +242,17 @@ window.G = window.G || {};
     }
     return best;
   }
+  F.near = (x, z, r) => { // 이 자리 가까이에 깃발 줄이 있나요 (회전목마 carnival.js 가 겹치지 않으려고 물어봐요)
+    const q = r + SPAN;
+    for (let rx = Math.floor((x - q) / GR); rx <= Math.floor((x + q) / GR); rx++) for (let rz = Math.floor((z - q) / GR); rz <= Math.floor((z + q) / GR); rz++) {
+      if (hash(rx, rz, 133) > 0.5) continue;
+      const k = rx + ',' + rz; if (!glReg.has(k)) glReg.set(k, glIn(rx, rz));
+      const p = glReg.get(k); if (!p) continue;
+      const ux = p.r ? 0 : 1, uz = 1 - ux, t = Math.max(0, Math.min(SPAN, (x - p.x) * ux + (z - p.z) * uz));
+      if (Math.hypot(p.x + ux * t - x, p.z + uz * t - z) < r) return true;
+    }
+    return false;
+  };
   function scanGarland(cx, cz) {
     const R = 34, c = [];
     for (let rx = Math.floor((cx - R) / GR); rx <= Math.floor((cx + R) / GR); rx++) for (let rz = Math.floor((cz - R) / GR); rz <= Math.floor((cz + R) / GR); rz++) {

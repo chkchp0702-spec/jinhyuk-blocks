@@ -328,6 +328,14 @@ window.G = window.G || {};
     }
     return best;
   }
+  H.near = (x, z, r) => { // 이 자리 가까이에 풍차가 있나요 (회전목마 carnival.js 가 겹치지 않으려고 물어봐요)
+    for (let rx = Math.floor((x - r) / MR); rx <= Math.floor((x + r) / MR); rx++) for (let rz = Math.floor((z - r) / MR); rz <= Math.floor((z + r) / MR); rz++) {
+      if (hash(rx, rz, 94) > 0.45) continue;
+      const k = rx + ',' + rz; if (!millReg.has(k)) millReg.set(k, millIn(rx, rz));
+      const p = millReg.get(k); if (p && Math.hypot(p.x - x, p.z - z) < r + 1) return true;
+    }
+    return false;
+  };
   function scanMill(cx, cz) {
     const R = 30, c = [];
     for (let rx = Math.floor((cx - R) / MR); rx <= Math.floor((cx + R) / MR); rx++) for (let rz = Math.floor((cz - R) / MR); rz <= Math.floor((cz + R) / MR); rz++) {
