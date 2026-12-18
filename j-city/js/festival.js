@@ -253,6 +253,7 @@ window.G = window.G || {};
     }
     return false;
   };
+  F.forget = () => { glReg.clear(); glKey = ''; }; // 놀이 도장을 찍으면 깃발 줄 자리를 다시 찾아요(마당 한가운데 기둥이 안 서게)
   function scanGarland(cx, cz) {
     const R = 34, c = [];
     for (let rx = Math.floor((cx - R) / GR); rx <= Math.floor((cx + R) / GR); rx++) for (let rz = Math.floor((cz - R) / GR); rz <= Math.floor((cz + R) / GR); rz++) {

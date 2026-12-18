@@ -257,6 +257,7 @@
     // 성 앞 깃발
     for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 3), z = Math.round(c.z) + 9, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
     buildHill();
+    if (!pvp) buildMelon();
     reset(false);
     if (pvp) {
       G.Net.on('war/', 'war/+', (d, rest) => { if (rest.split('/')[1] !== G.Net.other(opts.who)) return; foeState(d); });
@@ -264,6 +265,7 @@
       G.Net.on('warctl', 'warctl', d => { if (d.w !== opts.who && d.t === 'reset') { reset(false); G.toast('새 전쟁이 시작됐어요!'); } });
     }
     if (coop) {
+      G.Net.on('melon/', 'melon/+', melonMsg);
       G.Net.on('coop/', 'coop/+/+', (d, rest) => {
         const [, kind, from] = rest.split('/');
         if (from === opts.who || (from !== 'jh' && from !== 'jy')) return;
@@ -281,7 +283,7 @@
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
-    merging = []; gone = [];
+    merging = []; gone = []; melonReset();
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -613,6 +615,107 @@
     mergeStart(myW);
   };
 
+  // ---------- 🍉 수박 투석기 (J12/18-7 · 컴퓨터랑·연합군) ----------
+  // 우리 성 앞 투석기 한 대. 5칸 안에 가면 [🍉 싣기] → 바라보는 쪽에 동그라미 → [🍉 발사!] (위를 보면 멀리, 아래를 보면 가까이)
+  // 수박을 뒤집어쓴 적은 3초 얼떨떨(골렘·왕검병은 1초), 조금만 다쳐요. 깨어난 뒤 5초는 다시 안 멈춰요. 쏜 사람만 12초 쉬어요
+  // 연합군: 한 사람이 싣고 5초 안에 다른 사람이 쏘면 왕수박(동그라미 2배)! 신호 'melon/'(load·fire), 맞는 계산은 방장이 해요. 형제 대결엔 없어요
+  const ML = { cd: 12, r: 2.5, kr: 5, stun: 3, big: 1, calm: 5, kingT: 5, fly: 1.2, near: 5 };
+  let mlCd = 0, mlLoad = null, mlFly = [], mlG = null, mlArm = 0, mlQ = 0;
+  const mlAt = () => { const c = castleC(me); return { x: c.x + dirOf(me) * 9.5, z: c.z - 9 }; };
+  const mlGeo = k => merge([[1.1 * k, 1.1 * k, 1.1 * k, 0x3fae49, 0, 0, 0], [1.24 * k, 0.7 * k, 0.7 * k, 0x3fae49, 0, 0, 0], [0.7 * k, 1.24 * k, 0.7 * k, 0x3fae49, 0, 0, 0], [0.7 * k, 0.7 * k, 1.24 * k, 0x3fae49, 0, 0, 0],
+    ...[-0.36, 0, 0.36].flatMap(x => [[0.12 * k, 1.13 * k, 1.13 * k, 0x1f7a30, x * k, 0, 0]]), [0.08 * k, 0.26 * k, 0.08 * k, 0x7a5a2a, 0, 0.72 * k, 0]]);
+  const MELHAT = merge([[0.62, 0.34, 0.62, 0x3fae49, 0, 0.1, 0], [0.14, 0.35, 0.63, 0x1f7a30, -0.16, 0.1, 0], [0.14, 0.35, 0.63, 0x1f7a30, 0.16, 0.1, 0], [0.66, 0.07, 0.66, 0xf4f7df, 0, -0.08, 0], [0.58, 0.06, 0.58, 0xff5a6e, 0, -0.13, 0],
+    [0.16, 0.05, 0.16, 0xffe14d, 0.5, 0.42, 0], [0.16, 0.05, 0.16, 0xffe14d, -0.42, 0.5, 0.28], [0.16, 0.05, 0.16, 0xffe14d, -0.1, 0.46, -0.5]]);
+  function buildMelon() {
+    const p = mlAt(), cx = Math.floor(p.x), cz = Math.floor(p.z);
+    for (let x = cx - 3; x <= cx + 3; x++) for (let z = cz - 3; z <= cz + 3; z++) for (let y = 8; y < W.SY; y++) { const v = W.get(x, y, z); if (v === W.B.LOG || v === W.B.LEAF) W.setBlock(x, y, z, 0); }
+    const g = new THREE.Group(), w1 = 0xa8713a, w2 = 0x7a4a22;
+    g.add(new THREE.Mesh(merge([[0.3, 0.3, 3, w1, -0.9, 0.5, 0], [0.3, 0.3, 3, w1, 0.9, 0.5, 0], [2.1, 0.25, 0.3, w2, 0, 0.5, 1.2], [2.1, 0.25, 0.3, w2, 0, 0.5, -1.2], [0.28, 1.9, 0.28, w1, -0.9, 1.5, 0.2], [0.28, 1.9, 0.28, w1, 0.9, 1.5, 0.2], [2.1, 0.22, 0.22, w2, 0, 2.3, 0.2],
+      ...[-1.15, 1.15].flatMap(x => [-1.1, 1.1].flatMap(z => [[0.2, 0.9, 0.5, w2, x, 0.45, z], [0.2, 0.5, 0.9, w2, x, 0.45, z], [0.24, 0.2, 0.2, 0xf2c230, x, 0.45, z]]))]), VC));
+    const arm = new THREE.Group(); arm.position.set(0, 2.1, 0.2); g.add(arm);
+    arm.add(new THREE.Mesh(merge([[0.22, 0.22, 3.2, w1, 0, 0, -0.9], [1.1, 0.16, 1.1, w2, 0, 0, -2.5], [1.1, 0.3, 0.12, w2, 0, 0.15, -3.0], [0.12, 0.3, 1.1, w2, -0.5, 0.15, -2.5], [0.12, 0.3, 1.1, w2, 0.5, 0.15, -2.5], [0.7, 0.6, 0.5, 0x8f99a3, 0, -0.25, 0.75]]), VC));
+    const mel = new THREE.Mesh(mlGeo(0.85), VC); mel.position.set(0, 0.6, -2.5); mel.visible = false; arm.add(mel);
+    const pile = new THREE.Group(); for (const [x, y, z] of [[2.1, 0.45, -0.6], [2.1, 0.45, 0.5], [2.1, 1.2, 0]]) { const m = new THREE.Mesh(mel.geometry, VC); m.position.set(x, y, z); m.rotation.y = x + z; pile.add(m); } g.add(pile);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 36), new THREE.MeshBasicMaterial({ color: 0xff5a6e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, depthTest: false })); ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 7; G.scene.add(ring);
+    // 멀리서도 보이게: 동그라미 둘레 빛 울타리 + 위에서 콩콩 뛰는 화살표
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.5, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a6e, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.4, 4), new THREE.MeshBasicMaterial({ color: 0xff5a6e })); tip.rotation.x = Math.PI; wall.visible = tip.visible = false; G.scene.add(wall); G.scene.add(tip);
+    g.position.set(p.x, groundAt(p.x, p.z), p.z); g.rotation.y = Math.atan2(dirOf(me), 0); g.scale.setScalar(0.8); G.scene.add(g);
+    mlG = { g, arm, mel, ring, wall, tip, big: mlGeo(1.7), small: mlGeo(0.95) };
+  }
+  // 떨어질 자리: 투석기에서 바라보는 쪽으로, 고개를 들수록 멀리 (9~46칸)
+  function mlSpot() {
+    const p = mlAt(), d = Math.max(9, Math.min(46, 28 + P.pitch * 60));
+    return { x: Math.max(3, Math.min(W.SX - 4, p.x - Math.sin(P.yaw) * d)), z: Math.max(3, Math.min(W.SZ - 4, p.z - Math.cos(P.yaw) * d)) };
+  }
+  const mlKing = () => !!mlLoad && mlLoad.w !== myW && performance.now() - mlLoad.at < ML.kingT * 1000;
+  const mlNear = () => { const p = mlAt(); return Math.hypot(P.x - p.x, P.z - p.z) < ML.near; };
+  const mlPub = o => { if (coop && !G.Net.off) G.Net.pub('melon/' + G.Net.me(), Object.assign({ from: G.Net.me() }, o), false); };
+  Wr.melonInfo = () => ({ near: Wr.on && !pvp && !ended && !!S.length && mlNear(), load: !!mlLoad, king: mlKing(), cd: mlCd });
+  Wr.melon = function () {
+    if (pvp || ended || !S.length || !mlNear() || notReady(myW)) return false;
+    if (!mlLoad) {
+      mlLoad = { w: myW, at: performance.now() }; mlPub({ k: 'load' }); G.Snd && G.Snd.thud();
+      const duo = coop && G.Net.peerOnline(G.Net.other(G.Net.me()));
+      G.toastOnce('mlload', duo ? '🍉 영차, 실었어요! 5초 안에 ' + G.Net.name(G.Net.other(G.Net.me())) + '가 쏘면 왕수박!' : '🍉 영차, 실었어요! 분홍 화살표를 적에게 맞추고 [발사!]', 4);
+      return true;
+    }
+    if (mlCd > 0) { G.toastOnce('mlcd', '🍉 투석기 쉬는 중… ' + Math.ceil(mlCd) + '초', 1); return false; }
+    const s = mlSpot(), king = mlKing();
+    mlPub({ k: 'fire', x: +s.x.toFixed(1), z: +s.z.toFixed(1), g: king ? 1 : 0 });
+    mlCd = ML.cd; mlFire(s.x, s.z, king, myW); return true;
+  };
+  function mlFire(x, z, king, w) {
+    mlLoad = null; mlArm = 0.5;
+    const p = mlAt(), o = new THREE.Mesh(king ? mlG.big : mlG.small, VC); G.scene.add(o);
+    mlFly.push({ o, sx: p.x, sy: groundAt(p.x, p.z) + 4, sz: p.z, x, z, y: groundAt(x, z), t: 0, king, w });
+    G.Snd && G.Snd.fling();
+    if (king) G.toast('🍉 둘이 힘을 합쳐 왕수박 발사~!');
+  }
+  function mlLand(m) {
+    const r = m.king ? ML.kr : ML.r; let n = 0;
+    G.scene.remove(m.o);
+    for (let i = 0; i < (m.king ? 5 : 2); i++) { const a = i * 1.26, d = i ? r * 0.5 : 0; G.FX.pop(m.x + Math.cos(a) * d, m.y + 0.8, m.z + Math.sin(a) * d, i % 2 ? 0x3fae49 : 0xff5a6e, 16, 3.4); }
+    G.FX.pop(m.x, m.y + 1, m.z, 0x3b2414, 8, 3);
+    if (Math.hypot(P.x - m.x, P.z - m.z) < 55 && G.Snd) { G.Snd.splat(); G.Snd.thud(); }
+    for (const u of units.slice()) {
+      if (u.side === me || u.mg || Math.hypot(u.x - m.x, u.z - m.z) > r) continue;
+      n++;
+      if (coop && !host) continue; // 방장이 계산해요
+      if (!(u.stun > 0) && !(u.calm > 0)) u.stun = u.T.big || u.king ? ML.big : ML.stun;
+      hurt(u, 6 + 2 * S[m.w].lv.weapon, m.w);
+    }
+    if (m.w === myW) G.toastOnce('mlhit', n ? '🍉 철퍼덕! 적 ' + n + '명이 수박을 뒤집어쓰고 얼떨떨~' : '🍉 철퍼덕! 아무도 없었어요. 고개를 들면 멀리, 숙이면 가까이 가요', 1);
+  }
+  function melonTick(dt, time) {
+    if (pvp || !mlG) return;
+    if (mlCd > 0) mlCd = Math.max(0, mlCd - dt);
+    if (mlArm > 0) mlArm = Math.max(0, mlArm - dt);
+    const near = mlNear() && !ended, aim = near && mlLoad && !(G.ui && G.ui.isCity && G.ui.isCity());
+    mlG.arm.rotation.x = mlArm > 0.3 ? -0.55 + (0.5 - mlArm) / 0.2 * 2.1 : mlArm > 0 ? 1.55 - (0.3 - mlArm) / 0.3 * 2.1 : -0.55;
+    mlG.mel.visible = !!mlLoad;
+    const want = near ? P.yaw + Math.PI : Math.atan2(dirOf(me), 0); mlG.g.rotation.y += wrap(want - mlG.g.rotation.y) * Math.min(1, dt * 6);
+    mlG.ring.visible = mlG.wall.visible = mlG.tip.visible = !!aim;
+    if (aim) { const s = mlSpot(), r = (mlKing() ? ML.kr : ML.r) * (1 + Math.sin(time * 6) * 0.04); mlG.ring.position.set(s.x, groundAt(s.x, s.z) + 0.15, s.z); mlG.ring.scale.set(r, r, 1); const gy = groundAt(s.x, s.z), c = mlCd > 0 ? 0xffffff : 0xff5a6e; mlG.wall.position.set(s.x, gy + 0.75, s.z); mlG.wall.scale.set(r, 1, r); mlG.tip.position.set(s.x, gy + 4.6 + Math.abs(Math.sin(time * 5)) * 0.8, s.z); for (const m of [mlG.ring, mlG.wall, mlG.tip]) m.material.color.setHex(c); }
+    for (let i = mlFly.length - 1; i >= 0; i--) {
+      const m = mlFly[i]; m.t += dt / ML.fly; const t = Math.min(1, m.t);
+      m.o.position.set(m.sx + (m.x - m.sx) * t, m.sy + (m.y + 0.5 - m.sy) * t + Math.sin(t * Math.PI) * 9, m.sz + (m.z - m.sz) * t); m.o.rotation.set(t * 9, t * 4, 0);
+      if (m.t >= 1) { mlFly.splice(i, 1); mlLand(m); }
+    }
+    for (const u of units) { // 수박 모자 + 빙글빙글 별
+      const on = u.stun > 0;
+      if (on && !u.mh) { u.mh = new THREE.Mesh(MELHAT, VC); u.mh.position.y = u.T.big ? 3.0 : u.king ? 1.75 : u.T.horse ? 2.35 : 1.75; if (u.T.big) u.mh.scale.setScalar(1.5); u.g.add(u.mh); }
+      if (u.mh) { u.mh.visible = on; if (on) u.mh.rotation.y = time * 5; u.body.rotation.z = on ? Math.sin(time * 9 + u.ph) * 0.16 : 0; }
+    }
+  }
+  function melonReset() { mlCd = 0; mlLoad = null; mlArm = 0; mlFly.forEach(m => G.scene.remove(m.o)); mlFly = []; }
+  function melonMsg(d) {
+    if (!coop || !mlG || !d || d.from === G.Net.me() || (d.from !== 'jh' && d.from !== 'jy') || !(d.q > mlQ)) return; mlQ = d.q;
+    const w = wOf(d.from);
+    if (d.k === 'load') { if (!mlLoad) mlLoad = { w, at: performance.now() }; if (mlNear()) G.toast('🍉 ' + G.Net.name(d.from) + '가 수박을 실었어요! 5초 안에 내가 쏘면 왕수박!'); }
+    else if (d.k === 'fire' && Number.isFinite(+d.x) && Number.isFinite(+d.z) && !ended) mlFire(Math.max(3, Math.min(W.SX - 4, +d.x)), Math.max(3, Math.min(W.SZ - 4, +d.z)), !!d.g, w);
+  }
+
   // ---------- ⛰ 깃발 언덕 (가운데) ----------
   // 언덕 둘레 6칸 안에 병사가 더 많은 편이 깃발을 차지하고 1초에 돈 +2 (연합군이면 진혁이·진율이 지갑 둘 다)
   // 병사는 [언덕] 명령을 받으면 언덕 위로 가서 지켜요. 같으면 아무도 못 가져요(하얀 깃발)
@@ -816,6 +919,11 @@
 
   function stepUnit(u, dt) {
     if (u.mg) return; // 합체 중 (mergeTick 이 움직여요)
+    if (u.calm > 0) u.calm -= dt;
+    if (u.stun > 0) { // 🍉 얼떨떨~ 잠깐 멈춰요
+      u.stun -= dt; if (u.stun <= 0) u.calm = ML.calm;
+      u.walk = u.fight = false; u.hop = 0; u.jump = 0; u.y = groundAt(u.x, u.z); return;
+    }
     const s = S[u.w], dir = dirOf(u.side);
     u.cd -= dt;
     // 가장 가까운 적
@@ -928,16 +1036,17 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; }
+    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; melonReset(); }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
-    for (const [id, t, x, z, hp, mx, sw, w, kg] of d.u || []) {
+    for (const [id, t, x, z, hp, mx, sw, w, kg, st] of d.u || []) {
       if (!UT[t] || !S[w]) continue;
       seen.add(id);
       let u = units.find(v => v.id === id);
       if (!u) u = addUnit(sideOfW(w), t, id, x, z, w);
       if (kg && !u.king) makeKing(u);
+      u.stun = st ? 1 : 0;
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
     const mgd = new Set(Array.isArray(d.mg) ? d.mg : []); // 합쳐진 병사는 쓰러지지 않고 쏙 사라져요
@@ -1016,7 +1125,7 @@
       G.Net.pub('coop/st/' + G.Net.me(), {
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
-        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : 0]),
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : 0, u.stun > 0 ? 1 : 0]),
         mg: gone.map(a => a[0]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
         tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
@@ -1043,6 +1152,7 @@
     towerTick(dt, !ended && (host || !coop));
     if (merging.length || gone.length) mergeTick(dt);
     hillTick(dt, time);
+    melonTick(dt, time);
     crateTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {

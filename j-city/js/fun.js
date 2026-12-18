@@ -668,11 +668,11 @@
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
   // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
-  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint]) if (m && m.owns(v)) return m; return null; };
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint, G.Mugung, G.Sponge]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;
-    if ((G.Tug && G.Tug.busy()) || (G.Piggy && G.Piggy.busy())) return true; // 줄다리기·업힌 동안엔 다른 걸 안 써요
+    if ((G.Tug && G.Tug.busy()) || (G.Yard && G.Yard.busy()) || (G.Piggy && G.Piggy.busy())) return true; // 줄다리기·업힌 동안엔 다른 걸 안 써요
     const v = W.get(t.x, t.y, t.z);
     if (W.isDoor(v)) { toggleDoor(t); return true; }
     if (v === B.BELL) { ringBell(t); return true; }
@@ -694,7 +694,7 @@
   function useTick(dt, o) {
     bellCd = Math.max(0, bellCd - dt);
     const b = $('bUse'); if (!b) return;
-    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding()) || (G.Cannon && G.Cannon.busy()) || (G.Camp && G.Camp.busy()) || (G.Stall && G.Stall.busy()) || (G.Tug && G.Tug.busy()) || (G.Piggy && G.Piggy.busy())) { b.hidden = true; return; }
+    if (mode === 'war' || o.cityView || fish || !$('ctx').hidden || (G.Zip && G.Zip.riding()) || (G.Cannon && G.Cannon.busy()) || (G.Camp && G.Camp.busy()) || (G.Stall && G.Stall.busy()) || (G.Tug && G.Tug.busy()) || (G.Yard && G.Yard.busy()) || (G.Piggy && G.Piggy.busy())) { b.hidden = true; return; }
     useT -= dt;
     if (useT <= 0) {
       useT = 0.15; useHit = null;

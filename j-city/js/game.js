@@ -11,7 +11,7 @@
   G.inf = () => mode !== 'kingdom';
 
   // ---------- 저장 불러오기 ----------
-  const inv = G.inv = new Array(112).fill(0); // 블록 번호 0~111 (🧗 짚라인 기둥 76 · 🛋 가구 79~82 · 🍋 가판대 83)
+  const inv = G.inv = new Array(128).fill(0); // 블록 번호 0~127 (🧗 짚라인 기둥 76 · 🛋 가구 79~82 · 🍋 가판대 83)
   const START = { [B.PLANK]: 30, [B.BRICK]: 20, [B.LOG]: 12, [B.STONE]: 10, [B.ROAD]: 20 };
   // 누구인지(진혁이 jh: 서쪽 마을 / 진율이 jy: 동쪽 마을)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -60,6 +60,9 @@
     G.Tug && G.Tug.init(w, m);
     G.Piggy && G.Piggy.init(w, m);
     G.Paint && G.Paint.init(w, m);
+    G.Mugung && G.Mugung.init(w, m);
+    G.Sponge && G.Sponge.init(w, m);
+    G.Rescue && G.Rescue.init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -370,6 +373,7 @@
   };
   const guard = (x, y, z) => { const w = G.isProtected(x, y, z); if (w) G.toastOnce('guard', G.Net.name(w) + '가 만든 거라 부술 수 없어요', 1.5); return !!w; };
   function dig() {
+    if (G.Yard && G.Yard.busy()) return; // 🐻·🧽 노는 동안엔 마당을 안 부숴요
     cam.getWorldDirection(dir);
     if (mode === 'war') { G.War.playerAttack(P.eye(), dir); return; }
     if (isK() && M.playerAttack(P.eye(), dir)) return;
@@ -393,6 +397,7 @@
     inv[ik(b)]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
   function place() {
+    if (G.Yard && G.Yard.busy()) return;
     if (build) {
       if (!fpGhost) { G.toast('땅을 바라봐요'); return; }
       if (build.demolish) demolishAction(fpGhost.b); else tryBuild(build.type, fpGhost.x0, fpGhost.z0);
@@ -499,7 +504,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -743,6 +748,8 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
@@ -907,10 +914,16 @@
     if (sv) { const t = ti.top ? (ti.shootCd > 0 ? '🏹 장전 중…' : '🏹 쏘기') : '🏹 탑에 올라가기'; if (sb.textContent !== t) sb.textContent = t; sb.classList.toggle('wait', ti.top && ti.shootCd > 0); }
     // ✨ 병사 합체: 검병 5명이 모였을 때만 나타나요
     $('warMerge').hidden = cityView || !WR.mergeInfo().ok;
+    // 🍉 수박 투석기: 가까이 갔을 때만 (싣기 → 발사)
+    const mi = WR.melonInfo(), mb = $('warMelon');
+    mb.hidden = cityView || !mi.near;
+    if (!mb.hidden) { const t = !mi.load ? '🍉 싣기' : mi.cd > 0 ? '🍉 ' + Math.ceil(mi.cd) + '초' : mi.king ? '🍉 왕수박 발사!' : '🍉 발사!'; if (mb.textContent !== t) mb.textContent = t; mb.classList.toggle('wait', mi.load && mi.cd > 0); mb.classList.toggle('king', !!mi.king && mi.cd <= 0); }
   };
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
   $('warTower').addEventListener('click', e => { e.stopPropagation(); WR.tower(); G.warHud(); });
+  $('warMelon').addEventListener('pointerdown', e => e.stopPropagation());
+  $('warMelon').addEventListener('click', e => { e.stopPropagation(); WR.melon(); G.warHud(); });
   $('warMerge').addEventListener('pointerdown', e => e.stopPropagation());
   $('warMerge').addEventListener('click', e => { e.stopPropagation(); WR.merge(); G.warHud(); });
   $('warShoot').addEventListener('pointerdown', e => e.stopPropagation());
@@ -924,7 +937,7 @@
   $('warAgain').addEventListener('click', () => { WR.restart(); $('warEnd').hidden = true; });
 
   // 새 놀이(fun.js)가 쓰는 것들
-  G.ui = { renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who, stopBuild: () => setBuild(null), target: () => target() };
+  G.ui = { syncMove, renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who, stopBuild: () => setBuild(null), target: () => target() };
 
   // ---------- 채팅 ----------
   const QUICK = ['안녕!', '이리 와!', '도와줘!', '최고야!', '같이 짓자', '공격해!', '후퇴!', 'ㅋㅋㅋ', '고마워', '잘 자'];

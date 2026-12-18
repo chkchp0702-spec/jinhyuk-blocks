@@ -212,6 +212,11 @@
     if (!m.length) m.push('안녕하세요!', '오늘도 힘내요!');
     return m[Math.random() * m.length | 0];
   }
+  // 🚒 주민들이 한마디씩 (꼬마 소방대 고마워요)
+  C.say = function (list) {
+    walkers.filter(w => w.g.visible).sort((a, b) => Math.hypot(a.x - G.P.x, a.z - G.P.z) - Math.hypot(b.x - G.P.x, b.z - G.P.z)).slice(0, list.length)
+      .forEach((w, i) => { const sp = bubbleSprite(list[i]); sp.position.y = 2.5; w.g.add(sp); bubbles.push({ sp, w, t: 5 }); });
+  };
   function updateBubbles(dt) {
     bubT -= dt;
     if (bubT <= 0) {

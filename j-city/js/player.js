@@ -97,7 +97,7 @@
     let fx = -s * inp.f + c * inp.r, fz = -c * inp.f - s * inp.r;
     const len = Math.hypot(fx, fz);
     if (len > 1) { fx /= len; fz /= len; }
-    const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1) * (P.fly ? 1 : P.speedMul || 1); // 🍤 번개 다리
+    const sp = SPEED * (P.fly ? 1.6 : inWater ? 0.6 : 1) * (P.crouch && !P.fly ? 0.45 : 1) * (P.fly ? 1 : (P.speedMul || 1) * (P.slow || 1)); // 🍤 번개 다리
     let vx = fx * sp, vz = fz * sp;
     // 얼음: 숙이면 바로 멈추고, 아니면 쭈욱 미끄러져요 (손을 떼도 천천히 멈춰요)
     const onIce = P.ground && !P.fly && !inWater && onBlock(W.B.ICE);

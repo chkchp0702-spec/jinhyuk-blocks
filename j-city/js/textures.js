@@ -333,6 +333,26 @@ window.G = window.G || {};
   // 캔버스: 하양은 천 결이 살짝, 물감은 반짝 얼룩이 있는 젖은 물감
   G.COLOR_HEX.forEach((c, i) => T(87 + i, p => each((x, y) => p(x, y, i ? c : 0xfbf8f0, i ? ((x * 5 + y * 3) % 13 === 0 ? .16 : (rnd() - .5) * .07) : ((x + y) % 2 ? -.025 : 0)))));
 
+  // ===== 12/18 저녁: 🐻 무궁화 시작 블록(97 곰 얼굴 · 98 무궁화 꽃) · 🧽 스펀지 벽 시작 블록(99 벽과 구멍 · 100 스펀지) =====
+  T(97, p => each((x, y) => {
+    const ear = Math.hypot(x - 3.5, y - 3.5) < 2.4 || Math.hypot(x - 11.5, y - 3.5) < 2.4, face = Math.hypot(x - 7.5, y - 8.5) < 5.6;
+    if (!ear && !face) { p(x, y, 0x8ed36a, (rnd() - .5) * .08); return; }
+    if ((x === 5 || x === 10) && (y === 7 || y === 8)) { p(x, y, 0x3b2414, 0); return; }
+    if (Math.hypot(x - 7.5, y - 11) < 2.4) { p(x, y, y === 10 && x > 6 && x < 9 ? 0x3b2414 : 0xf6dcb0, 0); return; }
+    p(x, y, 0xb9793f, (rnd() - .5) * .06);
+  }));
+  T(98, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), pet = 4.1 + Math.cos(a * 5 + 1.57) * 1.1;
+    p(x, y, d < 1.2 ? 0xffd84a : d < 2.4 ? 0xd0336e : d < pet ? 0xff9fc6 : 0xe9f6df, (rnd() - .5) * .04);
+  }));
+  T(99, p => each((x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) { p(x, y, 0x3f9be8, 0); return; }
+    const hole = x >= 6 && x <= 9 && y >= 5, rim = x >= 5 && x <= 10 && y >= 4;
+    p(x, y, hole ? 0xbfe9ff : rim ? 0x46c466 : (x * 7 + y * 5) % 11 === 0 ? 0xe0a820 : 0xffd84a, 0);
+  }));
+  T(100, p => each((x, y) => p(x, y, (x * 7 + y * 5) % 11 === 0 || (x * 3 + y * 11) % 17 === 0 ? 0xe0a820 : 0xffd84a, (rnd() - .5) * .05)));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
