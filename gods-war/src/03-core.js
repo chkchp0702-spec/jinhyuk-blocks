@@ -186,8 +186,12 @@ function plazaTex(i){ const S=HIGH()?1024:512, k=S/1024, c=document.createElemen
       if(rnd3()<ch*.6){ const rr2=r+rnd3()*1.4; for(let q=0;q<3+((rnd3()*4)|0);q++){ const aa=a0+(rnd3()-.5)*.006*(30/r), rq=(rr2+(rnd3()-.5)*.3)*PX; x.fillStyle=MC[(rnd3()*3)|0]; x.globalAlpha=.6+rnd3()*.35; x.beginPath(); x.arc(C+Math.cos(aa)*rq,C+Math.sin(aa)*rq,(.1+rnd3()*.12)*PX,0,7); x.fill(); } } }
     x.globalAlpha=1; }catch(e){ x.globalAlpha=1; }
   const t=new THREE.CanvasTexture(c); t.anisotropy=4; t.encoding=THREE.sRGBEncoding; return t; }
-(function ground(){
-  REALMS.forEach((R,i)=>{ for(let k=0;k<2;k++){ const rg=REGIONS[i*3+1+k]; const p=new THREE.Mesh(new THREE.CircleGeometry(rg.r*.6,40),mat({color:R.ground2,roughness:1,transparent:true,opacity:.45})); p.rotation.x=-Math.PI/2; p.position.set(rg.x,.04,rg.z); scene.add(p); }
+/* 들판 가운데 둥근 땅: 칼로 자른 듯한 동그라미 테두리 대신 울퉁불퉁 번지는 가장자리(그림 한 장을 8곳이 같이 씀) */
+function patchAlphaTex(){ const S=128, c=document.createElement("canvas"); c.width=c.height=S; const x=c.getContext("2d"), im=x.createImageData(S,S);
+  for(let j=0;j<S;j++) for(let i=0;i<S;i++){ const dx=(i+.5)/S*2-1, dy=(j+.5)/S*2-1, r=Math.hypot(dx,dy); const e=r+(NOISE(i*1.1+40,j*1.1+9)-.5)*.42; const v=255*(1-smooth(.42,.86,e))*(1-smooth(.86,.98,r)); const k=(j*S+i)*4; im.data[k]=im.data[k+1]=im.data[k+2]=v; im.data[k+3]=255; }
+  x.putImageData(im,0,0); return new THREE.CanvasTexture(c); }
+(function ground(){ const pa=patchAlphaTex();
+  REALMS.forEach((R,i)=>{ for(let k=0;k<2;k++){ const rg=REGIONS[i*3+1+k]; const p=new THREE.Mesh(new THREE.CircleGeometry(rg.r*.6,40),mat({color:R.ground2,roughness:1,transparent:true,opacity:.6,alphaMap:pa,depthWrite:false})); p.rotation.x=-Math.PI/2; p.position.set(rg.x,.04,rg.z); scene.add(p); }
     const cap=REGIONS[i*3]; const pl=new THREE.Mesh(new THREE.CircleGeometry(30,48),(function(){ try{ return mat({map:plazaTex(i),roughness:.85}); }catch(e){ return mat({color:[0xf3ead2,0x9aa7b5,0xd8a060,0xece8dc][i],roughness:.9}); } })()); pl.rotation.x=-Math.PI/2; pl.position.set(cap.x,.05,cap.z); pl.receiveShadow=HIGH(); scene.add(pl);
     const ring=new THREE.Mesh(new THREE.RingGeometry(30,32,48),mat({color:0xffffff,roughness:.6})); ring.rotation.x=-Math.PI/2; ring.position.set(cap.x,.06,cap.z); scene.add(ring); });
   const c2=new THREE.Mesh(new THREE.RingGeometry(20,23,48),glowMat(0xb08cff,.5)); c2.rotation.x=-Math.PI/2; c2.position.y=.08; scene.add(c2);

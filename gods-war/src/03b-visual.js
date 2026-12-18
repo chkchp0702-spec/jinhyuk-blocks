@@ -13,7 +13,11 @@ function hitTint(obj,k,col){ if(!obj) return; k=Math.max(0,Math.min(1,k||0)); co
 
 /* ---- 풀·꽃·눈덩이: 인스턴스 한 번에 그리기 ---- */
 /* v144 풀숲을 걸으면 내 몸 쪽 풀이 옆으로 눕고, 지나간 자리는 천천히 일어남(풀 셰이더에 내 위치 2개만 넘김, 그리기 그대로) */
-const GRASSP={a:{value:new THREE.Vector4(0,-999,0,0)},b:{value:new THREE.Vector4(0,-999,0,0)},g:{value:0}}; /* v273 g: 에덴 바람 물결 세기(높음만) */
+const GRASSP={a:{value:new THREE.Vector4(0,-999,0,0)},b:{value:new THREE.Vector4(0,-999,0,0)},g:{value:0},r:{value:0}}; /* v276 r: 한낮 진한 색(땅 03p richGround 와 같은 값) · v273 g: 에덴 바람 물결 세기(높음만) */
+/* v276 한낮에 허옇게 바래던 풀·꽃·돌무더기를 제 색으로 진하게(셰이더 한 줄, 낮에만) */
+function richMat(m){ if(!m||m.userData.rich||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)) return m; m.userData.rich=1; const prev=m.onBeforeCompile, key=m.customProgramCacheKey, own=Object.prototype.hasOwnProperty.call(m,"customProgramCacheKey");
+  m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); sh.uniforms.uRichV=GRASSP.r; sh.fragmentShader="uniform float uRichV;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,pow(max(diffuseColor.rgb,vec3(0.)),vec3(1.6))*1.08,uRichV);"); };
+  m.customProgramCacheKey=function(){ return (own?key.call(this):"")+"rv1"; }; return m; }
 function grassPush(dt){ { const gt=(typeof HIGH==="function"&&HIGH())?1:0; GRASSP.g.value+=(gt-GRASSP.g.value)*Math.min(1,dt*2); } const a=GRASSP.a.value, b=GRASSP.b.value; if(typeof started==="undefined"||!started||!player){ a.w=0; b.w=0; return; }
   const air=(P.y||0)>1.6||P.ride; const gy=P.gy||0; const w=air?0:1; a.w+=(w-a.w)*Math.min(1,dt*10); a.set(P.x,gy,P.z,a.w);
   const k=Math.min(1,dt*2.2); b.x+=(P.x-b.x)*k; b.z+=(P.z-b.z)*k; b.y=gy; if(Math.hypot(P.x-b.x,P.z-b.z)>8){ b.x=P.x; b.z=P.z; } b.w=a.w*Math.min(1,Math.hypot(P.x-b.x,P.z-b.z)/.6); }
@@ -23,7 +27,7 @@ function grassPush(dt){ { const gt=(typeof HIGH==="function"&&HIGH())?1:0; GRASS
     if(gust){ /* v273 에덴 바람 물결: 넓은 밝은 띠가 들판을 비스듬히 쓸고 지나감 — 띠 안의 풀은 바람 쪽으로 더 눕고 끝이 햇빛에 환해짐(셰이더만, 그리기 그대로) */
       sh.uniforms.uGust=GRASSP.g; sh.vertexShader="uniform float uGust; varying float vGust;\n"+sh.vertexShader.replace("mvPosition=modelViewMatrix*mvPosition; gl_Position","{ float _gh=max(mvPosition.y-instanceMatrix[3][1],0.); float _gs=dot(instanceMatrix[3].xz,vec2(.8,.6))*.045-uTime*.32; float _gb=pow(.5+.5*sin(_gs*6.2832),4.)*(.65+.35*sin(dot(instanceMatrix[3].xz,vec2(-.6,.8))*.03+uTime*.2)); _gb*=uGust; mvPosition.xz+=vec2(.8,.6)*_gb*_gh*.7; mvPosition.y-=_gb*_gh*.22; vGust=_gb*clamp(.35+_gh*1.4,0.,1.); }\nmvPosition=modelViewMatrix*mvPosition; gl_Position");
       sh.fragmentShader="varying float vGust;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,"+(gust==2?"diffuseColor.rgb*vec3(1.12,.8,.3)+vec3(.12,.05,0.)":gust==3?"mix(diffuseColor.rgb,vec3(.8,.88,1.),.75)*1.12":"diffuseColor.rgb*1.5+vec3(.26,.27,.1)")+",vGust);"); } }; /* v274: 인도 황금 풀=금빛 물결 · 올림푸스 풀=은빛 물결 */ material.customProgramCacheKey=()=>gust?"sway2g"+gust:"sway2"; return material; }
-  function field(geo,material,count,realmIdx,yBase,sMin,sMax,visR,clump){ const sx=(realmIdx===0||realmIdx===2)?1:-1, sz=(realmIdx>=2)?1:-1; const im=new THREE.InstancedMesh(geo,material,count); let n=0; let cx=0,cz=0,cl=0;
+  function field(geo,material,count,realmIdx,yBase,sMin,sMax,visR,clump){ const sx=(realmIdx===0||realmIdx===2)?1:-1, sz=(realmIdx>=2)?1:-1; richMat(material); const im=new THREE.InstancedMesh(geo,material,count); let n=0; let cx=0,cz=0,cl=0;
     for(let k=0;k<count*3&&n<count;k++){ let x=sx*rnd(4,WORLD_HALF-6), z=sz*rnd(4,WORLD_HALF-6);
       if(clump){ if(cl<=0){ cx=x; cz=z; cl=clump; } cl--; const a=rnd(0,6.283), r=Math.sqrt(Math.random())*3.2; x=cx+Math.cos(a)*r; z=cz+Math.sin(a)*r*.8; } /* v144 풀숲: 한 군데에 모여 난 키 큰 풀 덤불 */ if(Math.hypot(x,z)<REGIONS[12].r+4) continue; const cap=REGIONS[realmIdx*3]; if(Math.hypot(x-cap.x,z-cap.z)<33) continue; let bad=false; for(const rg of REGIONS){ if(!rg.cap&&Math.hypot(x-rg.x,z-rg.z)<9) bad=true; } if(bad) continue;
       const s=rnd(sMin,sMax); dummy.position.set(x,yBase*s+hAt(x,z),z); dummy.rotation.set(0,rnd(0,6.3),rnd(-.15,.15)); dummy.scale.set(s,s,s); dummy.updateMatrix(); im.setMatrixAt(n++,dummy.matrix); }
