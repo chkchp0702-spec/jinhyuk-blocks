@@ -42,7 +42,7 @@ const RIM=(function(){
       TINT.copy(WARM).lerp(MOON,k); try{ const R=RM(); if(R&&R.c1) TINT.lerp(new THREE.Color(R.c1),.3); }catch(e){}
       TINT.lerp(GOLD,ss*.85);
       const dy=document.body.classList.contains("dying")?.3:1;
-      U.rimCol.value.copy(TINT); U.rimStr.value=(.75+.35*k+1.1*ss)*dy; U.rimSunK.value=ss;
+      U.rimCol.value.copy(TINT); U.rimStr.value=(.5+.6*k+1.1*ss)*dy; U.rimSunK.value=ss;
       U2.rimCol.value.copy(GOLD); U2.rimStr.value=2.1*ss*dy;
       let wt=0; try{ wt=(typeof WETG!=="undefined"&&WETG.on)?WETG.wet:0; }catch(e){} if(inside) wt=0; if(RIM.forceWet!=null) wt=RIM.forceWet; WETV.value=wt;
       if(wt>.01){ try{ WSKY.value.copy(SKY.bot).lerp(SKY.top,.35).lerp(new THREE.Color(1,1,1),.25); if(WEATHER.type==="gold") WSKY.value.lerp(new THREE.Color(1,.8,.35),.6); }catch(e){} }

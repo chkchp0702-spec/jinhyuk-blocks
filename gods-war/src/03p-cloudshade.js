@@ -36,8 +36,8 @@ vec3 windBand(vec3 col,vec2 w){ if(uGW<.004) return col; vec2 wd=vec2(.8,.6); fl
   function patch(m){ if(!m||m.userData.cs||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)) return; m.userData.cs=1; const prev=m.onBeforeCompile, plz=!!(m.map&&!m.vertexColors);   /* 돌 광장 그림은 이미 제 색이라 진하게 안 함 */
     m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); Object.assign(sh.uniforms,U);
       sh.vertexShader="varying vec2 vCW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvCW=(modelMatrix*vec4(transformed,1.)).xz;");
-      sh.fragmentShader=(lite?"#define CS_LITE\n":"")+GL+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=windBand("+(plz?"diffuseColor.rgb":"richGround(diffuseColor.rgb,vCW)")+",vCW);").replace("#include <aomap_fragment>","{ float cs=cloudShade(vCW); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }\n#include <aomap_fragment>"); };
-    m.customProgramCacheKey=function(){ return "cs3"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
+      sh.fragmentShader=(lite?"#define CS_LITE\n":"")+GL+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=windBand("+(plz?"diffuseColor.rgb*mix(vec3(1.),vec3(.8,.775,.74),uRich*smoothstep(.35,.8,diffuseColor.b))":"richGround(diffuseColor.rgb,vCW)")+",vCW);").replace("#include <aomap_fragment>","{ float cs=cloudShade(vCW); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }\n#include <aomap_fragment>"); };
+    m.customProgramCacheKey=function(){ return "cs4"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
   if(on){ try{ TERRAIN.traverse(o=>{ if(o.isMesh) patch(o.material); });
       /* 수도 광장·마을 땅 원반도 같이(땅에 붙은 납작한 동그라미·고리만) */
       scene.children.forEach(o=>{ if(!o.isMesh||!o.geometry) return; const t=o.geometry.type; if((t==="CircleGeometry"||t==="RingGeometry")&&Math.abs(o.rotation.x+Math.PI/2)<.01&&o.position.y<.2) patch(o.material); }); }catch(e){} }

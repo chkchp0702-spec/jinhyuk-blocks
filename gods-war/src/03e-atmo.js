@@ -37,7 +37,7 @@ const ATMO=(function(){
       p+=rgt*off.x*(.45+y*.8); vUv=vec2(off.x>0.?1.:0.,y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader:`uniform float t,a; varying vec2 vUv; varying float vPh; void main(){ float x=1.-abs(vUv.x-.5)*2.; x=x*x*(3.-2.*x);
       float v=smoothstep(.02,.1,vUv.y)*smoothstep(1.,.35,vUv.y); float fl=.55+.45*sin(t*.5+vPh*3.);
-      float k=x*v*fl*a*.5; gl_FragColor=vec4(vec3(1.,.8,.4)*k,k); }`});
+      float k=x*v*fl*a*.3; gl_FragColor=vec4(vec3(1.,.8,.4)*k,k); }`});
   const rays=add(new THREE.Mesh(rg,rayMat));
 
   /* ---- 인도 꽃잎: 인스턴스 한 번에, 빙글빙글 ---- */

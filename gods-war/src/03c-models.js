@@ -138,15 +138,28 @@ function refreshGL(){ if(!MODELS.animsReady) return;
    같은 모델끼리 100×100 칸마다 InstancedMesh 하나로 묶어 그림(호출 10~40번). 칸은 내 위치·시야에서 먼 것은 숨김(hexTick). */
 const HEXI={list:[],t:0,x:1e9,z:1e9};
 /* v55: 나무가 바람에 살랑살랑 — 꼭대기일수록 크게 휘고 가끔 돌풍(정점 셰이더, 높음 그래픽만, 그리기 호출 그대로) */
-const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
+/* v278 나무마다 조금씩 다른 초록(연두·짙은 초록·푸른 초록) + 밑동 쪽 그늘·꼭대기 햇볕 + 잎 얼룩 — 초록 잎만, 나무 기둥 색은 그대로 */
+function treeTone(sh){
+  sh.vertexShader="varying vec4 vTT;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+#ifdef USE_INSTANCING
+{ vec2 _o=instanceMatrix[3].xz; vTT=vec4(fract(sin(dot(_o,vec2(12.99,78.23)))*43758.5),fract(sin(dot(_o,vec2(39.35,11.14)))*24634.6),position.y,0.); vec3 _w=(instanceMatrix*vec4(position,1.)).xyz; vTT.w=sin(_w.x*1.7+_w.y*.9)*sin(_w.z*1.9-_w.y*1.3); }
+#else
+vTT=vec4(.5,.5,position.y,0.);
+#endif`);
+  sh.fragmentShader="varying vec4 vTT;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+{ vec3 _c=diffuseColor.rgb; float _g=smoothstep(.0,.06,_c.g-max(_c.r,_c.b*.9));
+  float _k=fract(vTT.x+vTT.w*.13); vec3 _a=_k<.4?mix(vec3(.10,.62,.30),vec3(.22,.80,.20),_k/.4):_k<.75?mix(vec3(.22,.80,.20),vec3(.50,.95,.14),(_k-.4)/.35):mix(vec3(.04,.44,.30),vec3(.10,.62,.30),(_k-.75)/.25);
+  float _h=smoothstep(.1,1.15,vTT.z); vec3 _t=_a*_c.g*mix(.9,1.2,vTT.y)*mix(.5,1.25,_h)*(1.+.14*vTT.w); _t.r+=_h*.12*_c.g; _t=mix(_c,_t,.85)*mix(1.55,1.,uVivid);   /* 밤엔 너무 까매지지 않게 */
+  diffuseColor.rgb=mix(_c,_t,_g); }`); }
+const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; treeTone(sh); sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
 { float _h=max(mvPosition.y-instanceMatrix[3].y,0.); float _ph=instanceMatrix[3].x*.11+instanceMatrix[3].z*.07; float _g=.55+.45*sin(uTime*.37+_ph*.3); float _w=(sin(uTime*1.25+_ph)*.75+sin(uTime*2.7+_ph*1.7)*.25)*_g; float _b=.008*_h*_h; mvPosition.x+=_w*_b+_g*_b*.35; mvPosition.z+=cos(uTime*1.05+_ph*1.3)*_b*.45*_g; }
 #endif
 mvPosition=modelViewMatrix*mvPosition;
-gl_Position=projectionMatrix*mvPosition;`); }; c.customProgramCacheKey=()=>"tsway"; TSWAY.set(m,c); return c; }
+gl_Position=projectionMatrix*mvPosition;`); }; c.customProgramCacheKey=()=>pk+"tsway2"; TSWAY.set(m,c); return c; }
 /* v119 수도 깃발 천이 바람에 펄럭임(정점 셰이더 — 깃대 쪽은 그대로, 끝으로 갈수록 크게 물결). 그리기 호출 그대로 */
-const FWAVE=new Map(); function flagWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=FWAVE.get(m); if(c) return c; c=m.clone(); c.side=THREE.DoubleSide; c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+const FWAVE=new Map(); function flagWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=FWAVE.get(m); if(c) return c; c=m.clone(); c.side=THREE.DoubleSide; const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 { float _d=clamp((-transformed.z-.022)/.22,0.,1.); float _y=clamp((transformed.y-.12)/.15,0.,1.);
 #ifdef USE_INSTANCING
 float _ph=instanceMatrix[3].x*.23+instanceMatrix[3].z*.17;
@@ -156,9 +169,9 @@ float _ph=0.;
 float _gust=.75+.25*sin(uTime*.6+_ph);
 float _wv=sin(uTime*4.6-_d*7.5+_ph)*.7+sin(uTime*7.3-_d*11.+_ph*1.9)*.3;
 transformed.x+=_wv*_d*.032*_gust*step(.001,_y+_d);
-transformed.y+=(cos(uTime*4.6-_d*7.5+_ph)*.006-.012*_d*(1.-_gust))*_d; }`); }; c.customProgramCacheKey=()=>"fwave"; FWAVE.set(m,c); return c; }
+transformed.y+=(cos(uTime*4.6-_d*7.5+_ph)*.006-.012*_d*(1.-_gust))*_d; }`); }; c.customProgramCacheKey=()=>pk+"fwave"; FWAVE.set(m,c); return c; }
 /* v187 천막 지붕 천이 바람에 살랑 — 가장자리가 오르내리며 물결(정점 셰이더 — 기둥·꼭대기는 그대로). 그리기 호출 그대로 */
-const TWAVE=new Map(); function tentWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=TWAVE.get(m); if(c) return c; c=m.clone(); c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+const TWAVE=new Map(); function tentWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=TWAVE.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 { float _w=smoothstep(.30,.335,transformed.y)*clamp((.516-transformed.y)/.19,0.,1.); vec2 _r=transformed.xz;
 #ifdef USE_INSTANCING
 float _ph=instanceMatrix[3].x*.19+instanceMatrix[3].z*.13;
@@ -168,7 +181,7 @@ float _ph=0.;
 float _gust=.6+.4*sin(uTime*.55+_ph); float _a=atan(_r.y,_r.x);
 float _wv=sin(uTime*3.4-_a*2.+_ph)*.65+sin(uTime*5.9+_a*3.+_ph*1.7)*.35;
 transformed.y+=_wv*_w*.016*_gust;
-transformed.x+=_w*(.006+.005*sin(uTime*1.3+_ph))*_gust; }`); }; c.customProgramCacheKey=()=>"twave"; TWAVE.set(m,c); return c; }
+transformed.x+=_w*(.006+.005*sin(uTime*1.3+_ph))*_gust; }`); }; c.customProgramCacheKey=()=>pk+"twave"; TWAVE.set(m,c); return c; }
 function onHexReady(){ try{ PLACED.forEach(p=>{ if(p.obj){ scene.remove(p.obj); p.obj=null; } }); HEXI.list.forEach(im=>scene.remove(im)); HEXI.list=[];
   const groups={}; const CH=100; const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _s=new THREE.Vector3(), _p=new THREE.Vector3(), _e=new THREE.Euler();
   PLACED.forEach(p=>{ const h=hexPick(p); if(!h) return; const src=MODELS.hex[h.name]; if(!src) return; src.updateMatrixWorld(true); const cx=Math.floor(p.x/CH), cz=Math.floor(p.z/CH); let mi=0;

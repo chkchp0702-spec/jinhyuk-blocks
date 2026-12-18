@@ -1016,7 +1016,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v277";
+const VER="v278";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1692,6 +1692,31 @@ const GRADE=(function(){
 })();
 </script>
 <script>
+/* ================= v278 한낮에도 또렷한 색 — 캐릭터·괴물·무기·건물·나무 =================
+   낮 햇빛이 세서 살결·하얀 옷·건물 벽이 허옇게 날아가던 것 → 재질 색을 낮에만 조금 진하게(밤·실내는 그대로).
+   모델을 받을 때 원본 재질에 한 번만 붙이고, 재질을 복사해 쓰는 곳(장비 색·번쩍·꿈결 등)에도 따라가게 함.
+   나무는 여기에 더해 그루마다 다른 초록 + 밑은 그늘지고 꼭대기는 햇볕. 그리기 호출·폴리곤·빛 개수 그대로. */
+const VIVID_GL=`
+{ vec3 _v=max(diffuseColor.rgb,vec3(0.)); float _vk=smoothstep(.1,.6,dot(_v,vec3(.3,.59,.11)));   /* 밝은 색만 — 어두운 살결·머리카락은 그대로 */
+  _v=pow(_v,vec3(1.+.4*_vk))*(1.-.06*_vk); float _vl=dot(_v,vec3(.3,.59,.11)); _v=max(mix(vec3(_vl),_v,1.+.15*_vk),vec3(0.));
+  float _vw=smoothstep(.45,.9,min(_v.r,min(_v.g,_v.b))); _v*=mix(vec3(1.),vec3(.8,.775,.74),_vw);   /* 새하얀 돌·옷: 빛에 안 날아가게 한 단계 낮춤 */
+  diffuseColor.rgb=mix(diffuseColor.rgb,_v,uVivid); }`;
+function vividMat(m){ if(!m||m._viv||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)) return m; m._viv=1;
+  const own=Object.prototype.hasOwnProperty.call(m,"onBeforeCompile"), prev=own?m.onBeforeCompile:null, pk=Object.prototype.hasOwnProperty.call(m,"customProgramCacheKey")?m.customProgramCacheKey:null;
+  const hook=function(sh,r){ if(prev) prev.call(this,sh,r); if(m.userData.rich) return; sh.uniforms.uVivid=GRASSP.r;
+    sh.fragmentShader="uniform float uVivid;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>"+VIVID_GL); };
+  m.onBeforeCompile=hook;
+  m.customProgramCacheKey=function(){ if(m.onBeforeCompile!==hook) return m.onBeforeCompile.toString(); return (pk?pk.call(m):prev?prev.toString():"")+(m.userData.rich?"|viv0":"|viv1"); }; return m; }
+function vividize(root){ if(root) root.traverse(o=>{ if(!o.isMesh||!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(vividMat); }); return root; }
+/* 재질을 복사하면 three.js 가 셰이더 손질을 잃어버리므로 다시 붙여 줌 */
+(function(){ [THREE.MeshLambertMaterial,THREE.MeshStandardMaterial].forEach(K=>{ const c=K.prototype.copy; K.prototype.copy=function(s){ const r=c.call(this,s); if(s&&s._viv) vividMat(this); return r; }; }); })();
+{ const _lz=lambertize; lambertize=function(root){ const r=_lz(root); try{ vividize(root); }catch(e){} return r; }; }
+/* 코드로 만든 소품(제단·기둥·석상·신전…)도 같은 색 손질: 이미 만든 것 + 앞으로 만들 것. 땅·풀은 자기 색 손질이 따로 있어 뺌 */
+try{ const T=new Set(); TERRAIN.traverse(o=>T.add(o)); scene.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||T.has(o)||!o.material||Array.isArray(o.material)||o.material.vertexColors||o.material.userData.cs) return;
+  const t=o.geometry&&o.geometry.type; if((t==="CircleGeometry"||t==="RingGeometry")&&o.position.y<.2) return; vividMat(o.material); }); }catch(e){ console.warn(e); }
+{ const _m=mat; mat=function(o){ return vividMat(_m(o)); }; }
+</script>
+<script>
 /* ================= 진짜 3D 모델 (KayKit 2.0 모듈식 캐릭터 · CC0 · GitHub) =================
    - 모든 캐릭터가 같은 뼈대(Rig_Medium)를 써서 얼굴·옷·모자·망토·무기를 섞어 조립할 수 있음
    - 동작은 공용 애니메이션 라이브러리(anim_*.glb)를 어떤 캐릭터에나 적용
@@ -1831,15 +1856,28 @@ function refreshGL(){ if(!MODELS.animsReady) return;
    같은 모델끼리 100×100 칸마다 InstancedMesh 하나로 묶어 그림(호출 10~40번). 칸은 내 위치·시야에서 먼 것은 숨김(hexTick). */
 const HEXI={list:[],t:0,x:1e9,z:1e9};
 /* v55: 나무가 바람에 살랑살랑 — 꼭대기일수록 크게 휘고 가끔 돌풍(정점 셰이더, 높음 그래픽만, 그리기 호출 그대로) */
-const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
+/* v278 나무마다 조금씩 다른 초록(연두·짙은 초록·푸른 초록) + 밑동 쪽 그늘·꼭대기 햇볕 + 잎 얼룩 — 초록 잎만, 나무 기둥 색은 그대로 */
+function treeTone(sh){
+  sh.vertexShader="varying vec4 vTT;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+#ifdef USE_INSTANCING
+{ vec2 _o=instanceMatrix[3].xz; vTT=vec4(fract(sin(dot(_o,vec2(12.99,78.23)))*43758.5),fract(sin(dot(_o,vec2(39.35,11.14)))*24634.6),position.y,0.); vec3 _w=(instanceMatrix*vec4(position,1.)).xyz; vTT.w=sin(_w.x*1.7+_w.y*.9)*sin(_w.z*1.9-_w.y*1.3); }
+#else
+vTT=vec4(.5,.5,position.y,0.);
+#endif`);
+  sh.fragmentShader="varying vec4 vTT;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+{ vec3 _c=diffuseColor.rgb; float _g=smoothstep(.0,.06,_c.g-max(_c.r,_c.b*.9));
+  float _k=fract(vTT.x+vTT.w*.13); vec3 _a=_k<.4?mix(vec3(.10,.62,.30),vec3(.22,.80,.20),_k/.4):_k<.75?mix(vec3(.22,.80,.20),vec3(.50,.95,.14),(_k-.4)/.35):mix(vec3(.04,.44,.30),vec3(.10,.62,.30),(_k-.75)/.25);
+  float _h=smoothstep(.1,1.15,vTT.z); vec3 _t=_a*_c.g*mix(.9,1.2,vTT.y)*mix(.5,1.25,_h)*(1.+.14*vTT.w); _t.r+=_h*.12*_c.g; _t=mix(_c,_t,.85)*mix(1.55,1.,uVivid);   /* 밤엔 너무 까매지지 않게 */
+  diffuseColor.rgb=mix(_c,_t,_g); }`); }
+const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; treeTone(sh); sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
 { float _h=max(mvPosition.y-instanceMatrix[3].y,0.); float _ph=instanceMatrix[3].x*.11+instanceMatrix[3].z*.07; float _g=.55+.45*sin(uTime*.37+_ph*.3); float _w=(sin(uTime*1.25+_ph)*.75+sin(uTime*2.7+_ph*1.7)*.25)*_g; float _b=.008*_h*_h; mvPosition.x+=_w*_b+_g*_b*.35; mvPosition.z+=cos(uTime*1.05+_ph*1.3)*_b*.45*_g; }
 #endif
 mvPosition=modelViewMatrix*mvPosition;
-gl_Position=projectionMatrix*mvPosition;`); }; c.customProgramCacheKey=()=>"tsway"; TSWAY.set(m,c); return c; }
+gl_Position=projectionMatrix*mvPosition;`); }; c.customProgramCacheKey=()=>pk+"tsway2"; TSWAY.set(m,c); return c; }
 /* v119 수도 깃발 천이 바람에 펄럭임(정점 셰이더 — 깃대 쪽은 그대로, 끝으로 갈수록 크게 물결). 그리기 호출 그대로 */
-const FWAVE=new Map(); function flagWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=FWAVE.get(m); if(c) return c; c=m.clone(); c.side=THREE.DoubleSide; c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+const FWAVE=new Map(); function flagWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=FWAVE.get(m); if(c) return c; c=m.clone(); c.side=THREE.DoubleSide; const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 { float _d=clamp((-transformed.z-.022)/.22,0.,1.); float _y=clamp((transformed.y-.12)/.15,0.,1.);
 #ifdef USE_INSTANCING
 float _ph=instanceMatrix[3].x*.23+instanceMatrix[3].z*.17;
@@ -1849,9 +1887,9 @@ float _ph=0.;
 float _gust=.75+.25*sin(uTime*.6+_ph);
 float _wv=sin(uTime*4.6-_d*7.5+_ph)*.7+sin(uTime*7.3-_d*11.+_ph*1.9)*.3;
 transformed.x+=_wv*_d*.032*_gust*step(.001,_y+_d);
-transformed.y+=(cos(uTime*4.6-_d*7.5+_ph)*.006-.012*_d*(1.-_gust))*_d; }`); }; c.customProgramCacheKey=()=>"fwave"; FWAVE.set(m,c); return c; }
+transformed.y+=(cos(uTime*4.6-_d*7.5+_ph)*.006-.012*_d*(1.-_gust))*_d; }`); }; c.customProgramCacheKey=()=>pk+"fwave"; FWAVE.set(m,c); return c; }
 /* v187 천막 지붕 천이 바람에 살랑 — 가장자리가 오르내리며 물결(정점 셰이더 — 기둥·꼭대기는 그대로). 그리기 호출 그대로 */
-const TWAVE=new Map(); function tentWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=TWAVE.get(m); if(c) return c; c=m.clone(); c.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+const TWAVE=new Map(); function tentWaveMat(m){ if(!m||Array.isArray(m)) return m; let c=TWAVE.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
 { float _w=smoothstep(.30,.335,transformed.y)*clamp((.516-transformed.y)/.19,0.,1.); vec2 _r=transformed.xz;
 #ifdef USE_INSTANCING
 float _ph=instanceMatrix[3].x*.19+instanceMatrix[3].z*.13;
@@ -1861,7 +1899,7 @@ float _ph=0.;
 float _gust=.6+.4*sin(uTime*.55+_ph); float _a=atan(_r.y,_r.x);
 float _wv=sin(uTime*3.4-_a*2.+_ph)*.65+sin(uTime*5.9+_a*3.+_ph*1.7)*.35;
 transformed.y+=_wv*_w*.016*_gust;
-transformed.x+=_w*(.006+.005*sin(uTime*1.3+_ph))*_gust; }`); }; c.customProgramCacheKey=()=>"twave"; TWAVE.set(m,c); return c; }
+transformed.x+=_w*(.006+.005*sin(uTime*1.3+_ph))*_gust; }`); }; c.customProgramCacheKey=()=>pk+"twave"; TWAVE.set(m,c); return c; }
 function onHexReady(){ try{ PLACED.forEach(p=>{ if(p.obj){ scene.remove(p.obj); p.obj=null; } }); HEXI.list.forEach(im=>scene.remove(im)); HEXI.list=[];
   const groups={}; const CH=100; const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _s=new THREE.Vector3(), _p=new THREE.Vector3(), _e=new THREE.Euler();
   PLACED.forEach(p=>{ const h=hexPick(p); if(!h) return; const src=MODELS.hex[h.name]; if(!src) return; src.updateMatrixWorld(true); const cx=Math.floor(p.x/CH), cz=Math.floor(p.z/CH); let mi=0;
@@ -2026,7 +2064,7 @@ const ATMO=(function(){
       p+=rgt*off.x*(.45+y*.8); vUv=vec2(off.x>0.?1.:0.,y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader:`uniform float t,a; varying vec2 vUv; varying float vPh; void main(){ float x=1.-abs(vUv.x-.5)*2.; x=x*x*(3.-2.*x);
       float v=smoothstep(.02,.1,vUv.y)*smoothstep(1.,.35,vUv.y); float fl=.55+.45*sin(t*.5+vPh*3.);
-      float k=x*v*fl*a*.5; gl_FragColor=vec4(vec3(1.,.8,.4)*k,k); }`});
+      float k=x*v*fl*a*.3; gl_FragColor=vec4(vec3(1.,.8,.4)*k,k); }`});
   const rays=add(new THREE.Mesh(rg,rayMat));
 
   /* ---- 인도 꽃잎: 인스턴스 한 번에, 빙글빙글 ---- */
@@ -3064,8 +3102,8 @@ vec3 windBand(vec3 col,vec2 w){ if(uGW<.004) return col; vec2 wd=vec2(.8,.6); fl
   function patch(m){ if(!m||m.userData.cs||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)) return; m.userData.cs=1; const prev=m.onBeforeCompile, plz=!!(m.map&&!m.vertexColors);   /* 돌 광장 그림은 이미 제 색이라 진하게 안 함 */
     m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); Object.assign(sh.uniforms,U);
       sh.vertexShader="varying vec2 vCW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvCW=(modelMatrix*vec4(transformed,1.)).xz;");
-      sh.fragmentShader=(lite?"#define CS_LITE\n":"")+GL+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=windBand("+(plz?"diffuseColor.rgb":"richGround(diffuseColor.rgb,vCW)")+",vCW);").replace("#include <aomap_fragment>","{ float cs=cloudShade(vCW); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }\n#include <aomap_fragment>"); };
-    m.customProgramCacheKey=function(){ return "cs3"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
+      sh.fragmentShader=(lite?"#define CS_LITE\n":"")+GL+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=windBand("+(plz?"diffuseColor.rgb*mix(vec3(1.),vec3(.8,.775,.74),uRich*smoothstep(.35,.8,diffuseColor.b))":"richGround(diffuseColor.rgb,vCW)")+",vCW);").replace("#include <aomap_fragment>","{ float cs=cloudShade(vCW); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }\n#include <aomap_fragment>"); };
+    m.customProgramCacheKey=function(){ return "cs4"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
   if(on){ try{ TERRAIN.traverse(o=>{ if(o.isMesh) patch(o.material); });
       /* 수도 광장·마을 땅 원반도 같이(땅에 붙은 납작한 동그라미·고리만) */
       scene.children.forEach(o=>{ if(!o.isMesh||!o.geometry) return; const t=o.geometry.type; if((t==="CircleGeometry"||t==="RingGeometry")&&Math.abs(o.rotation.x+Math.PI/2)<.01&&o.position.y<.2) patch(o.material); }); }catch(e){} }
@@ -9607,7 +9645,7 @@ const RIM=(function(){
       TINT.copy(WARM).lerp(MOON,k); try{ const R=RM(); if(R&&R.c1) TINT.lerp(new THREE.Color(R.c1),.3); }catch(e){}
       TINT.lerp(GOLD,ss*.85);
       const dy=document.body.classList.contains("dying")?.3:1;
-      U.rimCol.value.copy(TINT); U.rimStr.value=(.75+.35*k+1.1*ss)*dy; U.rimSunK.value=ss;
+      U.rimCol.value.copy(TINT); U.rimStr.value=(.5+.6*k+1.1*ss)*dy; U.rimSunK.value=ss;
       U2.rimCol.value.copy(GOLD); U2.rimStr.value=2.1*ss*dy;
       let wt=0; try{ wt=(typeof WETG!=="undefined"&&WETG.on)?WETG.wet:0; }catch(e){} if(inside) wt=0; if(RIM.forceWet!=null) wt=RIM.forceWet; WETV.value=wt;
       if(wt>.01){ try{ WSKY.value.copy(SKY.bot).lerp(SKY.top,.35).lerp(new THREE.Color(1,1,1),.25); if(WEATHER.type==="gold") WSKY.value.lerp(new THREE.Color(1,.8,.35),.6); }catch(e){} }
@@ -16246,7 +16284,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="eabaf255";
+(function(){ var CUR="db237493";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
