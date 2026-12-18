@@ -254,6 +254,14 @@ window.G = window.G || {};
     for (const [, x, z] of c) { const y = carOk(x, z); if (y >= 0 && !decoNear(x + 0.5, z + 0.5)) return { x: x + 0.5, y, z: z + 0.5 }; }
     return null;
   }
+  C.near = (x, z, r) => { // 이 자리 가까이에 회전목마가 있나요 (대관람차 skyrail.js 가 겹치지 않으려고 물어봐요)
+    for (let rx = Math.floor((x - r) / CRG); rx <= Math.floor((x + r) / CRG); rx++) for (let rz = Math.floor((z - r) / CRG); rz <= Math.floor((z + r) / CRG); rz++) {
+      if (hash(rx, rz, 172) > 0.6) continue;
+      const k = rx + ',' + rz; if (!carReg.has(k)) carReg.set(k, carIn(rx, rz));
+      const p = carReg.get(k); if (p && Math.hypot(p.x - x, p.z - z) < r + 3) return true;
+    }
+    return false;
+  };
   function scanCar(cx, cz) {
     const R = 46, c = [];
     for (let rx = Math.floor((cx - R) / CRG); rx <= Math.floor((cx + R) / CRG); rx++) for (let rz = Math.floor((cz - R) / CRG); rz <= Math.floor((cz + R) / CRG); rz++) {
@@ -375,6 +383,7 @@ window.G = window.G || {};
     const hgOn = hOn && hogs[0].on; hog.visible = hgOn && inView(o, hogs[0].x, hogs[0].y, hogs[0].z, 5);
     if (hgOn) { for (let i = 0; i < NHG; i++) if (hogs[i].on) tickHog(hogs[i], i, dt, o); else hide(hog, i); hog.instanceMatrix.needsUpdate = true; hogA.needsUpdate = true; hog.material.color.setScalar(Math.max(0.45, lit)); }
   };
+  C.kit = { uTime, uNight, hash, merge, mtx, bx, sph, cyl, tris, place, scaleM, hide, animLambert, isWaterTop, grassAt, buddy, RB, inView }; // skyrail.js·dragon.js 가 같이 써요
   C._hideAll = () => { for (const m of [car, slide, boat, hog]) if (m) m.visible = false; };
   C._dbg = () => ({ cars: cars.map(c => [c.p.x, c.p.y, c.p.z]), boats: boats.filter(b => b.on).map(b => [+b.x.toFixed(1), +b.z.toFixed(1)]), hogs: hogs.map(h => [+h.x.toFixed(1), h.y, +h.z.toFixed(1), +h.ball.toFixed(1)]), slide: slide ? slide.position.toArray().map(v => +v.toFixed(1)) : 0 });
   C._sl = sl; C._h = hogs;
