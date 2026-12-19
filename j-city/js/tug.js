@@ -162,11 +162,12 @@ window.G = window.G || {};
     geo.computeBoundingSphere(); return geo;
   }
   let M = null;
-  function model() { // 순둥이 골렘: 크림색 돌 + 웃는 얼굴 + 발그레 볼 + 머리 위 새싹 꽃 (앞쪽이 +z)
-    const ST = 0xd9ccb0, S2 = 0xbfae8c, MO = 0x7cc95a, K = 0x3b2c20, PK = 0xff9aa6;
+  // 순둥이 골렘: 크림색 돌 + 웃는 얼굴 + 발그레 볼 + 머리 위 새싹 꽃 (앞쪽이 +z). 목욕 놀이(bath.js)도 색만 바꿔 같이 써요
+  Tg.golem = function (C) {
+    const { ST, S2, MO, EE } = Object.assign({ ST: 0xd9ccb0, S2: 0xbfae8c, MO: 0x7cc95a, EE: 0xeee4cc }, C), K = 0x3b2c20, PK = 0xff9aa6;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     body.add(new THREE.Mesh(merge([
-      [1.5, 1.15, 0.95, ST, 0, 0.75, 0], [0.8, 0.5, 0.06, 0xeee4cc, 0, 0.65, 0.48], [1.1, 0.14, 0.9, MO, -0.15, 1.36, -0.03],
+      [1.5, 1.15, 0.95, ST, 0, 0.75, 0], [0.8, 0.5, 0.06, EE, 0, 0.65, 0.48], [1.1, 0.14, 0.9, MO, -0.15, 1.36, -0.03],
       [1.05, 0.85, 0.85, ST, 0, 1.85, 0.05], [1.08, 0.16, 0.88, MO, 0, 2.3, 0.04],
       [0.15, 0.2, 0.04, K, -0.24, 1.95, 0.48], [0.15, 0.2, 0.04, K, 0.24, 1.95, 0.48], [0.05, 0.06, 0.03, 0xffffff, -0.21, 2.0, 0.5], [0.05, 0.06, 0.03, 0xffffff, 0.27, 2.0, 0.5],
       [0.16, 0.1, 0.03, PK, -0.4, 1.78, 0.48], [0.16, 0.1, 0.03, PK, 0.4, 1.78, 0.48],
@@ -177,6 +178,10 @@ window.G = window.G || {};
     const lg = merge([[0.55, 0.65, 0.55, S2, 0, -0.3, 0], [0.6, 0.16, 0.72, ST, 0, -0.58, 0.07]]);
     const aL = lim(ag, 0.92, 1.15, 0.05, body), aR = lim(ag, -0.92, 1.15, 0.05, body), lL = lim(lg, 0.38, 0.22, 0, body), lR = lim(lg, -0.38, 0.22, 0, body);
     body.position.y = 0.45;
+    return { g, body, aL, aR, lL, lR };
+  };
+  function model() {
+    const { g, body, aL, aR, lL, lR } = Tg.golem();
     const rope = new THREE.Group();
     const L = 10.2, rm = []; for (let i = 0; i < 34; i++) rm.push([0.11, 0.11, L / 34 + 0.01, i % 2 ? 0xc99a5a : 0xe2bd7c, 0, 0, (i + 0.5) * L / 34]);
     rope.add(new THREE.Mesh(merge(rm), VC));

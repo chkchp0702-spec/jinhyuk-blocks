@@ -160,6 +160,15 @@ window.G = window.G || {};
       }
     },
     {
+      // 🤖 로봇 마당 (J12/19-6): 6×6 바둑판 + 돌 테두리. 로봇·별·상자는 robot.js 가 그려요
+      k: 'robot', e: '🤖', n: '로봇 마당', s: '화살표 카드를 줄줄이 놓고 출발! 로봇을 별까지 보내요 (10판)', b: B.ROB, make() {
+        const L = [];
+        for (let f = 0; f <= 8; f++) for (let r = -4; r <= 3; r++) L.push([f, 0, r, f === 0 ? B.PLANK : f === 1 || f === 8 || r === -4 || r === 3 ? B.COBBLE : (f + r + 8) % 2 ? B.WALL : B.COLOR + 5]);
+        L.push([0, 1, 2, B.ROB]);
+        return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -246,7 +255,7 @@ window.G = window.G || {};
   }
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
-    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b === B.TUG || b === B.MUG || b === B.SPG ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
+    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b === B.TUG || b === B.MUG || b === B.SPG || b === B.ROB ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
     return out;
   }
   const empty = (x, y, z) => { const v = W.get(x, y, z); return v === 0 || v === B.WATER; };
@@ -333,7 +342,8 @@ window.G = window.G || {};
     if (was.k === 'tug') G.toastOnce('tughelp', '💪 앞쪽 시작 블록을 바라보고 [💪 줄다리기]! 북이 "둥!" 할 때 [영차!]를 눌러요', 60);
     if (was.k === 'mugung') G.toastOnce('mughelp', '🐻 앞쪽 시작 블록을 바라보고 [🐻 무궁화 놀이]! 글자가 나오는 동안만 살금살금 가요', 60);
     if (was.k === 'sponge') G.toastOnce('spghelp', '🧽 오른쪽 시작 블록을 바라보고 [🧽 스펀지 벽]! 구멍 앞에 서면 쏙 지나가요', 60);
-    if (was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'robot') G.toastOnce('robhelp', '🤖 오른쪽 시작 블록을 바라보고 [🤖 로봇 놀이]! 화살표 카드를 놓고 [출발!]', 60);
+    if (was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

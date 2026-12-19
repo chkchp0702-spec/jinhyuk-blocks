@@ -175,7 +175,7 @@
   function animate(u, dt, time) {
     const R = u.rig, k0 = u.T.k;
     // 나타날 때 뿅
-    if (u.born < 0.35) { u.born += dt; const x = Math.min(1, u.born / 0.35), s = 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; u.g.scale.setScalar(Math.max(0.01, s) * (u.king ? KING.sc : 1)); }
+    if (u.born < 0.35) { u.born += dt; const x = Math.min(1, u.born / 0.35), s = 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; u.g.scale.setScalar(Math.max(0.01, s) * (u.king ? KING.sc : u.mini ? RD.sc : 1)); }
     // 실제로 움직인 거리만큼 다리가 움직여요 (미끄러지지 않게)
     const mv = u.lx === undefined ? 0 : Math.hypot(u.x - u.lx, u.z - u.lz); u.lx = u.x; u.lz = u.z;
     u.wa += ((u.walk && mv > 0.0004 ? 1 : 0) - u.wa) * Math.min(1, dt * 7);
@@ -224,6 +224,10 @@
     R.armL.rotation.x = aL; R.armL.rotation.z = aLz; R.armR.rotation.x = aR; R.armR.rotation.z = aRz;
     R.armR.position.z = aRp;
     if (R.orb) { const p = 1 + Math.sin(time * 6 + u.ph) * 0.15 + (u.swing > 0 ? 0.8 : 0); R.orb.scale.setScalar(p); R.orb.rotation.y = time * 2; }
+    if (u.rd && u.smT > 0) { aR = aL = -2.4 * Math.sin(u.smT / 0.45 * Math.PI); R.armL.rotation.x = aL; R.armR.rotation.x = aR; }
+    if (u.smT > 0) u.smT -= dt;
+    // 👣 쿵에 튕긴 적: 뒤로 통~ 엉덩방아
+    const fall = u.kb || u.fall; u.fk = (u.fk || 0) + ((fall ? 1 : 0) - (u.fk || 0)) * Math.min(1, dt * 12); if (u.fk > 0.02) { lean -= 1.15 * u.fk; bob -= 0.25 * u.fk; }
     R.body.rotation.x = lean;
     R.body.position.y = bob;
   }
@@ -288,7 +292,7 @@
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
-    merging = []; gone = []; melonReset();
+    merging = []; gone = []; melonReset(); rideReset();
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -321,6 +325,7 @@
     if (l >= U.max) { mine && G.toast(U.n + '은 최고 단계예요'); return false; }
     if (s.coins < cost) { mine && G.toast('돈이 ' + Math.ceil(cost - s.coins) + ' 모자라요'); return false; }
     s.coins -= cost; s.lv[k]++;
+    if (k === 'age' && (host || !coop)) giveMini(w);
     if (mine) G.toast(k === 'age' ? AGES[s.lv.age] + '가 되었어요! 새 병사가 열렸어요' : U.n + ' ' + s.lv[k] + '단계!');
     if (coop && !host && mine) coopSend({ c: 'up', k });
     return true;
@@ -511,7 +516,7 @@
   Wr.towerInfo = () => {
     if (pvp || !Wr.on) return { on: false };
     const sp = towerSpot();
-    return { on: true, left: TOW.max - towN, cd: towCd, cost: TOW.cost, ok: sp.ok, near: !!myTowerNear(), top: !!myTowerOn(), shootCd };
+    return { on: true, left: TOW.max - towN, cd: towCd, cost: TOW.cost, ok: sp.ok, near: !ridG && !!myTowerNear(), top: !ridG && !!myTowerOn(), shootCd };
   };
   Wr.tower = function () {
     if (pvp || ended || !S.length) return;
@@ -527,6 +532,7 @@
     G.toast('🏹 뚝딱! 궁수탑을 세웠어요. 궁수가 적을 쏙쏙 쏴요 · 탑 옆에서 [🏹 올라가기] 하면 내가 꼭대기에서 쏠 수 있어요 (남은 탑 ' + (TOW.max - towN) + '개)');
   };
   Wr.climb = function () {
+    if (ridG) return false;
     const t = myTowerNear(); if (!t) return false;
     P.x = t.x - dirOf(me) * 0.2; P.z = t.z - 0.35; P.y = t.base + TOW.h + 1.02; P.vy = 0;
     P.yaw = dirOf(me) > 0 ? -Math.PI / 2 : Math.PI / 2; P.pitch = -0.25;
@@ -656,7 +662,7 @@
   const mlKing = () => !!mlLoad && mlLoad.w !== myW && performance.now() - mlLoad.at < ML.kingT * 1000;
   const mlNear = () => { const p = mlAt(); return Math.hypot(P.x - p.x, P.z - p.z) < ML.near; };
   const mlPub = o => { if (coop && !G.Net.off) G.Net.pub('melon/' + G.Net.me(), Object.assign({ from: G.Net.me() }, o), false); };
-  Wr.melonInfo = () => ({ near: Wr.on && !pvp && !ended && !!S.length && mlNear(), load: !!mlLoad, king: mlKing(), cd: mlCd });
+  Wr.melonInfo = () => ({ near: Wr.on && !pvp && !ended && !!S.length && !ridG && mlNear(), load: !!mlLoad, king: mlKing(), cd: mlCd });
   Wr.melon = function () {
     if (pvp || ended || !S.length || !mlNear() || notReady(myW)) return false;
     if (!mlLoad) {
@@ -720,6 +726,105 @@
     if (d.k === 'load') { if (!mlLoad) mlLoad = { w, at: performance.now() }; if (mlNear()) G.toast('🍉 ' + G.Net.name(d.from) + '가 수박을 실었어요! 5초 안에 내가 쏘면 왕수박!'); }
     else if (d.k === 'fire' && Number.isFinite(+d.x) && Number.isFinite(+d.z) && !ended) mlFire(Math.max(3, Math.min(W.SX - 4, +d.x)), Math.max(3, Math.min(W.SZ - 4, +d.z)), !!d.g, w);
   }
+
+  // ---------- 🗿 골렘 어깨에 올라타! (J12/19-7 · 컴퓨터랑·연합군) ----------
+  // 내 골렘 옆에서 [🗿 올라타기] → 어깨에 척! 걷기(조이스틱)로 내가 보는 쪽으로 1.5배 빠르게 쿵쿵. 멈춰 서면 가까운 적·적 성을 알아서 때려요
+  // [👣 쿵!](10초 쉬기) → 둘레 3칸 적이 3칸 뒤로 통~ 엉덩방아(골렘·왕검병은 1칸, 조금만 다쳐요). 수박 맞은 적·막 일어난 적(5초)은 빼요
+  // 골렘은 마법 시대에 나와서 못 보고 끝날 수 있으니, 철 시대가 되면 '꼬마 골렘' 1마리 선물(한 판에 한 번, 사람만)
+  // 연합군: 각자 자기 골렘만. 방장이 아닌 기기는 방향(rd)·쿵(stomp)만 보내고 방장이 계산해요. 병사 줄 끝에 쿵 센 수(sn)
+  const RD = { sc: 0.72, near: 4.2, mul: 1.5, cd: 10, r: 3.4, push: 3, calm: 5, T: 1.3 };
+  const MT = Object.assign({}, UT[5], { n: '꼬마 골렘', hp: 120, atk: 9, spd: 2.6, siege: 2, cost: 60 });
+  let gift = {}, ridG = null, ridCd = 0, ridT = 0, ridIn = { x: 0, z: 0 }, ridY = 0, ridSt = 0;
+  function makeMini(u) {
+    u.mini = 1; u.T = MT; u.born = 0;
+    G.FX.pop(u.x, u.y + 1.2, u.z, 0xffe14d, 22, 3); G.Snd && G.Snd.yay();
+    if (u.w === myW) setTimeout(() => { if (units.includes(u)) G.toast('🗿 꼬마 골렘이 선물로 왔어요! 옆에 가서 [🗿 올라타기]'); }, 2300);
+    return u;
+  }
+  function giveMini(w) {
+    if (pvp || ended || gift[w] || (w === foe && w !== myW) || S[w].lv.age < 2) return; gift[w] = 1;
+    const sd = sideOfW(w), c = castleC(sd), u = addUnit(sd, 5, nid++, c.x + dirOf(sd) * 8, c.z + (w === 2 ? 3 : -2), w);
+    u.maxhp = u.hp = Math.round(MT.hp * (1 + 0.25 * S[w].lv.armor)); makeMini(u);
+  }
+  const scOf = u => (u.mini ? RD.sc : 1);
+  const myGolem = () => { let b = null, bd = RD.near; for (const u of units) if (u.w === myW && u.side === me && u.T.big && !u.mg) { const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < bd && Math.abs(u.y - P.y) < 5) { bd = d; b = u; } } return b; };
+  Wr.rideInfo = () => ({ on: !!ridG, near: Wr.on && !pvp && !ended && !!S.length && !ridG && !P.zipRide && !P.fly && !!myGolem(), cd: ridCd });
+  Wr.riding = () => !!ridG;
+  function seat(dt, inp) { // player.js 가 걷기 대신 불러요
+    const u = ridG; if (!u || !units.includes(u) || ended) { rideOff(ended ? '' : '🗿 골렘이 지쳐서 쓰러졌어요. 사뿐히 내렸어요'); return; }
+    const s = Math.sin(P.yaw), c = Math.cos(P.yaw); let x = -s * inp.f + c * inp.r, z = -c * inp.f - s * inp.r; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    ridIn = { x, z }; if (!u.remote) u.rd = { x, z, yaw: P.yaw, at: performance.now() };
+    hold(u, dt);
+  }
+  function hold(u, dt) { // 오른쪽 어깨 위
+    const k = scOf(u), a = u.fa ?? 0, y = u.y + (u.jump || 0) + 2.25 * k + (u.body ? u.body.position.y : 0) * k;
+    P.x = u.x - Math.cos(a) * 0.62 * k; P.z = u.z + Math.sin(a) * 0.62 * k; ridY += (y - ridY) * Math.min(1, dt * 14);
+    const go = u.walk && Math.hypot(ridIn.x, ridIn.z) > 0.15, was = ridSt; ridSt = go ? ridSt + dt * 2.3 : 0; if (go && Math.floor(was) !== Math.floor(ridSt)) G.Snd && G.Snd.thud(); // 쿵쿵 걸음: 화면이 살짝 출렁
+    P.y = ridY + (go ? Math.abs(Math.sin(ridSt * Math.PI)) * 0.14 : 0) - (u.smT > 0 ? Math.sin(u.smT * 50) * 0.08 : 0); P.vy = 0; P.ground = false;
+  }
+  Wr.ride = function () {
+    if (ridG) { Wr.stomp(); return; } if (!Wr.rideInfo().near || notReady(myW)) return;
+    if (P.crouch) { P.setCrouch(false); G.ui && G.ui.syncMove && G.ui.syncMove(); }
+    ridG = myGolem(); ridT = 0; ridY = P.y; P.zipRide = seat; P.sit = 1; G.Snd && G.Snd.boing(); G.FX.pop(P.x, P.y + 1, P.z, 0xffe14d, 14, 2.2);
+    G.toast('🗿 어깨에 척! 걸으면 내가 보는 쪽으로 쿵쿵 가요 · [👣 쿵!]으로 적을 통~');
+  };
+  function rideOff(msg) {
+    const u = ridG; if (!u) return; ridG = null; if (P.zipRide === seat) P.zipRide = null; P.sit = 0; P.vy = 0;
+    if (!u.remote) u.rd = null; else coopSend({ c: 'rd', id: u.id, off: 1 });
+    const a = P.yaw, y0 = groundAt(u.x, u.z); let done = false; // 옆 빈 땅에 사뿐
+    for (const [r, t] of [[1.7, 1.57], [1.7, -1.57], [1.7, 3.14], [1.7, 0], [0, 0]]) { const x = u.x - Math.sin(a + t) * r, z = u.z - Math.cos(a + t) * r, y = W.topSolid(Math.floor(x), Math.floor(z)) + 1; if (Math.abs(y - y0) < 4 && !P.hit(x, y + 0.02, z, 1.7)) { P.x = x; P.z = z; P.y = y + 0.02; done = true; break; } }
+    if (!done) { P.x = u.x; P.z = u.z; P.y = y0 + 0.02; let k = 0; while (P.hit(P.x, P.y, P.z, 1.7) && k++ < 12) P.y = Math.floor(P.y) + 1; }
+    if (msg) G.toast(msg);
+  }
+  Wr.rideOff = () => rideOff('🙋 사뿐! 골렘에서 내렸어요');
+  // 탄 골렘 움직이기 (방장·혼자)
+  function driveGolem(u, dt) {
+    const r = u.rd, l = Math.hypot(r.x, r.z), moving = l > 0.15; u.fight = false;
+    let tgt = null, td = u.T.rng + 0.7; for (const v of units) if (v.side !== u.side && !v.kb) { const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
+    const ec = castleC(1 - u.side), cd = Math.hypot(ec.x - u.x, ec.z - u.z);
+    if (u.cd <= 0) { if (tgt) attack(u, tgt); else if (cd <= u.T.rng + 6.5) { u.cd = u.T.cd; u.swing = 0.25; hurtCastle(1 - u.side, dmgOf(u) * (u.T.siege || 1)); } }
+    if (moving) {
+      const sp = u.T.spd * RD.mul * dt, go = (dx, dz) => {
+        const nx = Math.max(1, Math.min(W.SX - 2, u.x + dx * sp)), nz = Math.max(2, Math.min(W.SZ - 3, u.z + dz * sp)), ng = groundAt(nx, nz);
+        if (ng - u.y > 4.2 && !(u.hop > 0)) return false; if (Math.hypot(ec.x - nx, ec.z - nz) < 6.2 && Math.hypot(ec.x - nx, ec.z - nz) < cd) return false;
+        if (ng > u.y + 0.4 && !(u.hop > 0)) { u.hop = 0.4; u.hopA = u.y; u.hopB = ng; } u.x = nx; u.z = nz; return true; };
+      u.walk = go(r.x, r.z) || go(r.x, 0) || go(0, r.z); u.face = Math.atan2(r.x, r.z);
+    } else { u.walk = false; u.face = tgt ? Math.atan2(tgt.x - u.x, tgt.z - u.z) : r.yaw + Math.PI; }
+    if (u.hop > 0) { u.hop -= dt; const k = 1 - Math.max(0, u.hop) / 0.4; u.y = u.hopA + (u.hopB - u.hopA) * k; u.jump = Math.sin(k * Math.PI) * 0.6; }
+    else { u.jump = 0; const gy = groundAt(u.x, u.z); u.y = gy > u.y ? gy : Math.max(gy, u.y - 12 * dt); }
+  }
+  // 👣 쿵!
+  function stompFx(u) {
+    u.smT = 0.45; const y = groundAt(u.x, u.z); if (Math.hypot(P.x - u.x, P.z - u.z) < 50 && G.Snd) G.Snd.stomp();
+    for (let i = 0; i < 8; i++) { const a = i * 0.785; G.FX.pop(u.x + Math.cos(a) * 2, y + 0.3, u.z + Math.sin(a) * 2, i % 2 ? 0xd9c08a : 0xffe14d, 7, 2.6); }
+    ringGo(u.x, y + 0.12, u.z);
+  }
+  function stomp(u, byNet) { // 방장·혼자가 계산
+    const now = performance.now(); if (u.smAt && now - u.smAt < (RD.cd - 1) * 1000) return; u.smAt = now; u.sn = (u.sn || 0) + 1; if (byNet !== 2) stompFx(u); let n = 0;
+    for (const v of units.slice()) {
+      const dx = v.x - u.x, dz = v.z - u.z, d = Math.hypot(dx, dz); if (v.side === u.side || v.mg || v.kb || d > RD.r + (v.T.big ? 0.6 : 0)) continue;
+      if (!(v.stun > 0) && !(v.calm > 0)) { const p = (v.T.big || v.king ? 1 : RD.push) / 0.5, k = d || 1; v.kb = { x: dx / k * p, z: dz / k * p, t: RD.T, T: RD.T, sit: RD.T - 0.5 }; v.face = Math.atan2(-dx, -dz); n++; }
+      hurt(v, 5 + 2 * S[u.w].lv.weapon, u.w);
+    }
+    return n;
+  }
+  Wr.stomp = function () {
+    const u = ridG; if (!u || ended) return; if (ridCd > 0) { G.toastOnce('stcd', '👣 발이 쉬는 중… ' + Math.ceil(ridCd) + '초', 1); return; }
+    ridCd = RD.cd; if (u.remote) { u.sn = (u.sn || 0) + 1; stompFx(u); coopSend({ c: 'stomp', id: u.id }); return; }
+    const n = stomp(u); G.toastOnce('stn', n ? '👣 쿵!!! 적 ' + n + '명이 통~ 엉덩방아!' : '👣 쿵!!! 적 가까이에서 하면 통~ 튕겨요', 1);
+  };
+  let ringM = null, ringT = 9;
+  function ringGo(x, y, z) { if (!ringM) { ringM = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 36), new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, side: THREE.DoubleSide, depthWrite: false })); ringM.rotation.x = -Math.PI / 2; G.scene.add(ringM); } ringM.position.set(x, y, z); ringT = 0; }
+  function rideTick(dt) {
+    if (ridCd > 0) ridCd = Math.max(0, ridCd - dt);
+    if (ringM) { ringT += dt; ringM.visible = ringT < 0.6; if (ringM.visible) { ringM.scale.setScalar(0.5 + ringT * 7); ringM.material.opacity = 0.9 * (1 - ringT / 0.6); } }
+    const u = ridG; if (!u) return;
+    if (P.zipRide !== seat) { ridG = null; P.sit = 0; return; }
+    if (ended || !units.includes(u)) { seat(dt, { f: 0, r: 0 }); return; }
+    if (u.remote) { ridT -= dt; if (ridT <= 0) { ridT = 0.15; coopSend({ c: 'rd', id: u.id, x: +ridIn.x.toFixed(2), z: +ridIn.z.toFixed(2), y: +P.yaw.toFixed(2) }); } }
+    else if (!u.rd) u.rd = { x: 0, z: 0, yaw: P.yaw, at: performance.now() };
+  }
+  function rideReset() { if (ridG) rideOff(''); gift = {}; ridCd = 0; }
 
   // ---------- ⛰ 깃발 언덕 (가운데) ----------
   // 언덕 둘레 6칸 안에 병사가 더 많은 편이 깃발을 차지하고 1초에 돈 +2 (연합군이면 진혁이·진율이 지갑 둘 다)
@@ -925,12 +1030,20 @@
   function stepUnit(u, dt) {
     if (u.mg) return; // 합체 중 (mergeTick 이 움직여요)
     if (u.calm > 0) u.calm -= dt;
+    if (u.kb) { // 👣 쿵! 뒤로 통~
+      const b = u.kb, d = Math.min(dt, b.t); b.t -= dt; u.walk = u.fight = false; u.hop = 0;
+      const nx = Math.max(1, Math.min(W.SX - 2, u.x + b.x * d)), nz = Math.max(2, Math.min(W.SZ - 3, u.z + b.z * d)), gy = groundAt(nx, nz);
+      if (gy - u.y < 3) { u.x = nx; u.z = nz; } u.y = groundAt(u.x, u.z); u.jump = b.t > b.sit ? Math.sin((b.T - b.t) / (b.T - b.sit) * Math.PI) * 1.4 : 0; if (b.t <= b.sit) b.x = b.z = 0;
+      if (b.t <= 0) { u.kb = null; u.jump = 0; u.calm = Math.max(u.calm || 0, RD.calm); } return;
+    }
     if (u.stun > 0) { // 🍉 얼떨떨~ 잠깐 멈춰요
       u.stun -= dt; if (u.stun <= 0) u.calm = ML.calm;
       u.walk = u.fight = false; u.hop = 0; u.jump = 0; u.y = groundAt(u.x, u.z); return;
     }
     const s = S[u.w], dir = dirOf(u.side);
     u.cd -= dt;
+    if (u.rd && performance.now() - u.rd.at > 1500) u.rd = null;
+    if (u.rd) { driveGolem(u, dt); return; }
     // 가장 가까운 적
     let tgt = null, td = Math.max(u.T.rng + 6, 9);
     for (const v of units) { if (v.side === u.side) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
@@ -1045,13 +1158,15 @@
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
-    for (const [id, t, x, z, hp, mx, sw, w, kg, st] of d.u || []) {
+    for (const [id, t, x, z, hp, mx, sw, w, kg, st, sn] of d.u || []) {
       if (!UT[t] || !S[w]) continue;
       seen.add(id);
       let u = units.find(v => v.id === id);
       if (!u) u = addUnit(sideOfW(w), t, id, x, z, w);
-      if (kg && !u.king) makeKing(u);
-      u.stun = st ? 1 : 0;
+      if (kg === 1 && !u.king) makeKing(u);
+      if (kg === 2 && !u.mini) makeMini(u);
+      u.stun = st === 1 ? 1 : 0; u.fall = st === 2;
+      if ((sn | 0) > (u.sn || 0)) { if (u.sn !== undefined) stompFx(u); } u.sn = Math.max(u.sn || 0, sn | 0);
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
     const mgd = new Set(Array.isArray(d.mg) ? d.mg : []); // 합쳐진 병사는 쓰러지지 않고 쏙 사라져요
@@ -1098,6 +1213,12 @@
     if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
     else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
     else if (d.c === 'merge') mergeStart(w);
+    else if (d.c === 'rd' || d.c === 'stomp') {
+      const u = units.find(v => v.id === d.id && v.w === w && v.T.big); if (!u || ended) return;
+      if (d.c === 'stomp') stomp(u, 1);
+      else if (d.off) u.rd = null;
+      else { let x = +d.x || 0, z = +d.z || 0; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } u.rd = { x, z, yaw: +d.y || 0, at: performance.now() }; }
+    }
     else if (d.c === 'ord' && ORD[d.o]) {
       if (d.o === 'flag') { const x = +d.x, z = +d.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; S[w].flag = { x: Math.max(3, Math.min(W.SX - 4, x)), z: Math.max(3, Math.min(W.SZ - 4, z)) }; flags[w] = S[w].flag; }
       Wr.order(w, d.o);
@@ -1130,7 +1251,7 @@
       G.Net.pub('coop/st/' + G.Net.me(), {
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
-        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : 0, u.stun > 0 ? 1 : 0]),
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : u.mini ? 2 : 0, u.stun > 0 ? 1 : u.kb ? 2 : 0, u.sn | 0]),
         mg: gone.map(a => a[0]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
         tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
@@ -1156,6 +1277,7 @@
     fenceTick(dt);
     towerTick(dt, !ended && (host || !coop));
     if (merging.length || gone.length) mergeTick(dt);
+    rideTick(dt);
     hillTick(dt, time);
     melonTick(dt, time);
     crateTick(dt, time);

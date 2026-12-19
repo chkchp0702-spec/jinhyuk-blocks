@@ -353,6 +353,20 @@ window.G = window.G || {};
   }));
   T(100, p => each((x, y) => p(x, y, (x * 7 + y * 5) % 11 === 0 || (x * 3 + y * 11) % 17 === 0 ? 0xe0a820 : 0xffd84a, (rnd() - .5) * .05)));
 
+  // ===== 12/19 저녁: 🤖 로봇 마당 시작 블록(101 로봇 얼굴 · 102 화살표 카드) =====
+  T(101, p => each((x, y) => {
+    const head = x >= 2 && x <= 13 && y >= 4 && y <= 13, scr = x >= 4 && x <= 11 && y >= 6 && y <= 11;
+    if (scr) { const eye = (x === 5 || x === 6 || x === 9 || x === 10) && (y === 7 || y === 8), sm = y === 10 && x >= 6 && x <= 9; p(x, y, eye || sm ? 0x7df0ff : 0x2b3a4a, 0); return; }
+    if (head) { p(x, y, 0xf4f7fb, (rnd() - .5) * .04); return; }
+    if ((x === 7 || x === 8) && y <= 3) { p(x, y, y <= 1 ? 0xff6b5a : 0x2b3a4a, 0); return; }
+    p(x, y, (x === 0 || x === 1 || x >= 14) && y >= 7 && y <= 10 ? 0x2b7fd0 : 0x8ecbff, (rnd() - .5) * .05);
+  }));
+  T(102, p => each((x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) { p(x, y, 0x2b7fd0, 0); return; }
+    const d = Math.abs(x - 7.5), tip = y >= 2 && y <= 7 && d <= y - 1.5, bar = y > 7 && y <= 13 && d < 2;
+    p(x, y, tip || bar ? 0x46c466 : 0xf4f7fb, 0);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

@@ -668,7 +668,7 @@
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
   // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
-  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint, G.Mugung, G.Sponge]) if (m && m.owns(v)) return m; return null; };
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint, G.Mugung, G.Sponge, G.Robot]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;

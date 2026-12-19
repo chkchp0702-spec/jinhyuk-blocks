@@ -94,6 +94,10 @@
     water() { tone(900 + Math.random() * 500, 0, 0.12, 'sine', 0.05, 420); tone(1500 + Math.random() * 600, 0.05, 0.07, 'sine', 0.03, 800); },
     hiss() { for (let i = 0; i < 9; i++) tone(3000 + Math.random() * 2500, i * 0.035, 0.07, 'triangle', 0.04 * (1 - i / 10), 1800); tone(500, 0.1, 0.35, 'sine', 0.1, 1100); },
     fling() { tone(150, 0, 0.12, 'square', 0.08, 90); tone(300, 0.05, 0.7, 'sine', 0.14, 900); },
+    // 🫧 골렘 목욕: 뽀득 · 🐥 아기 오리: 삐약 · 🗿 골렘 쿵 (12/19 저녁)
+    stroke() { const f = 620 + Math.random() * 380; tone(f, 0, 0.09, 'sine', 0.07, f * 1.5); },
+    peep(v) { const k = Math.max(0.15, v ?? 0.7); tone(1900, 0, 0.07, 'sine', 0.13 * k, 2700); tone(2500, 0.08, 0.08, 'sine', 0.1 * k, 1900); },
+    stomp() { tone(75, 0, 0.55, 'sine', 0.45, 30); tone(150, 0, 0.18, 'square', 0.1, 55); tone(60, 0.14, 0.5, 'triangle', 0.22, 34); },
     muted: () => muted,
     // 💥 대포 펑 · ✋ 하이파이브 짝 · 🔥 모닥불 타닥
     boom() { tone(95, 0, 0.5, 'sawtooth', 0.16, 38); tone(62, 0, 0.55, 'sine', 0.38, 30); tone(820, 0.02, 0.22, 'square', 0.05, 180); },

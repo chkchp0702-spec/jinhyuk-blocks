@@ -13,6 +13,25 @@ window.G = window.G || {};
   Y.josa = (s, a, b) => { const c = s.charCodeAt(s.length - 1); return s + ((c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b); };
   // 번호 → 늘 같은 무작위 (두 기기가 똑같은 값을 얻어요)
   Y.rnd = (id, n) => { let h = 2166136261; const s = id + ':' + n; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+  // 왕국 낮 손님: 하루에 한 가지씩 돌아가며 와요 (목욕 골렘 → 아기 오리 → 꼬마 소방대)
+  Y.today = day => ['rescue', 'bath', 'ducks'][day % 3];
+  // 우리 마을 둘레 평평한 빈터 찾기 (건물·나무·물이 없는 곳): cx,cz 에서 r0~r1 칸, 반지름 h 칸짜리 네모
+  const SOFT = new Set([W.B.GRASS, W.B.DIRT, W.B.SAND, W.B.ROAD, W.B.COBBLE, W.B.FARM]);
+  Y.inBld = (x, z, m) => G.City.blds.some(b => { const d = G.DEFS[b.t]; return d && x >= b.x - m && x < b.x + d.w + m && z >= b.z - m && z < b.z + d.d + m; });
+  Y.groundOk = (x, z) => { const y = W.topSolid(x, z); return y > 0 && y < W.SY - 8 && SOFT.has(W.get(x, y, z)) && !W.get(x, y + 1, z) && !W.get(x, y + 2, z) && !W.get(x, y + 3, z) ? y + 1 : 0; };
+  Y.flat = function (cx, cz, r0, r1, h) {
+    for (let t = 0; t < 400; t++) {
+      const r = r0 + (r1 - r0) * t / 400, a = t * 2.399, x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r), y = Y.groundOk(x, z);
+      if (!y || Math.hypot(x + 0.5 - P.x, z + 0.5 - P.z) < h + 2) continue;
+      let ok = true;
+      for (let i = -h; i <= h && ok; i++) for (let j = -h; j <= h; j++) if (Y.groundOk(x + i, z + j) !== y || Y.inBld(x + i, z + j, 0)) { ok = false; break; }
+      if (ok) return { x: x + 0.5, y, z: z + 0.5 };
+    }
+    return null;
+  };
+  // 머리 위 말풍선 글씨 (한 장을 돌려 써요)
+  Y.tag = function (text, w) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#fff8ec'; g.strokeStyle = '#3b2414'; g.lineWidth = 5; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 78, 30) : g.rect(8, 8, 240, 78); g.fill(); g.stroke(); g.font = '46px Jua, sans-serif'; g.fillStyle = '#3b2414'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 50); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), fog: false, transparent: true })); s.scale.set(w, w * 0.375, 1); s.renderOrder = 10; return s; };
+  Y.arrow = (x, z) => ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'][((P.yaw - Math.atan2(-(x - P.x), -(z - P.z))) / (Math.PI / 4) % 8 + 8.5) % 8 | 0];
   Y.VC = new THREE.MeshLambertMaterial({ vertexColors: true });
   Y.merge = function (list) { // [가로, 높이, 깊이, 색, x, y, z]
     const pos = [], nor = [], col = [], c = new THREE.Color();

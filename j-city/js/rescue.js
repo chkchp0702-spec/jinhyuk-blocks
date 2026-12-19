@@ -1,5 +1,5 @@
 // J-City — 새 놀이 12/18 저녁: 🚒 출동! 꼬마 소방대 (J12/18-5) · 왕국
-// 낮에 하루 한 번, 우리 마을 집 굴뚝에 장난꾸러기 불똥이 3마리가 나타나요(집이 하나라도 있으면). 종이 땡땡!
+// 낮에(사흘에 한 번 — 목욕 골렘·아기 오리와 번갈아), 우리 마을 집 굴뚝에 장난꾸러기 불똥이 3마리가 나타나요(집이 하나라도 있으면). 종이 땡땡!
 //   가까이(24칸) 가서 [💦 물 뿌리기](PC는 E)를 꾹 → 불똥이를 바라보면 물줄기가 슝~ 한 마리 3번 맞히면 치이익~ 하얀 구름이 돼요
 //   맞을 때마다 다른 지붕으로 폴짝 옮겨 가요. 형제가 놀러 와서 같이 뿌리면 무지개가 떠요
 // 집은 절대 안 다쳐요. 안 꺼도 2분 뒤(또는 밤)에 "다음에 또 놀자!" 하고 사라져요. 다 끄면 주민 박수 + 같이 끈 둘 다 코인 20
@@ -201,7 +201,7 @@ window.G = window.G || {};
     const c = C(), night = G.isNight();
     // 하루 한 번: 낮 시간 중에, 내가 우리 마을 가까이 있을 때
     if (at0Day !== c.day) { at0Day = c.day; at0 = 35 + Math.random() * 60; }
-    if (dt > 0 && !ev[who] && !night && c.t > at0 && c.t < 170 && !o.cityView && store.get('jc-rescue-' + who) !== String(c.day) && c.count('house') && Math.hypot(P.x - G.home.x, P.z - G.home.z) < 70) { if (!begin()) at0 = c.t + 10; }
+    if (dt > 0 && !ev[who] && Y.today(c.day) === 'rescue' && !night && c.t > at0 && c.t < 170 && !o.cityView && store.get('jc-rescue-' + who) !== String(c.day) && c.count('house') && Math.hypot(P.x - G.home.x, P.z - G.home.z) < 70) { if (!begin()) at0 = c.t + 10; }
     const e = ev[who];
     if (e) {
       e.t += dt;
