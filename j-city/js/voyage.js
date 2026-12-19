@@ -331,7 +331,8 @@ window.G = window.G || {};
         const bob = Math.sin(o.time * 1.6 + b.ph) * 0.07;
         tmp.position.set(b.x, W.SEA + 0.82 + bob, b.z);
         tmp.rotation.set(Math.sin(o.time * 1.1 + b.ph) * 0.05, b.yaw, Math.sin(o.time * 1.3 + b.ph * 2) * 0.08, 'YXZ');
-        tmp.scale.setScalar(o.cityView ? 1.6 : 1.3); tmp.updateMatrix(); boat.setMatrixAt(nb++, tmp.matrix);
+        b.k = (b.k === undefined ? 1 : b.k) + ((G.Dino && G.Dino.shipNear(b.x, b.z) ? 0.001 : 1) - (b.k === undefined ? 1 : b.k)) * Math.min(1, dt * 2.5); // 해적선이 지나가면 잠깐 자리를 비켜요
+        tmp.scale.setScalar((o.cityView ? 1.6 : 1.3) * b.k); tmp.updateMatrix(); boat.setMatrixAt(nb++, tmp.matrix);
       }
     }
     boat.count = nb; boat.visible = nb > 0;
