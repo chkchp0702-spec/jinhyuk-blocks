@@ -39,7 +39,7 @@
   const castleC = s => ({ x: castleX(s) + 5.5, z: W.SZ / 2 - 5 + 5.5 });
   const dirOf = s => (s === 0 ? 1 : -1);
   function newSide() { return { coins: 100, lv: { mine: 0, weapon: 0, armor: 0, age: 1 }, order: 'advance', hp: CASTLE_HP }; }
-  Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
+  Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.shots = () => shots; /* 마법 꼬리 그림용 (battle.js) */ Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
   Wr.maxHp = side => (coop && side === 1 ? COOP_HP : CASTLE_HP);
   const sideOfW = w => (w === 2 ? 0 : w);
   const wOf = who => (who === 'jy' ? 2 : 0);
@@ -216,6 +216,11 @@
       else if (R.big) { aL = aR = -2.6 * sn; lean += sn * 0.25; }
     } else if (R.core.rotation.y) R.core.rotation.y *= 0.8;
     if (u.flash > 0) lean -= 0.3; // 맞으면 몸이 뒤로 휘청
+    // 싸움이 끝나면: 이긴 편은 만세 춤, 진 편은 시무룩 (그림만)
+    if (ended && S.length > 1 && (S[0].hp <= 0 || S[1].hp <= 0)) {
+      if (S[u.side].hp > 0) { const h = Math.abs(Math.sin(time * 5.5 + u.ph)); aL = -2.75 + Math.sin(time * 11 + u.ph) * 0.35; aR = -2.75 - Math.sin(time * 11 + u.ph) * 0.35; aLz = -0.25; aRz = 0.25; aRp = 0; lean = -0.05; bob = h * (R.horse ? 0.22 : 0.45); R.body.rotation.y = u.fa + Math.sin(time * 2.75 + u.ph) * 0.8; }
+      else { aL = aR = -0.15; lean = 0.28 + Math.sin(time * 1.6 + u.ph) * 0.03; }
+    }
     R.armL.rotation.x = aL; R.armL.rotation.z = aLz; R.armR.rotation.x = aR; R.armR.rotation.z = aRz;
     R.armR.position.z = aRp;
     if (R.orb) { const p = 1 + Math.sin(time * 6 + u.ph) * 0.15 + (u.swing > 0 ? 0.8 : 0); R.orb.scale.setScalar(p); R.orb.rotation.y = time * 2; }
