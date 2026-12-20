@@ -367,6 +367,24 @@ window.G = window.G || {};
     p(x, y, tip || bar ? 0x46c466 : 0xf4f7fb, 0);
   }));
 
+  // ===== 12/20: 🎳 볼링 시작 블록(103 볼링공 · 104 핀) · 🍕 왕피자 시작 블록(105 피자 · 106 요리사 모자) =====
+  T(103, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5); if (d > 6.4) { p(x, y, 0xffd84a, (rnd() - .5) * .05); return; }
+    const h = (x === 6 || x === 9) && (y === 4 || y === 5) || (x === 7 || x === 8) && (y === 7 || y === 8); p(x, y, h ? 0x142a55 : Math.hypot(x - 4.5, y - 4.5) < 1.4 ? 0xbfe0ff : 0x3f7fe0, d > 5.6 ? -.15 : 0);
+  }));
+  T(104, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const c = [3.5, 7.5, 11.5].reduce((m, k) => Math.abs(x - k) < Math.abs(x - m) ? k : m, 3.5), w = y < 5 ? 0.9 : y < 7 ? 0.8 : y < 12 ? 1.7 : 1.2, on = Math.abs(x - c) <= w && y >= 3; p(x, y, on ? (y === 6 ? 0xff5a6e : 0xffffff) : 0x58b8e8, 0);
+  }));
+  T(105, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5), k = (x * 5 + y * 3) % 17; if (d > 7.3) { p(x, y, 0xe8584f, (rnd() - .5) * .05); return; } if (d > 5.6) { p(x, y, 0xd9964a, (rnd() - .5) * .1); return; }
+    const t = Math.hypot(x - 5, y - 6) < 1.5 || Math.hypot(x - 10, y - 5.5) < 1.5 || Math.hypot(x - 8, y - 10.5) < 1.5; p(x, y, t ? 0xe23b2e : k === 0 ? 0x46b84a : 0xffd86a, 0);
+  }));
+  T(106, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const puff = Math.hypot(x - 4.5, y - 5.5) < 2.4 || Math.hypot(x - 7.5, y - 4.5) < 2.5 || Math.hypot(x - 10.5, y - 5.5) < 2.4, band = y >= 7 && y <= 11 && x >= 4 && x <= 11; p(x, y, puff || band ? (band && y === 10 ? 0xd8d8e0 : 0xffffff) : 0xff8a5a, 0);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

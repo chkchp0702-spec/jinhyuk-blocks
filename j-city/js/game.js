@@ -63,9 +63,12 @@
     G.Mugung && G.Mugung.init(w, m);
     G.Sponge && G.Sponge.init(w, m);
     G.Robot && G.Robot.init(w, m);
+    G.Bowl && G.Bowl.init(w, m);
+    G.Pizza && G.Pizza.init(w, m);
     G.Rescue && G.Rescue.init(w, m);
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
+    G.Egg && G.Egg.init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -508,7 +511,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyE') G.War.turtle(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -752,9 +755,9 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
-    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); }
+    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
@@ -779,14 +782,15 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else if (!(G.Robot && G.Robot.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
+    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
     if (moon.visible) { moon.position.set(cam.position.x + Math.cos(ma) * 150, cam.position.y + Math.sin(ma) * 120 + 5, cam.position.z - 50); moon.lookAt(cam.position); }
     stars.position.copy(cam.position);
     const rv = !!(G.Robot && G.Robot.viewing() && !cityView); if (rv) G.Robot.ui(); else if (!$('robBar').hidden) $('robBar').hidden = true;
-    me.visible = cityView || rv; if (me.visible) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
+    const pv = !!(G.Pizza && G.Pizza.viewing() && !cityView), bv = pv || !!(G.Bowl && G.Bowl.viewing() && !cityView); // 🎳 볼링은 뒤에서 따라가요(구를 땐 공이 나예요)
+    me.visible = cityView || rv || (bv && (pv || !G.Bowl.rolling())); if (me.visible) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
     G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
     G.Nature.update(dt, { cam, sky, L, time, cityView, me: P, night: nightU.value });
     G.Weather.update(dt, { cam, L, time, cityView, on: started });
@@ -821,7 +825,7 @@
 
     // 바라보는 블록 / 건물 미리보기
     hl.visible = false; ghost.visible = false; fpGhost = null;
-    if (started && !cityView && !rv) {
+    if (started && !cityView && !rv && !bv) {
       const t = target();
       if (t && !build) { hl.visible = true; hl.position.set(t.x + .5, t.y + .5, t.z + .5); }
       if (t && build) {
@@ -928,6 +932,10 @@
     if (sv) { const t = ti.top ? (ti.shootCd > 0 ? '🏹 장전 중…' : '🏹 쏘기') : '🏹 탑에 올라가기'; if (sb.textContent !== t) sb.textContent = t; sb.classList.toggle('wait', ti.top && ti.shootCd > 0); }
     // ✨ 병사 합체: 검병 5명이 모였을 때만 나타나요
     $('warMerge').hidden = cityView || !WR.mergeInfo().ok;
+    // 🐢 방패 거북이: 검병 3명이 모였을 때만, 화살이 날아올 만하면 반짝
+    const tt = WR.turtleInfo(), tu = $('warTurtle');
+    tu.hidden = cityView || !tt.ok;
+    if (!tu.hidden) { const t = tt.on ? '🐢 엉금엉금~' : tt.cd > 0 ? '🐢 ' + Math.ceil(tt.cd) + '초' : tt.now ? '🐢 지금이야!' : '🐢 거북이!'; if (tu.textContent !== t) tu.textContent = t; tu.classList.toggle('wait', !tt.on && tt.cd > 0); tu.classList.toggle('now', !!tt.now); }
     // 🗿 골렘 올라타기: 내 골렘 옆에서만 → 타면 [👣 쿵!]·[내리기]
     const ri = WR.rideInfo(), rb = $('warRide');
     rb.hidden = cityView || !(ri.on || ri.near); $('warRideOff').hidden = cityView || !ri.on; document.body.classList.toggle('riding', ri.on && !cityView);
@@ -943,6 +951,8 @@
   for (const [id, f] of [['warRide', () => WR.ride()], ['warRideOff', () => WR.rideOff()]]) { $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => { e.stopPropagation(); f(); G.warHud(); }); }
   $('warMelon').addEventListener('pointerdown', e => e.stopPropagation());
   $('warMelon').addEventListener('click', e => { e.stopPropagation(); WR.melon(); G.warHud(); });
+  $('warTurtle').addEventListener('pointerdown', e => e.stopPropagation());
+  $('warTurtle').addEventListener('click', e => { e.stopPropagation(); WR.turtle(); G.warHud(); });
   $('warMerge').addEventListener('pointerdown', e => e.stopPropagation());
   $('warMerge').addEventListener('click', e => { e.stopPropagation(); WR.merge(); G.warHud(); });
   $('warShoot').addEventListener('pointerdown', e => e.stopPropagation());

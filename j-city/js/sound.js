@@ -98,6 +98,14 @@
     stroke() { const f = 620 + Math.random() * 380; tone(f, 0, 0.09, 'sine', 0.07, f * 1.5); },
     peep(v) { const k = Math.max(0.15, v ?? 0.7); tone(1900, 0, 0.07, 'sine', 0.13 * k, 2700); tone(2500, 0.08, 0.08, 'sine', 0.1 * k, 1900); },
     stomp() { tone(75, 0, 0.55, 'sine', 0.45, 30); tone(150, 0, 0.18, 'square', 0.1, 55); tone(60, 0.14, 0.5, 'triangle', 0.22, 34); },
+    // 🐢 방패 착! · 화살 통! / 🥚 알 똑·쿵·쩍 / 🎳 데굴데굴·와르르 / 🍕 냠 (12/20)
+    shield() { [0, 0.07, 0.14].forEach((t, i) => { tone(420 + i * 90, t, 0.1, 'square', 0.07, 300); tone(210, t, 0.12, 'sine', 0.14); }); },
+    tink() { const f = 1500 + Math.random() * 500; tone(f, 0, 0.12, 'triangle', 0.13, f * 1.3); tone(f * 2.1, 0, 0.06, 'sine', 0.05); },
+    knock(big) { if (big) { tone(130, 0, 0.2, 'sine', 0.42, 70); tone(260, 0, 0.07, 'square', 0.08, 120); } else { tone(760, 0, 0.06, 'triangle', 0.3, 420); tone(380, 0, 0.09, 'sine', 0.2, 240); } },
+    crack() { [0, 0.05, 0.11].forEach(t => tone(1800 - t * 5000, t, 0.06, 'square', 0.07, 500)); tone(300, 0.05, 0.14, 'triangle', 0.12, 140); },
+    roll(k) { tone(85 + k * 40, 0, 0.12, 'sine', 0.16, 60 + k * 30); },
+    pins(n) { for (let i = 0; i < Math.min(5, n); i++) tone(680 + Math.random() * 420, i * 0.045, 0.1, 'triangle', 0.17, 360); },
+    munch() { [0, 0.16, 0.32].forEach(t => { tone(240, t, 0.08, 'square', 0.08, 130); tone(900, t, 0.04, 'triangle', 0.06, 500); }); },
     muted: () => muted,
     // 💥 대포 펑 · ✋ 하이파이브 짝 · 🔥 모닥불 타닥
     boom() { tone(95, 0, 0.5, 'sawtooth', 0.16, 38); tone(62, 0, 0.55, 'sine', 0.38, 30); tone(820, 0.02, 0.22, 'square', 0.05, 180); },

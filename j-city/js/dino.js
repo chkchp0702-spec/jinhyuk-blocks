@@ -80,6 +80,8 @@ window.G = window.G || {};
         transformed.y += abs(sin(iA.x)) * 0.08 * iA.y;`, ['', 'totalEmissiveRadiance += vColor * (0.07 + uNight * 0.2);']);
     baby = new THREE.InstancedMesh(bg, bm, 2); const bc = new THREE.Color(); [0xff9ac8, 0x7ac4ff].forEach((c, i) => { K.hide(baby, i); baby.setColorAt(i, bc.setHex(c)); bs.push({ x: 0, y: 0, z: 0, r: 0, ph: i, w: 0 }); });
     baby.frustumCulled = false; baby.visible = false; scene.add(baby);
+    // 🥚 똑똑 알(egg.js)에서 나오는 막내: 같은 모양을 따로 한 마리 (a: 걸음 · 걷는 정도 · 모자 1 · 신남)
+    D.kid = hex => { const g2 = bg.clone(), a = new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1, 0]), 4); g2.setAttribute('iA', a); const q = new THREE.InstancedMesh(g2, bm.clone(), 1); q.material.onBeforeCompile = bm.onBeforeCompile; q.material.customProgramCacheKey = bm.customProgramCacheKey; q.setColorAt(0, new THREE.Color(hex)); q.setMatrixAt(0, new THREE.Matrix4()); q.frustumCulled = false; return { o: q, a }; };
 
     // ---------- 🏴‍☠️ 해적선 (+z 앞, 물 높이 0) ----------
     const s = [], BR = 0x9a5a30, DB = 0x6e3e20, LT = 0xd8a060, RD = 0xe8404a;

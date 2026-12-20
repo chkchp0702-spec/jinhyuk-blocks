@@ -206,6 +206,7 @@
       else if (k0 === 'mage') { aR = -0.6; aL = -0.3; }
       else if (R.big) { aL = aR = -0.4; }
     }
+    if (u.tt > 0 && k0 === 'sword') { aL = -2.75; aLz = 0.75; aR = -0.5; bob -= 0.1; } // 🐢 방패를 머리 위로 번쩍
     // 공격 (swing: 0.25초 → 0)
     if (u.swing > 0) {
       const k = 1 - u.swing / 0.25, sn = Math.sin(k * Math.PI);
@@ -292,7 +293,7 @@
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
-    merging = []; gone = []; melonReset(); rideReset();
+    merging = []; gone = []; melonReset(); rideReset(); ttReset();
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -570,7 +571,7 @@
       if (!best) { t.cd = 0.3; continue; }
       t.cd = TOW.cd; t.ar.rotation.y = Math.atan2(best.x - (t.x + t.ar.position.x), best.z - (t.z + t.ar.position.z));
       shoot({ x: t.x + t.ar.position.x, y: t.base + TOW.h - 0.2, z: t.z + t.ar.position.z }, best.x, best.y + 1, best.z, 1);
-      hurt(best, 7 + 2 * S[t.w].lv.weapon, t.w);
+      if (!ttBlock(best)) hurt(best, 7 + 2 * S[t.w].lv.weapon, t.w);
     }
   }
 
@@ -582,7 +583,7 @@
   const KT = Object.assign({}, UT[0], { n: '왕검병', atk: UT[0].atk * KING.n, rng: 2.1, cost: UT[0].cost * KING.n });
   const CROWN = merge([[0.5, 0.12, 0.5, GOLDC, 0, 0, 0], [0.1, 0.18, 0.1, GOLDC, -0.2, 0.13, 0.2], [0.1, 0.18, 0.1, GOLDC, 0.2, 0.13, 0.2], [0.1, 0.18, 0.1, GOLDC, -0.2, 0.13, -0.2], [0.1, 0.18, 0.1, GOLDC, 0.2, 0.13, -0.2], [0.12, 0.1, 0.04, 0xe74c3c, 0, 0.02, 0.26]]);
   let gone = []; // 방금 합쳐진 병사 번호 [번호, 때]
-  const swords = w => units.filter(u => u.w === w && u.t === 0 && !u.king && !u.mg);
+  const swords = w => units.filter(u => u.w === w && u.t === 0 && !u.king && !u.mg && !(u.tt > 0));
   function makeKing(u) {
     u.king = 1; u.T = KT;
     const c = new THREE.Mesh(CROWN, VC); c.position.y = 2.02; u.rig.core.add(c); u.born = 0;
@@ -625,6 +626,93 @@
     if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'merge' }); if (G.Snd) G.Snd.magic(0); return; }
     mergeStart(myW);
   };
+
+  // ---------- 🐢 방패 거북이! (J12/20-1 · 컴퓨터랑·연합군) ----------
+  // 내 검병 3명 이상이 5칸 안에 모여 있으면 [🐢 거북이!] → 방패를 머리 위로 번쩍! 6초 동안 화살(궁수·성·탑)이 통통 튕겨요
+  // 엉금엉금 적 성 쪽으로 같이 걸어가요([후퇴]면 그 자리). 칼·마법은 그대로 다쳐요. 끝나고 12초 쉬기. 왕검병·합체 중인 병사는 빼요
+  // 연합군: 각자 자기 검병만. 방장이 계산하고, 병사 줄 끝에 거북이 표시(tt)와 튕긴 수(bn)를 보내요. 형제 대결엔 없어요
+  const TT = { n: 3, max: 9, r: 5, on: 6, cd: 12, mul: 0.6 };
+  let ttAt = {}, ttCd = 0, ttM = {}, ttBon = [];
+  function ttGroup(w) {
+    const sw = swords(w).filter(u => !(u.stun > 0) && !u.kb); let best = null;
+    for (const a of sw) { const l = sw.filter(b => Math.hypot(a.x - b.x, a.z - b.z) <= TT.r); if (l.length >= TT.n && (!best || l.length > best.l.length)) best = { c: a, l }; }
+    if (best) best.l = best.l.sort((a, b) => Math.hypot(a.x - best.c.x, a.z - best.c.z) - Math.hypot(b.x - best.c.x, b.z - best.c.z)).slice(0, TT.max);
+    return best;
+  }
+  Wr.turtleInfo = function () {
+    if (!Wr.on || pvp || ended || !S.length || ridG) return { ok: false };
+    const on = units.some(u => u.w === myW && u.tt > 0), g = on ? null : ttGroup(myW); if (!on && !g) return { ok: false };
+    let now = false; // 화살이 날아올 만하면 "지금이야!"
+    if (g && ttCd <= 0) { const c = castleC(1 - me); now = Math.hypot(g.c.x - c.x, g.c.z - c.z) < 17 || units.some(v => v.side !== me && v.T.shot === 1 && Math.hypot(v.x - g.c.x, v.z - g.c.z) < 13); }
+    return { ok: true, on, cd: ttCd, now };
+  };
+  function ttStart(w) {
+    const t = performance.now(), g = ttGroup(w); if (ended || pvp || !g || t - (ttAt[w] || -1e9) < (TT.on + TT.cd - 1) * 1000) return false;
+    ttAt[w] = t; const tg = { x: g.c.x, z: g.c.z, w, t: TT.on, at: 0 };
+    g.l.forEach((u, i) => { u.tt = TT.on; u.tg = tg; u.ti = i; u.tn = g.l.length; });
+    return true;
+  }
+  Wr.turtle = function () {
+    const i = Wr.turtleInfo(); if (pvp || ended || i.on) return;
+    if (!i.ok) { G.toastOnce('ttfew', '🐢 검병 ' + TT.n + '명이 가까이 모이면 방패 거북이가 될 수 있어요', 2); return; }
+    if (ttCd > 0) { G.toastOnce('ttcd', '🐢 방패 팔이 쉬는 중… ' + Math.ceil(ttCd) + '초', 1); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'turtle' }); } else if (!ttStart(myW)) return;
+    ttCd = TT.on + TT.cd; G.Snd && G.Snd.shield && G.Snd.shield();
+    G.toast('🐢 방패 거북이! 엉금엉금~ ' + TT.on + '초 동안 화살이 통통 튕겨 나가요');
+  };
+  // 거북이 안 자리: 가운데 한 명 + 둘레 동그랗게
+  function ttStep(u, dt) {
+    const g = u.tg, s = S[u.w], ec = castleC(1 - u.side), gd = Math.hypot(ec.x - g.x, ec.z - g.z);
+    if (g.at !== ttFrame) { // 한 프레임에 한 번만 거북이 전체가 움직여요
+      g.at = ttFrame; const dx = (ec.x - g.x) / (gd || 1), dz = (ec.z - g.z) / (gd || 1), sp = u.T.spd * TT.mul * dt;
+      if (s.order !== 'retreat' && gd > 7.6) { const nx = g.x + dx * sp, nz = g.z + dz * sp; if (groundAt(nx, nz) - groundAt(g.x, g.z) <= 4.2) { g.x = nx; g.z = nz; } else g.z += (g.side || (g.side = Math.random() < 0.5 ? 1 : -1)) * sp; }
+    }
+    const n = Math.max(1, u.tn - 1), a = u.ti ? (u.ti - 1) / n * 6.283 : 0, r = u.ti ? (n > 5 ? 1.35 : 1.1) : 0, tx = g.x + Math.cos(a) * r, tz = g.z + Math.sin(a) * r;
+    let tgt = null, td = u.T.rng + 0.5; for (const v of units) if (v.side !== u.side) { const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
+    u.fight = false;
+    if (u.cd <= 0) { if (tgt) attack(u, tgt); else if (Math.hypot(ec.x - u.x, ec.z - u.z) <= u.T.rng + 7.5) { u.cd = u.T.cd; u.swing = 0.25; hurtCastle(1 - u.side, dmgOf(u)); } }
+    const dx = tx - u.x, dz = tz - u.z, l = Math.hypot(dx, dz), sp = Math.min(l, u.T.spd * 1.6 * dt); u.walk = l > 0.03;
+    if (l > 0.001) { u.x = Math.max(1, Math.min(W.SX - 2, u.x + dx / l * sp)); u.z = Math.max(2, Math.min(W.SZ - 3, u.z + dz / l * sp)); }
+    u.face = tgt ? Math.atan2(tgt.x - u.x, tgt.z - u.z) : Math.atan2(ec.x - g.x, ec.z - g.z);
+    u.hop = 0; u.jump = 0; const gy = groundAt(u.x, u.z); u.y += (gy - u.y) * Math.min(1, dt * 10);
+  }
+  // 화살을 막았나요? 막았으면 방금 쏜 화살이 닿을 때 통! 튕겨요
+  function ttBlock(v) { if (!(v.tt > 0)) return false; v.bn = (v.bn | 0) + 1; const s = shots[shots.length - 1]; if (s && s.kind === 1) s.bo = v; return true; }
+  function ttBounce(u, s) {
+    const o = new THREE.Mesh(ARROWG, VC), y = u.y + 2.3, d = s ? Math.atan2(s.sx - s.tx, s.sz - s.tz) : Math.random() * 6.28, a = d + (Math.random() - 0.5) * 1.6;
+    o.position.set(u.x, y, u.z); G.scene.add(o); ttBon.push({ o, vx: Math.sin(a) * 4, vy: 6.5, vz: Math.cos(a) * 4, t: 0 }); if (ttBon.length > 24) G.scene.remove(ttBon.shift().o);
+    G.FX.pop(u.x, y, u.z, 0xffe14d, 5, 2.2); if (Math.hypot(P.x - u.x, P.z - u.z) < 45 && G.Snd && G.Snd.tink) G.Snd.tink();
+  }
+  function ttModel(w) { // 등딱지 + 웃는 머리 + 짧은 꼬리 (앞이 +z)
+    const GR = 0x58b84e, G2 = 0x3f9440, G3 = 0x8ede6a, SK = 0xa6e07a, K = 0x2b3a20, c = SIDE_COL[w], g = new THREE.Group(), L = [];
+    L.push([3.5, 0.26, 2.9, c, 0, 0, 0], [2.9, 0.26, 3.5, c, 0, 0, 0], [3.1, 0.34, 2.6, GR, 0, 0.26, 0], [2.6, 0.34, 3.1, GR, 0, 0.26, 0], [2.4, 0.32, 1.9, GR, 0, 0.56, 0], [1.9, 0.32, 2.4, GR, 0, 0.56, 0], [1.4, 0.2, 1.4, GR, 0, 0.78, 0]);
+    for (const [x, z, y, q] of [[0, 0, 0.87, 0.95], [0.95, 0.5, 0.72, 0.55], [-0.95, 0.5, 0.72, 0.55], [0.95, -0.5, 0.72, 0.55], [-0.95, -0.5, 0.72, 0.55], [0, 1.0, 0.72, 0.6], [0, -1.0, 0.72, 0.6]]) L.push([q, 0.06, q, G2, x, y, z], [q * 0.66, 0.08, q * 0.66, G3, x, y + 0.01, z]);
+    g.add(new THREE.Mesh(merge(L), VC));
+    const h = new THREE.Group(); h.position.set(0, 0.05, 1.75); g.add(h);
+    h.add(new THREE.Mesh(merge([[0.6, 0.5, 0.5, SK, 0, -0.05, 0.1], [0.95, 0.85, 0.85, SK, 0, 0.2, 0.65], [0.16, 0.24, 0.05, K, -0.24, 0.32, 1.09], [0.16, 0.24, 0.05, K, 0.24, 0.32, 1.09], [0.06, 0.08, 0.04, 0xffffff, -0.21, 0.38, 1.12], [0.06, 0.08, 0.04, 0xffffff, 0.27, 0.38, 1.12],
+      [0.36, 0.06, 0.05, K, 0, 0.02, 1.09], [0.07, 0.08, 0.05, K, -0.2, 0.07, 1.09], [0.07, 0.08, 0.05, K, 0.2, 0.07, 1.09], [0.16, 0.1, 0.04, 0xff9aa6, -0.38, 0.12, 1.08], [0.16, 0.1, 0.04, 0xff9aa6, 0.38, 0.12, 1.08]]), VC));
+    const t = new THREE.Mesh(merge([[0.3, 0.22, 0.6, SK, 0, 0, -0.2], [0.16, 0.14, 0.3, SK, 0, 0.04, -0.6]]), VC); t.position.set(0, 0, -1.7); g.add(t);
+    G.scene.add(g); g.visible = false; return { g, h, t, k: 0 };
+  }
+  let ttFrame = 0;
+  function ttTick(dt, time) {
+    ttFrame++; if (ttCd > 0) ttCd = Math.max(0, ttCd - dt);
+    for (const u of units) if (u.tt > 0 && !u.remote) { u.tt -= dt; if (u.tt <= 0 || !u.tg || ended) { u.tt = 0; u.tg = null; } }
+    for (const w of [0, 1, 2]) {
+      const l = units.filter(u => u.w === w && u.tt > 0); let m = ttM[w]; if (!l.length && !m) continue; if (!m) m = ttM[w] = ttModel(w);
+      if (!l.length) m.on = 0; m.k += ((l.length ? 1 : 0) - m.k) * Math.min(1, dt * 9); m.g.visible = m.k > 0.03; if (!m.g.visible) continue;
+      if (l.length) {
+        let x = 0, y = 0, z = 0; for (const u of l) { x += u.x; y += u.y; z += u.z; } x /= l.length; y /= l.length; z /= l.length;
+        if (!m.on) { m.on = 1; m.x = x; m.y = y; m.z = z; } const q = Math.min(1, dt * 10); m.x += (x - m.x) * q; m.y += (y - m.y) * q; m.z += (z - m.z) * q;
+        const c = castleC(1 - sideOfW(w)); m.g.rotation.y = Math.atan2(c.x - m.x, c.z - m.z); m.n = l.length;
+      }
+      const q = (m.n > 6 ? 1.22 : m.n > 3 ? 1.05 : 0.92) * m.k;
+      m.g.position.set(m.x, m.y + 2.15 + Math.abs(Math.sin(time * 5)) * 0.07, m.z); m.g.scale.setScalar(Math.max(0.01, q)); m.g.rotation.z = Math.sin(time * 5) * 0.05;
+      m.h.position.z = 1.75 + Math.sin(time * 5) * 0.12; m.h.rotation.y = Math.sin(time * 2.3) * 0.2; m.t.rotation.y = Math.sin(time * 9) * 0.5;
+    }
+    for (let i = ttBon.length - 1; i >= 0; i--) { const b = ttBon[i]; b.t += dt; b.vy -= 14 * dt; const p = b.o.position; p.x += b.vx * dt; p.y += b.vy * dt; p.z += b.vz * dt; b.o.rotation.x += dt * 16; b.o.rotation.y += dt * 7; if (b.t > 1.1) { G.scene.remove(b.o); ttBon.splice(i, 1); } }
+  }
+  function ttReset() { ttAt = {}; ttCd = 0; ttBon.forEach(b => G.scene.remove(b.o)); ttBon = []; for (const w in ttM) { ttM[w].k = 0; ttM[w].g.visible = false; } }
 
   // ---------- 🍉 수박 투석기 (J12/18-7 · 컴퓨터랑·연합군) ----------
   // 우리 성 앞 투석기 한 대. 5칸 안에 가면 [🍉 싣기] → 바라보는 쪽에 동그라미 → [🍉 발사!] (위를 보면 멀리, 아래를 보면 가까이)
@@ -1042,6 +1130,7 @@
     }
     const s = S[u.w], dir = dirOf(u.side);
     u.cd -= dt;
+    if (u.tt > 0 && u.tg) { ttStep(u, dt); return; } // 🐢 방패 거북이 안에서는 같이 엉금엉금
     if (u.rd && performance.now() - u.rd.at > 1500) u.rd = null;
     if (u.rd) { driveGolem(u, dt); return; }
     // 가장 가까운 적
@@ -1100,6 +1189,7 @@
     u.cd = u.T.cd; u.swing = 0.25;
     const d = dmgOf(u);
     if (u.T.shot) shoot(u, v.x, v.y + 1, v.z, u.T.shot);
+    if (u.T.shot === 1 && ttBlock(v)) return; // 🐢 통!
     if (u.T.splash) { for (const w of units.slice()) if (w.side !== u.side && Math.hypot(w.x - v.x, w.z - v.z) < u.T.splash) hurt(w, w === v ? d : d * 0.5, u.w); }
     else hurt(v, d, u.w);
   }
@@ -1112,7 +1202,7 @@
     if (!best) return;
     castleCd[side] = 1.1;
     shoot({ x: c.x, y: W.topSolid(c.x | 0, c.z | 0) - 1, z: c.z }, best.x, best.y + 1, best.z, 1);
-    hurt(best, 6 + 2 * S[side].lv.weapon);
+    if (!ttBlock(best)) hurt(best, 6 + 2 * S[side].lv.weapon);
   }
   // 컴퓨터 장군
   function ai(dt) {
@@ -1158,14 +1248,15 @@
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
-    for (const [id, t, x, z, hp, mx, sw, w, kg, st, sn] of d.u || []) {
+    for (const [id, t, x, z, hp, mx, sw, w, kg, st, sn, tt, bn] of d.u || []) {
       if (!UT[t] || !S[w]) continue;
       seen.add(id);
       let u = units.find(v => v.id === id);
       if (!u) u = addUnit(sideOfW(w), t, id, x, z, w);
       if (kg === 1 && !u.king) makeKing(u);
       if (kg === 2 && !u.mini) makeMini(u);
-      u.stun = st === 1 ? 1 : 0; u.fall = st === 2;
+      u.stun = st === 1 ? 1 : 0; u.fall = st === 2; u.tt = tt ? 1 : 0;
+      if (u.bn !== undefined && (bn | 0) > u.bn) ttBounce(u); u.bn = bn | 0;
       if ((sn | 0) > (u.sn || 0)) { if (u.sn !== undefined) stompFx(u); } u.sn = Math.max(u.sn || 0, sn | 0);
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
@@ -1213,6 +1304,7 @@
     if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
     else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
     else if (d.c === 'merge') mergeStart(w);
+    else if (d.c === 'turtle') ttStart(w);
     else if (d.c === 'rd' || d.c === 'stomp') {
       const u = units.find(v => v.id === d.id && v.w === w && v.T.big); if (!u || ended) return;
       if (d.c === 'stomp') stomp(u, 1);
@@ -1251,7 +1343,7 @@
       G.Net.pub('coop/st/' + G.Net.me(), {
         m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
-        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : u.mini ? 2 : 0, u.stun > 0 ? 1 : u.kb ? 2 : 0, u.sn | 0]),
+        u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : u.mini ? 2 : 0, u.stun > 0 ? 1 : u.kb ? 2 : 0, u.sn | 0, u.tt > 0 ? 1 : 0, u.bn | 0]),
         mg: gone.map(a => a[0]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
         tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
@@ -1280,6 +1372,7 @@
     rideTick(dt);
     hillTick(dt, time);
     melonTick(dt, time);
+    ttTick(dt, time);
     crateTick(dt, time);
     if (coop && !host) { /* 방장이 계산해요 */ }
     else if (coop && !ended) {
@@ -1307,6 +1400,7 @@
     tickCorpses(dt);
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.t += dt / 0.35;
+      if (s.t >= 1 && s.bo) ttBounce(s.bo, s);
       if (s.t >= 1) { G.scene.remove(s.o); shots.splice(i, 1); if (s.kind === 2 && G.FX && G.FX.pop) G.FX.pop(s.tx, s.ty, s.tz, 0xc39bff, 14); continue; }
       const at = t => [s.sx + (s.tx - s.sx) * t, s.sy + (s.ty - s.sy) * t + Math.sin(t * Math.PI) * 1.2, s.sz + (s.tz - s.sz) * t];
       const p = at(s.t), q = at(Math.min(1, s.t + 0.05));
