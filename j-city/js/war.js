@@ -39,7 +39,7 @@
   const castleC = s => ({ x: castleX(s) + 5.5, z: W.SZ / 2 - 5 + 5.5 });
   const dirOf = s => (s === 0 ? 1 : -1);
   function newSide() { return { coins: 100, lv: { mine: 0, weapon: 0, armor: 0, age: 1 }, order: 'advance', hp: CASTLE_HP }; }
-  Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.shots = () => shots; /* 마법 꼬리 그림용 (battle.js) */ Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
+  Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.shots = () => shots; /* 마법 꼬리 그림용 (battle.js) */ Wr.melons = () => mlFly; /* 수박 꼬리 그림용 (runes.js) */ Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
   Wr.maxHp = side => (coop && side === 1 ? COOP_HP : CASTLE_HP);
   const sideOfW = w => (w === 2 ? 0 : w);
   const wOf = who => (who === 'jy' ? 2 : 0);

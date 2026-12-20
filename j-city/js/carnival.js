@@ -14,7 +14,10 @@ window.G = window.G || {};
   const sl = { on: false, cx: 0, cz: 0, a: 0 };
   const W = () => G.W;
   const hash = (x, z, s) => { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+  // 멀면 간단히(12/20): 눈·단추처럼 작은 조각(반지름 0.16 아래)을 맨 뒤로 모아 두고, 멀리 있을 땐 그 앞까지만 그려요 (아래 C.slim)
+  const tiny = p => { const g = p.g; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius * (p.m ? p.m.getMaxScaleOnAxis() : 1) < 0.16; };
   function merge(parts, extras) {
+    const sm = [], bg = []; for (const p of parts) (tiny(p) ? sm : bg).push(p); parts = bg.concat(sm); let big = 0; for (const p of bg) big += p.g.index.count;
     let nv = 0, ni = 0; for (const p of parts) { nv += p.g.attributes.position.count; ni += p.g.index.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), clr = new Float32Array(nv * 3), idx = new Uint16Array(ni), ex = {};
     for (const e of extras || []) ex[e] = new Float32Array(nv);
@@ -30,8 +33,14 @@ window.G = window.G || {};
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(clr, 3));
     for (const e in ex) g.setAttribute(e, new THREE.BufferAttribute(ex[e], 1));
-    g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.userData.big = big; g.userData.all = ni; return g;
   }
+  const lp = new THREE.Vector3(), lq = new THREE.Vector3();
+  function slimDraw(r, s, cam) { // 그리기 바로 앞: 작은 조각이 화면에서 1점도 안 될 만큼 멀면 빼요
+    const g = this.geometry, sc = Math.hypot(this.matrixWorld.elements[0], this.matrixWorld.elements[1], this.matrixWorld.elements[2]), d = lp.setFromMatrixPosition(this.matrixWorld).distanceTo(lq.setFromMatrixPosition(cam.matrixWorld)) - g.userData.rad * sc;
+    g.setDrawRange(0, d > 34 * sc ? g.userData.big : g.userData.all);
+  }
+  C.slim = function (scene) { for (const m of scene.children) { const g = m.geometry, u = g && g.userData; if (m.isMesh && !m.isInstancedMesh && u && u.big && u.all - u.big > 300) { if (!g.boundingSphere) g.computeBoundingSphere(); u.rad = Math.min(30, g.boundingSphere.center.length() + g.boundingSphere.radius); m.onBeforeRender = slimDraw; } } };
   const mtx = (x, y, z, rx, ry, rz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(1, 1, 1));
   const bx = (w, h, d, x, y, z, c, a, rx, ry, rz) => ({ g: new THREE.BoxGeometry(w, h, d), m: mtx(x, y, z, rx, ry, rz), c, a });
   const sph = (r, x, y, z, sx, sy, sz, c, a, ws, hs) => { const g = new THREE.SphereGeometry(r, ws || 8, hs || 6); g.scale(sx, sy, sz); g.computeVertexNormals(); return { g, m: mtx(x, y, z), c, a }; };

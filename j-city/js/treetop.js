@@ -121,9 +121,9 @@ window.G = window.G || {};
     if (s.gap) for (const q of sets) { if (q === s) break; for (const [, p] of q.reg) if (p && Math.hypot(p.x - x, p.z - z) < s.gap) return true; }
     return false;
   }
-  function findIn(s, rx, rz) {
+  function findIn(s, rx, rz, me) {
     const c = [], w = W(), twn = w.mode === 'kingdom' ? w.TOWNS : [], { RG } = s;
-    for (let x = rx * RG + 2; x < rx * RG + RG - 2; x++) for (let z = rz * RG + 2; z < rz * RG + RG - 2; z++) { if (twn.some(t => Math.hypot(x - t.x - 48, z - t.z - 48) < (s.gap ? 10 : 18))) continue; const h = K.hash(x, z, s.seed); if (h < 0.5) c.push([h, x, z]); }
+    for (let x = rx * RG + 2; x < rx * RG + RG - 2; x++) for (let z = rz * RG + 2; z < rz * RG + RG - 2; z++) { if (twn.some(t => Math.hypot(x - t.x - 48, z - t.z - 48) < (s.gap ? 10 : 18))) continue; if (s.away && Math.hypot(x - me.x, z - me.z) < s.away) continue; /* 내가 선 자리에 겹쳐 생기지 않게 */ const h = K.hash(x, z, s.seed); if (h < 0.5) c.push([h, x, z]); }
     c.sort((a, b) => a[0] - b[0]);
     for (const [, x, z] of c) { const y = spotOk(s, x, z); if (y >= 0 && !busy(s, x + 0.5, z + 0.5)) return { x: x + 0.5, y, z: z + 0.5, r: 0 }; }
     return null;
@@ -133,7 +133,7 @@ window.G = window.G || {};
     const R = 62, RG = s.RG; let b = null, bd = R;
     for (let rx = Math.floor((me.x - R) / RG); rx <= Math.floor((me.x + R) / RG); rx++) for (let rz = Math.floor((me.z - R) / RG); rz <= Math.floor((me.z + R) / RG); rz++) {
       if (rx < 0 || rz < 0 || rx * RG >= W().SX || rz * RG >= W().SZ) continue;
-      const k = rx + ',' + rz; if (!s.reg.has(k)) s.reg.set(k, findIn(s, rx, rz)); const p = s.reg.get(k); if (!p) continue;
+      const k = rx + ',' + rz; if (!s.reg.has(k)) s.reg.set(k, findIn(s, rx, rz, me)); const p = s.reg.get(k); if (!p) continue;
       const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < bd) { bd = d; b = p; p.k = k; }
     }
     if (b && b !== s.spot) { b.r = Math.round(Math.atan2(me.x - b.x, me.z - b.z) / 0.3927) * 0.3927; s.mesh.position.set(b.x, b.y, b.z); s.mesh.rotation.y = b.r; } // 앞모습이 내 쪽을 보게
