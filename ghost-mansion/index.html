@@ -27,7 +27,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 #touch{position:fixed;inset:0}
 .hud{position:fixed;pointer-events:none;text-shadow:0 2px 4px #000}
 #tl{left:max(12px,env(safe-area-inset-left));top:10px;display:flex;gap:10px;align-items:center}
-.chip{background:rgba(10,8,16,.72);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:20px}
+.chip{background:linear-gradient(rgba(24,18,32,.82),rgba(8,6,12,.82));border:1px solid #5a4724;border-radius:12px;padding:6px 12px;font-size:20px}
 #timer.low{color:var(--red);animation:pulse .6s infinite alternate}
 #timer.fake{color:var(--red);transform:skewX(-12deg)}
 @keyframes pulse{to{transform:scale(1.12)}}
@@ -70,7 +70,11 @@ h2{font-family:'East Sea Dokdo','Jua',sans-serif;font-weight:400;font-size:44px;
 .big{font-size:25px;padding:14px 40px;border-radius:18px;background:linear-gradient(#e2574f,#96211c);box-shadow:0 6px 0 #4f0f0c,0 0 30px rgba(216,65,58,.45);color:#fff}
 .big:active{transform:translateY(4px);box-shadow:0 2px 0 #4f0f0c}
 .ghostbtn{font-size:17px;padding:10px 20px;border-radius:14px;background:#221b2c;border:1px solid var(--line);margin:6px}
-.panel{touch-action:pan-y;background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:16px 18px;width:min(640px,94vw);max-height:94vh;overflow:auto;position:relative;box-shadow:0 0 60px #000}
+.panel{touch-action:pan-y;transition:transform .2s;background:linear-gradient(#1c1626,#110d18);border:2px solid #6b5327;outline:1px solid #2a2233;outline-offset:4px;border-radius:20px;padding:16px 18px;width:min(640px,94vw);max-height:94vh;overflow:auto;position:relative;box-shadow:0 0 90px #000,inset 0 0 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(232,194,106,.25)}
+#peek{position:fixed;inset:0;pointer-events:none;display:none;overflow:hidden}
+#peek.go{display:block}
+#peek canvas{position:absolute;top:14%;left:-40%;height:min(62vh,420px);filter:drop-shadow(0 0 30px #9cf);animation:peek 1.5s ease-in-out forwards}
+@keyframes peek{0%{left:-40%;opacity:0}30%{opacity:.95}70%{opacity:.95}100%{left:105%;opacity:0}}
 .x{position:absolute;right:10px;top:10px;width:42px;height:42px;border-radius:12px;background:#221b2c;border:1px solid var(--line);font-size:19px}
 #pzW{color:var(--red);font-size:16px;min-height:22px}
 #pzB{font-size:18px;line-height:1.5}
@@ -121,9 +125,10 @@ h2{font-family:'East Sea Dokdo','Jua',sans-serif;font-weight:400;font-size:44px;
   <button class="big" id="bStart">게임 시작</button>
   <p class="sub" style="font-size:15px">📱 왼쪽 화면: 움직이기(살짝 밀면 살금살금) · 오른쪽 화면: 둘러보기<br>💻 WASD 이동 · 마우스 끌어서 둘러보기 · Shift 살금살금 · E 손대기<br><span id="best"></span></p>
 </div>
+<div id="peek"><canvas id="peekC" width="220" height="260"></canvas></div>
 <script>
 // 3D 도구는 같은 폴더에서 먼저 찾고, 없으면 인터넷 창고에서 받아요
-(function(){var GMV='c6beb15eb5';
+(function(){var GMV='1762e683e5';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==GMV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 function L(s,ok,err){var e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=err;document.body.appendChild(e);}
