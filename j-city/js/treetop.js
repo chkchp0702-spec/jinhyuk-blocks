@@ -104,6 +104,7 @@ window.G = window.G || {};
   // ---------- 자리: 구역마다 하나 (늘 같은 자리), 짓거나 파면 비켜요 ----------
   let sets = [];
   const mk = (RG, seed, flat, air, gap, mesh) => ({ RG, seed, flat, air, gap, mesh, reg: new Map(), spot: null, k: '', t: 0 });
+  T.add = (...a) => { const s = mk(...a); sets.push(s); return s; }; // 다른 파일의 풀밭 장식(솜사탕 수레 coaster.js)도 같은 방법으로 자리를 찾아요
   function spotOk(s, x, z) { // flat 안쪽은 1칸 차이까지 풀밭, air 둘레엔 나무·건물이 없어야 해요
     const w = W(), R = s.air; if (x < R + 2 || z < R + 2 || x >= w.SX - R - 2 || z >= w.SZ - R - 2) return -1;
     const g = w.topSolid(x, z); if (g < w.SEA || w.get(x, g, z) !== w.B.GRASS || w.get(x, g + 1, z)) return -1;
@@ -117,7 +118,7 @@ window.G = window.G || {};
   function busy(s, x, z) {
     const r = s.air + 0.6; for (const f of [G.Hillside && G.Hillside.near, G.Festival && G.Festival.near, G.Carnival && G.Carnival.near]) if (f && f(x, z, r)) return true;
     for (const [, p] of G.Skyrail._m().reg) if (p && Math.abs(p.x - x) < (p.ax ? 9.5 : 4) + r && Math.abs(p.z - z) < (p.ax ? 4 : 9.5) + r) return true;
-    if (s.gap) for (const [, p] of sets[0].reg) if (p && Math.hypot(p.x - x, p.z - z) < s.gap) return true;
+    if (s.gap) for (const q of sets) { if (q === s) break; for (const [, p] of q.reg) if (p && Math.hypot(p.x - x, p.z - z) < s.gap) return true; }
     return false;
   }
   function findIn(s, rx, rz) {

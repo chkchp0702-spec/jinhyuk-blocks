@@ -168,7 +168,7 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); scene.background = null;
+  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); G.Coaster.init(scene); G.Unicorn.init(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
@@ -705,8 +705,17 @@
 
   // ---------- 게임 루프 ----------
   let last = performance.now(), tickT = 1, hudT = 0, autoT = 5;
+  // 휴대폰이 버거워하면(6초 평균 초당 24장 아래) 화면 촘촘함을 한 단계씩만 낮춰서 다시 부드럽게 해요
+  let slowT = 0, slowN = 0;
+  function keepSmooth(ms) {
+    if (!started || paused || ms > 250) { slowT = slowN = 0; return; } // 쉬는 중·다른 앱 보는 중은 빼고
+    slowT += ms; slowN++; if (slowT < 6000) return;
+    const avg = slowT / slowN, r = ren.getPixelRatio(); slowT = slowN = 0;
+    if (avg > 42 && r > 1) ren.setPixelRatio(Math.max(1, r - 0.25));
+  }
   function loop(now) {
     requestAnimationFrame(loop);
+    keepSmooth(now - last);
     const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
     const run = started && !paused;
     if (run) {
@@ -821,6 +830,8 @@
     G.Skyisle.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Dino.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Volley.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Coaster.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Unicorn.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Looks.update(dt);
 
     // 바라보는 블록 / 건물 미리보기

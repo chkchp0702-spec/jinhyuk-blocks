@@ -47,6 +47,16 @@
   // ---------- 병사 모양 ----------
   // 부위(몸통·팔·다리·말)마다 상자 여러 개를 한 몸으로 합쳐요 → 자세하게 꾸며도 그리기 호출은 오히려 줄어요
   const VC = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // 시대가 오르거나 갑옷을 강화하면 새로 만드는 병사 갑옷이 바뀌어요 (그림만: 0 보통 → 1 은빛 강철 → 2 황금). 밝은 쇠·금빛 위로 반짝 빛줄기가 지나가요
+  const VCS = new THREE.MeshLambertMaterial({ vertexColors: true });
+  VCS.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = G.Carnival.kit.uTime;
+    sh.vertexShader = 'varying vec3 vSh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSh = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vSh;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float mt = smoothstep(0.62, 0.8, max(vColor.r, vColor.g)) * step(0.45, vColor.g); float b = fract((vSh.y * 0.9 + (vSh.x + vSh.z) * 0.35) * 0.32 - uTime * 0.4); totalEmissiveRadiance += vColor * mt * (0.14 + 0.75 * smoothstep(0.86, 0.95, b) * (1.0 - smoothstep(0.95, 1.0, b))); }`);
+  };
+  VCS.customProgramCacheKey = () => 'war-shiny';
+  const rankOf = w => { const s = S[w]; if (!s || !s.lv) return 0; return s.lv.age >= 4 || s.lv.armor >= 4 ? 2 : s.lv.age >= 3 || s.lv.armor >= 2 ? 1 : 0; };
   const GLOWM = new THREE.MeshBasicMaterial({ color: 0xe3c6ff, fog: false });
   const ORBG = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   const PC = {}, _m = new THREE.Matrix4(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -71,7 +81,35 @@
   const dark = (c, k) => (((c >> 16 & 255) * k) << 16) | (((c >> 8 & 255) * k) << 8) | ((c & 255) * k);
   const SKIN = 0xf6d2b0, EYE = 0x222222, STEEL = 0xc9d1d9, STEEL2 = 0x8f99a3, WOOD = 0x8b5a2b, WOOD2 = 0x5e3b1b, BOOT = 0x3b2a1a, GOLDC = 0xf2c230;
   // 사람 병사 한 명의 부위 목록 (모두 앞쪽이 +z)
-  function humanParts(T, sc) {
+  function dress(k, rk, sc, sd, core, leg, armL, armR) { // 새 갑옷: rk 1 은빛 강철, 2 황금 테두리·망토·깃털
+    const ML = rk > 1 ? 0xffcf45 : 0xe2eaf2, M2 = rk > 1 ? 0xe8edf2 : 0xb4bfca, TR = rk > 1 ? 0xfff6d8 : ML, GEM = 0x6affea;
+    if (k !== 'mage') {
+      core.push([0.46, 0.34, 0.06, ML, 0, 1.04, 0.17], [0.48, 0.06, 0.07, TR, 0, 1.2, 0.175], [0.48, 0.05, 0.07, TR, 0, 0.87, 0.175], [0.12, 0.12, 0.04, rk > 1 ? GEM : sc, 0, 1.04, 0.205, 0, 0, 0.785]); // 가슴판 + 보석
+      for (const a of [armL, armR]) a.push([0.26, 0.17, 0.3, ML, 0, 0.02, 0], [0.28, 0.05, 0.32, TR, 0, -0.07, 0], [0.2, 0.16, 0.22, M2, 0, -0.36, 0]); // 어깨·팔 보호대
+      leg.push([0.24, 0.24, 0.27, M2, 0, -0.36, 0.01], [0.25, 0.05, 0.28, TR, 0, -0.25, 0.01]);
+    } else {
+      for (const a of [armL, armR]) a.push([0.28, 0.1, 0.32, 0xffce3a, 0, 0.04, 0], [0.22, 0.08, 0.24, 0xffce3a, 0, -0.4, 0]);
+      core.push([0.64, 0.05, 0.44, 0xffce3a, 0, 0.16, 0], [0.14, 0.14, 0.05, GEM, 0, 1.02, 0.2, 0, 0, 0.785]);
+    }
+    if (rk > 1 && k !== 'knight') core.push([0.5, 0.72, 0.05, sc, 0, 0.86, -0.22, 0.14], [0.52, 0.06, 0.06, TR, 0, 0.5, -0.275, 0.14], [0.54, 0.1, 0.1, TR, 0, 1.22, -0.17]); // 망토
+    if (k === 'sword') { core.push([0.48, 0.06, 0.48, TR, 0, 1.6, 0], [0.09, 0.14 + rk * 0.08, 0.4, sc, 0, 1.86 + rk * 0.03, -0.05]); if (rk > 1) { armR.push([0.1, 0.05, 0.66, 0xfff0a0, 0, -0.52, 0.6]); armL.push([0.06, 0.06, 0.52, TR, 0.13, -0.03, 0.06], [0.06, 0.06, 0.52, TR, 0.13, -0.57, 0.06]); } }
+    if (k === 'archer') { // 깃털 모자 · 커다란 활 · 빛나는 촉
+      core.push([0.5, 0.06, 0.52, TR, 0, 1.56, 0.02], [0.05, 0.36, 0.12, 0xff5a5a, 0.22, 1.86, -0.08, -0.45], [0.05, 0.26, 0.1, 0xffffff, 0.24, 1.78, 0.0, -0.45]);
+      armL.push([0.08, 0.09, 0.3, TR, 0, -0.61, 0], [0.07, 0.07, 0.22, TR, 0, -0.4, 0.5, -0.95], [0.07, 0.07, 0.22, TR, 0, -0.4, -0.5, 0.95]); armR.push([0.1, 0.12, 0.1, rk > 1 ? GEM : 0xffffff, 0, -1.02, 0]);
+    }
+    if (k === 'spear') { core.push([0.46, 0.2, 0.46, ML, 0, 1.68, 0], [0.5, 0.05, 0.5, TR, 0, 1.61, 0], [0.1, 0.22, 0.1, sc, 0, 1.88, 0]); armR.push([0.16, 0.06, 0.3, TR, 0, -0.5, 1.5], [0.05, 0.22, 0.1, TR, 0, -0.5, 1.36]); armL.push([0.06, 0.06, 0.4, TR, 0.13, 0.0, 0.05], [0.06, 0.06, 0.4, TR, 0.13, -0.6, 0.05]); }
+    if (k === 'knight') { // 투구 날개 · 큰 깃털 · 황금 창
+      core.push([0.48, 0.07, 0.48, TR, 0, 1.62, 0], [0.1, 0.3 + rk * 0.08, 0.14, sc, 0, 1.94, 0.08], [0.1, 0.24 + rk * 0.08, 0.14, sc, 0, 1.88, -0.1], [0.1, 0.2, 0.14, sc, 0, 1.78, -0.26], [0.54, 0.06, 0.06, TR, 0, 0.5, -0.24, 0.12]);
+      for (const d of [-1, 1]) core.push([0.05, 0.14, 0.3, rk > 1 ? 0xfff6d8 : ML, d * 0.27, 1.66, -0.1, 0.5], [0.05, 0.12, 0.22, rk > 1 ? 0xfff6d8 : ML, d * 0.28, 1.78, -0.16, 0.7]);
+      armR.push([0.13, 0.13, 0.12, TR, 0, -0.5, 1.2], [0.13, 0.13, 0.12, TR, 0, -0.5, 1.75], [0.3, 0.3, 0.06, TR, 0, -0.5, 0.15]); armL.push([0.06, 0.06, 0.38, TR, 0.13, -0.07, 0.05], [0.06, 0.06, 0.38, TR, 0.13, -0.53, 0.05]);
+    }
+  }
+  function barding(rk, sc) { // 말 갑옷
+    const ML = rk > 1 ? 0xffcf45 : 0xe2eaf2, TR = rk > 1 ? 0xfff6d8 : 0xb4bfca, p = [[0.4, 0.16, 0.5, ML, 0, 1.79, 1.02], [0.42, 0.05, 0.52, TR, 0, 1.71, 1.02], [0.7, 0.4, 0.14, ML, 0, 1.0, 0.72], [0.72, 0.06, 0.16, TR, 0, 1.2, 0.72], [0.72, 0.36, 0.34, ML, 0, 1.06, -0.58], [0.74, 0.06, 0.36, TR, 0, 0.89, -0.58], [0.42, 0.14, 0.12, ML, 0, 1.5, 0.82, 0.5], [0.42, 0.14, 0.12, ML, 0, 1.3, 0.94, 0.5]];
+    p.push([0.08, 0.3, 0.08, sc, 0, 2.02, 0.9, -0.2]); if (rk > 1) p.push([0.1, 0.16, 0.1, 0xffce3a, 0, 1.95, 1.2, 0.5], [0.06, 0.2, 0.06, 0xfff0a0, 0, 2.08, 1.27, 0.5]); // 깃털 · 황금 뿔
+    return p;
+  }
+  function humanParts(T, sc, rk) {
     const k = T.k, sd = dark(sc, 0.7);
     const shirt = { sword: 0xa4adb5, archer: 0x2e8b57, spear: 0x9c7a4a, knight: 0xd0d6dc, mage: 0x5b2c83 }[k];
     const pants = k === 'mage' ? 0x4a2470 : k === 'knight' ? 0x9aa3ad : 0x34495e;
@@ -114,29 +152,31 @@
       armR.push([0.07, 1.4, 0.07, WOOD, 0, -0.32, 0.14], [0.14, 0.06, 0.14, GOLDC, 0, 0.32, 0.14]);
       glow = [0, 0.46, 0.14];
     }
+    if (rk) dress(k, rk, sc, sd, core, leg, armL, armR);
     return { core, leg, armL, armR, glow };
   }
-  function geoOf(t, side, name, fn) { const key = t + ':' + side + ':' + name; return PC[key] || (PC[key] = merge(fn())); }
-  function pivot(parent, geo, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geo, VC)); parent.add(p); return p; }
+  function geoOf(t, side, name, fn, rk) { const key = t + ':' + side + ':' + name + ':' + (rk || 0); return PC[key] || (PC[key] = merge(fn())); }
+  function pivot(parent, geo, x, y, z, mat) { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geo, mat || VC)); parent.add(p); return p; }
   function makeMesh(t, side, col) {
     const T = UT[t], g = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'YXZ'; g.add(body);
     const hpSide = side; side = col ?? side;
-    const sc = SIDE_COL[side], R = { body };
+    const sc = SIDE_COL[side], R = { body }, rk = rankOf(side), MT = rk ? VCS : VC;
     let top = 2.25;
     if (T.big) {
       const ST = 0x8e979c, ST2 = 0x6f787d, MOSS = 0x58a83a;
       R.core = new THREE.Mesh(geoOf(t, side, 'core', () => [
         [1.5, 1.2, 0.9, ST, 0, 1.5, 0], [1.56, 0.24, 0.96, sc, 0, 1.25, 0], [0.5, 0.5, 0.1, ST2, 0.3, 1.65, 0.46], [0.1, 0.4, 0.04, 0x444444, -0.4, 1.6, 0.47],
         [0.8, 0.7, 0.72, ST, 0, 2.45, 0], [0.16, 0.12, 0.04, 0xffe066, -0.18, 2.5, 0.37], [0.16, 0.12, 0.04, 0xffe066, 0.18, 2.5, 0.37], [0.6, 0.1, 0.05, 0x444444, 0, 2.27, 0.37],
-        [0.82, 0.14, 0.74, MOSS, 0, 2.82, 0], [0.5, 0.14, 0.6, MOSS, -0.5, 2.15, 0], [0.4, 0.14, 0.5, MOSS, 0.55, 2.15, 0.1]]), VC);
+        [0.82, 0.14, 0.74, MOSS, 0, 2.82, 0], [0.5, 0.14, 0.6, MOSS, -0.5, 2.15, 0], [0.4, 0.14, 0.5, MOSS, 0.55, 2.15, 0.1],
+        ...(rk > 1 ? [[0.9, 0.12, 0.82, 0xffce3a, 0, 2.72, 0], [0.16, 0.3, 0.16, 0xffce3a, 0, 2.92, 0.36], [0.16, 0.24, 0.16, 0xffce3a, -0.34, 2.9, 0.3], [0.16, 0.24, 0.16, 0xffce3a, 0.34, 2.9, 0.3], [0.44, 0.44, 0.08, 0xffce3a, 0, 1.7, 0.47, 0, 0, 0.785], [0.28, 0.28, 0.1, 0x6affea, 0, 1.7, 0.49, 0, 0, 0.785]] : [])], rk), MT);
       body.add(R.core);
       const lg = geoOf(t, side, 'leg', () => [[0.6, 0.9, 0.6, ST2, 0, -0.45, 0], [0.66, 0.12, 0.7, 0x555d62, 0, -0.86, 0.04]]);
       R.legL = pivot(body, lg, 0.38, 0.9, 0); R.legR = pivot(body, lg, -0.38, 0.9, 0);
-      const ag = geoOf(t, side, 'arm', () => [[0.45, 1.2, 0.45, ST, 0, -0.55, 0], [0.6, 0.5, 0.6, ST2, 0, -1.3, 0], [0.47, 0.18, 0.47, MOSS, 0, -0.05, 0]]);
-      R.armL = pivot(body, ag, 0.98, 2.0, 0); R.armR = pivot(body, ag, -0.98, 2.0, 0);
+      const ag = geoOf(t, side, 'arm', () => [[0.45, 1.2, 0.45, ST, 0, -0.55, 0], [0.6, 0.5, 0.6, ST2, 0, -1.3, 0], [0.47, 0.18, 0.47, MOSS, 0, -0.05, 0], ...(rk > 1 ? [[0.64, 0.12, 0.64, 0xffce3a, 0, -1.08, 0], [0.5, 0.1, 0.5, 0xffce3a, 0, -0.5, 0]] : [])], rk);
+      R.armL = pivot(body, ag, 0.98, 2.0, 0, MT); R.armR = pivot(body, ag, -0.98, 2.0, 0, MT);
       top = 3.3; R.big = true;
     } else {
-      const H = humanParts(T, sc);
+      const H = humanParts(T, sc, rk);
       let rider = body;
       if (T.horse) {
         const HC = 0x8b5a2b, HD = 0x5e3b1b;
@@ -145,18 +185,18 @@
           [0.36, 0.62, 0.38, HC, 0, 1.35, 0.72, 0.5], [0.34, 0.32, 0.6, HC, 0, 1.62, 0.98], [0.3, 0.2, 0.2, 0x3b2414, 0, 1.56, 1.25],
           [0.08, 0.14, 0.08, HC, -0.1, 1.84, 0.82], [0.08, 0.14, 0.08, HC, 0.1, 1.84, 0.82], [0.12, 0.56, 0.2, HD, 0, 1.55, 0.6, 0.5],
           [0.06, 0.06, 0.02, EYE, -0.175, 1.68, 1.08], [0.06, 0.06, 0.02, EYE, 0.175, 1.68, 1.08], [0.14, 0.55, 0.14, HD, 0, 0.88, -0.78, 0.55],
-          [0.38, 0.3, 0.06, STEEL, 0, 1.68, 1.29]]), VC);
+          [0.38, 0.3, 0.06, STEEL, 0, 1.68, 1.29], ...(rk ? barding(rk, sc) : [])], rk), MT);
         body.add(R.horse);
         const hl = geoOf(t, side, 'hleg', () => [[0.17, 0.62, 0.17, HC, 0, -0.31, 0], [0.2, 0.12, 0.2, 0x2b1d10, 0, -0.62, 0]]);
         R.hlegs = [pivot(body, hl, -0.2, 0.68, 0.55), pivot(body, hl, 0.2, 0.68, 0.55), pivot(body, hl, -0.2, 0.68, -0.55), pivot(body, hl, 0.2, 0.68, -0.55)];
         rider = new THREE.Group(); rider.position.set(0, 0.62, -0.05); body.add(rider); R.rider = rider; top = 3.0;
       }
-      R.core = new THREE.Mesh(geoOf(t, side, 'core', () => H.core), VC); rider.add(R.core);
-      const lg = geoOf(t, side, 'leg', () => H.leg);
-      R.legL = pivot(rider, lg, 0.12, 0.62, 0); R.legR = pivot(rider, lg, -0.12, 0.62, 0);
+      R.core = new THREE.Mesh(geoOf(t, side, 'core', () => H.core, rk), MT); rider.add(R.core);
+      const lg = geoOf(t, side, 'leg', () => H.leg, rk);
+      R.legL = pivot(rider, lg, 0.12, 0.62, 0, MT); R.legR = pivot(rider, lg, -0.12, 0.62, 0, MT);
       if (T.horse) { R.legL.position.x = 0.3; R.legR.position.x = -0.3; R.legL.rotation.set(-0.75, 0, 0.3); R.legR.rotation.set(-0.75, 0, -0.3); }
-      R.armL = pivot(rider, geoOf(t, side, 'armL', () => H.armL), 0.35, 1.18, 0);
-      R.armR = pivot(rider, geoOf(t, side, 'armR', () => H.armR), -0.35, 1.18, 0);
+      R.armL = pivot(rider, geoOf(t, side, 'armL', () => H.armL, rk), 0.35, 1.18, 0, MT);
+      R.armR = pivot(rider, geoOf(t, side, 'armR', () => H.armR, rk), -0.35, 1.18, 0, MT);
       if (H.glow) { R.orb = new THREE.Mesh(ORBG, GLOWM); R.orb.position.set(H.glow[0], H.glow[1], H.glow[2]); R.armR.add(R.orb); }
     }
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x222222, depthTest: false, fog: false }));
