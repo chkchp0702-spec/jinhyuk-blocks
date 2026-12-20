@@ -191,6 +191,28 @@ window.G = window.G || {};
       }
     },
     {
+      // 🦒 동물 탑 마당 (J12/20-5): 동그란 풀밭 무대. 동물·풍선·구름은 tower.js 가 그려요
+      k: 'tower', e: '🦒', n: '동물 탑 마당', s: '동물을 톡! 떨어뜨려 구름까지 쌓기. 흔들흔들~', b: B.TWR, make() {
+        const L = []; for (let f = 0; f <= 9; f++) for (let r = -5; r <= 5; r++) { const d = Math.hypot(f - 5, r); if (d < 5.4 || (f <= 1 && Math.abs(r) <= 4)) L.push([f, 0, r, d < 1.3 ? B.COLOR + 2 : d < 2.6 ? B.WALL : d < 3.6 ? B.COLOR + 3 : d > 4.5 ? B.COBBLE : B.COLOR + 5]); }
+        L.push([0, 1, 4, B.TWR]); return L;
+      }
+    },
+    {
+      // 🪢 줄넘기 마당 (J12/20-7): 나무 마루 + 골렘 자리 둘. 줄·골렘은 rope.js 가 그려요
+      k: 'rope', e: '🪢', n: '줄넘기 마당', s: '골렘 둘이 긴 줄을 휙휙! 합쳐서 20번 폴짝', b: B.ROPE, make() {
+        const L = []; for (let f = 0; f <= 8; f++) for (let r = -7; r <= 7; r++) L.push([f, 0, r, f === 0 || f === 8 || Math.abs(r) === 7 ? B.COBBLE : Math.abs(r) >= 4 && f >= 4 && f <= 6 ? B.COLOR + (r > 0 ? 5 : 1) : f === 5 && Math.abs(r) <= 2 ? B.COLOR + 2 : B.PLANK]);
+        L.push([0, 1, 4, B.ROPE]); return L;
+      }
+    },
+    {
+      // 😜 얼굴 벽 (J12/20-8): 무대와 색기둥. 커다란 얼굴과 조각은 face.js 가 그려요
+      k: 'face', e: '😜', n: '얼굴 벽', s: '벽만 한 얼굴에 눈·코·입을 척척! 살아나서 에취~', b: B.FACE, make() {
+        const L = []; for (let f = 0; f <= 10; f++) for (let r = -7; r <= 7; r++) if (f >= 5 || Math.abs(r) <= 5) L.push([f, 0, r, f === 0 || f === 10 || Math.abs(r) === 7 ? B.COBBLE : f >= 6 ? B.COLOR + ((r + 7) % 2 ? 7 : 8) : B.PLANK]);
+        for (const r of [-7, 7]) for (let y = 1; y <= 5; y++) L.push([9, y, r, B.COLOR + (y % 6)]);
+        L.push([0, 1, 4, B.FACE]); return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -275,9 +297,10 @@ window.G = window.G || {};
     const [fx, fz] = facing();
     return { x: t.x + t.n[0], y: t.y + t.n[1], z: t.z + t.n[2], fx, fz };
   }
+  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE]); // 값에 마당 방향 4가지가 들어가는 시작 블록
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
-    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, b === B.TUG || b === B.MUG || b === B.SPG || b === B.ROB || b === B.BOWL || b === B.PIZ ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
+    for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, DIR4.has(b) ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
     return out;
   }
   const empty = (x, y, z) => { const v = W.get(x, y, z); return v === 0 || v === B.WATER; };
@@ -367,7 +390,10 @@ window.G = window.G || {};
     if (was.k === 'robot') G.toastOnce('robhelp', '🤖 오른쪽 시작 블록을 바라보고 [🤖 로봇 놀이]! 화살표 카드를 놓고 [출발!]', 60);
     if (was.k === 'bowl') G.toastOnce('bwlhelp', '🎳 오른쪽 시작 블록을 바라보고 [🎳 볼링 놀이]! 언덕 꼭대기로 슝 올라가요', 60);
     if (was.k === 'pizza') G.toastOnce('pizhelp', '🍕 오른쪽 시작 블록을 바라보고 [🍕 왕피자]! 토핑 통을 밟고 피자 위에 톡톡', 60);
-    if (was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'tower') G.toastOnce('twrhelp', '🦒 오른쪽 시작 블록을 바라보고 [🦒 동물 탑]! 동물이 탑 위에 왔을 때 톡', 60);
+    if (was.k === 'rope') G.toastOnce('ropehelp', '🪢 오른쪽 시작 블록을 바라보고 [🪢 줄넘기]! "폴짝!" 글자가 보이면 뛰어요', 60);
+    if (was.k === 'face') G.toastOnce('facehelp', '😜 오른쪽 시작 블록을 바라보고 [😜 얼굴 꾸미기]! 조각을 골라 얼굴을 톡', 60);
+    if (was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

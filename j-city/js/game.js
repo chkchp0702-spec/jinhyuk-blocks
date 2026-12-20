@@ -69,6 +69,7 @@
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
     G.Egg && G.Egg.init(w, m);
+    for (const k of ['Tower', 'Rope', 'Face', 'Cake']) G[k] && G[k].init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -764,9 +765,9 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
-    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); }
+    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
@@ -791,15 +792,15 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
+    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam)) && !(G.Yard && G.Yard.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
     if (moon.visible) { moon.position.set(cam.position.x + Math.cos(ma) * 150, cam.position.y + Math.sin(ma) * 120 + 5, cam.position.z - 50); moon.lookAt(cam.position); }
     stars.position.copy(cam.position);
     const rv = !!(G.Robot && G.Robot.viewing() && !cityView); if (rv) G.Robot.ui(); else if (!$('robBar').hidden) $('robBar').hidden = true;
-    const pv = !!(G.Pizza && G.Pizza.viewing() && !cityView), bv = pv || !!(G.Bowl && G.Bowl.viewing() && !cityView); // 🎳 볼링은 뒤에서 따라가요(구를 땐 공이 나예요)
-    me.visible = cityView || rv || (bv && (pv || !G.Bowl.rolling())); if (me.visible) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; }
+    const pv = !!(((G.Pizza && G.Pizza.viewing()) || (G.Yard && G.Yard.viewing())) && !cityView), bv = pv || !!(G.Bowl && G.Bowl.viewing() && !cityView); // 🎳 볼링은 뒤에서 따라가요(구를 땐 공이 나예요)
+    me.visible = cityView || rv || (bv && (pv || !G.Bowl.rolling())); if (me.visible) { me.position.set(P.x, P.y, P.z); me.rotation.y = P.yaw + Math.PI; me.rotation.z = pv && G.Rope ? G.Rope.wob() : 0; }
     G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
     G.Nature.update(dt, { cam, sky, L, time, cityView, me: P, night: nightU.value });
     G.Weather.update(dt, { cam, L, time, cityView, on: started });

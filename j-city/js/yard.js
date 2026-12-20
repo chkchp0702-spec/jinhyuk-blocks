@@ -9,12 +9,14 @@ window.G = window.G || {};
   const Y = G.Yard = {};
   const DIRS = Y.DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const games = [];
+  // 밖에서 보는 화면을 쓰는 놀이들(동물 탑·줄넘기·얼굴 벽·왕케이크): game.js 카메라가 물어봐요
+  Y.views = []; Y.cam = cam => { let on = false; for (const v of Y.views) if (!on) on = v.cam(cam); return on; }; Y.viewing = () => Y.views.some(v => v.viewing());
   Y.snd = (k, ...a) => { const s = G.Snd || {}; if (s[k]) s[k](...a); };
   Y.josa = (s, a, b) => { const c = s.charCodeAt(s.length - 1); return s + ((c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b); };
   // 번호 → 늘 같은 무작위 (두 기기가 똑같은 값을 얻어요)
   Y.rnd = (id, n) => { let h = 2166136261; const s = id + ':' + n; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
-  // 왕국 낮 손님: 하루에 한 가지씩 돌아가며 와요 (꼬마 소방대 → 목욕 골렘 → 아기 오리 → 커다란 알)
-  Y.today = day => ['rescue', 'bath', 'ducks', 'egg'][day % 4];
+  // 왕국 낮 손님: 하루에 한 가지씩 돌아가며 와요 (꼬마 소방대 → 목욕 골렘 → 아기 오리 → 커다란 알 → 생일 왕케이크)
+  Y.today = day => ['rescue', 'bath', 'ducks', 'egg', 'cake'][day % 5];
   // 우리 마을 둘레 평평한 빈터 찾기 (건물·나무·물이 없는 곳): cx,cz 에서 r0~r1 칸, 반지름 h 칸짜리 네모
   const SOFT = new Set([W.B.GRASS, W.B.DIRT, W.B.SAND, W.B.ROAD, W.B.COBBLE, W.B.FARM]);
   Y.inBld = (x, z, m) => G.City.blds.some(b => { const d = G.DEFS[b.t]; return d && x >= b.x - m && x < b.x + d.w + m && z >= b.z - m && z < b.z + d.d + m; });

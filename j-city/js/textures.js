@@ -384,6 +384,30 @@ window.G = window.G || {};
     if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
     const puff = Math.hypot(x - 4.5, y - 5.5) < 2.4 || Math.hypot(x - 7.5, y - 4.5) < 2.5 || Math.hypot(x - 10.5, y - 5.5) < 2.4, band = y >= 7 && y <= 11 && x >= 4 && x <= 11; p(x, y, puff || band ? (band && y === 10 ? 0xd8d8e0 : 0xffffff) : 0xff8a5a, 0);
   }));
+  // ===== 12/20 저녁: 🦒 동물 탑(107 기린 얼굴 · 108 탑) · 🪢 줄넘기(109 줄 · 110 줄 옆) · 😜 얼굴 벽(111 얼굴 · 112 조각) =====
+  T(107, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5); if (d > 6.6) { p(x, y, 0x7be0a0, (rnd() - .5) * .05); return; }
+    const eye = (x === 5 || x === 10) && (y === 6 || y === 7), nose = y > 9 && y < 13 && x > 4 && x < 11, sp = Math.hypot(x - 4, y - 3.5) < 1.5 || Math.hypot(x - 10.5, y - 3) < 1.5; p(x, y, eye ? 0x2b2030 : nose ? (y === 11 && (x === 6 || x === 9) ? 0xb9762e : 0xffe9b0) : sp ? 0xb9762e : 0xffd35a, 0);
+  }));
+  T(108, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const k = y < 5 ? 2 : y < 8 ? 1 : y < 11 ? 3 : 0, w = [5, 4, 3, 4][k], on = Math.abs(x - 7.5) < w - (k === 2 ? 0 : 0); p(x, y, on ? ((x === 6 || x === 9) && (y === 3 || y === 6 || y === 9 || y === 12) ? 0x2b2030 : [0xffa8bc, 0xffd35a, 0x66d05a, 0x9db4cc][k]) : 0x8fd8ff, 0);
+  }));
+  T(109, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5), ro = d > 3.6 && d < 5.8; p(x, y, ro ? [0xff5a6e, 0xffe14d, 0x4aa8ff, 0xffffff][(Math.atan2(y - 7.5, x - 7.5) / 6.2832 * 12 + 12 | 0) % 4] : d < 2 ? 0xffffff : 0x8b6fe0, 0);
+  }));
+  T(110, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const c = 4 + Math.pow((x - 7.5) / 7.5, 2) * -2 + 7.5 * (1 - Math.pow((x - 7.5) / 8, 2)), on = Math.abs(y - c) < 1.1, boy = x >= 6 && x <= 9 && y >= 4 && y <= 8; p(x, y, on ? (x % 4 < 2 ? 0xff5a6e : 0xffe14d) : boy ? (y < 6 ? 0xffd9b0 : 0x3f7fe0) : 0xd9ccff, 0);
+  }));
+  T(111, p => each((x, y) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); if (d > 7 || Math.hypot(x - 7.5, y - 7.5) > 8.6) { p(x, y, 0xff8fb5, 0); return; }
+    const a = Math.hypot(x - 4.5, y - 5.5), b = Math.hypot(x - 11, y - 5), m = y >= 10 && y <= 12 && x >= 4 && x <= 11, t = y >= 11 && y <= 14 && x >= 8 && x <= 10; p(x, y, a < 1 || b < 0.8 ? 0x2b2030 : a < 2.3 || b < 1.8 ? 0xffffff : t ? 0xff5a7a : m ? 0x8c2038 : x >= 7 && x <= 8 && y >= 7 && y <= 8 ? 0xff4d5e : 0xffd9a8, 0);
+  }));
+  T(112, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const a = Math.hypot(x - 4, y - 5), b = Math.hypot(x - 11, y - 10.5), m = x >= 2 && x <= 7 && y >= 10 && y <= 11, n = x >= 9 && x <= 13 && y >= 4 && y <= 6; p(x, y, a < 1 ? 0x2b2030 : a < 2.2 ? 0xffffff : b < 2.2 ? 0xff4d5e : m ? 0x8c2038 : n ? (x % 2 ? 0xffe14d : 0xffb52e) : 0xffd9a8, 0);
+  }));
 
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
