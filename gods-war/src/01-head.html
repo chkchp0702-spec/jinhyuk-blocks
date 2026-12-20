@@ -156,8 +156,6 @@ body.lowhp2 #hpBar{animation-duration:.72s}
 body.lowhpEco #hpBar{animation:none}
 @keyframes hpblink{0%,55%,100%{filter:none}10%,30%{filter:brightness(1.6) saturate(1.4) drop-shadow(0 0 4px #ff3030)}}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 50%,rgba(255,0,0,0) 50%,rgba(255,20,30,.55) 100%);opacity:0;transition:opacity .25s}
-#toast{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;font-size:clamp(22px,6.5vw,34px);color:#fff;white-space:nowrap;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 16px rgba(0,0,0,.4);font-family:var(--title);letter-spacing:1px}
-#toast small{display:block;font-size:.55em;color:var(--c1);margin-top:4px;font-family:var(--font);letter-spacing:0}
 #chat{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;gap:3px;align-items:center;pointer-events:none;width:min(80vw,360px)}
 .msg{background:rgba(20,14,40,.75);border-radius:12px;padding:4px 10px;font-size:13px;color:#fff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fadeout 6s forwards} .msg b{font-weight:400;color:var(--gold)}
 @keyframes fadeout{80%{opacity:1}to{opacity:0}}
@@ -225,7 +223,6 @@ body.lowhpEco #hpBar{animation:none}
 .realm{box-shadow:0 8px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35),0 12px 24px rgba(0,0,0,.4)}
 .realm::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%);pointer-events:none}
 .go{background:linear-gradient(180deg,#fff0b8,#ffcf4a 55%,#e0a520);box-shadow:inset 0 -5px 0 rgba(0,0,0,.2),inset 0 2px 0 rgba(255,255,255,.6),0 6px 0 #7a4a00,0 10px 20px rgba(0,0,0,.45)}
-#toast{text-shadow:-2px -2px 0 #1b1030,2px -2px 0 #1b1030,-2px 2px 0 #1b1030,2px 2px 0 #1b1030,0 4px 0 #1b1030}
 .bub{display:inline-block;background:#fff;color:#1b1430;border-radius:14px;padding:4px 10px;font-size:14px;margin-bottom:6px;box-shadow:0 3px 0 rgba(0,0,0,.35);text-shadow:none;max-width:200px;white-space:normal;line-height:1.2}
 .bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
 .looks{display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.08);padding:10px 12px;border-radius:16px;width:100%}
@@ -279,7 +276,7 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
   #bossbar{top:calc(max(6px,env(safe-area-inset-top)) + 124px)}
   #guide{top:calc(max(6px,env(safe-area-inset-top)) + 54px)}
   #chat{left:calc(max(10px,env(safe-area-inset-left)) + 210px);transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px);width:min(34vw,300px);align-items:flex-start}
-  #toast{top:42%;--up:27vh;font-size:clamp(20px,4.2vw,30px);max-width:60vw;white-space:normal;line-height:1.3} #toast small{margin-top:6px;line-height:1.3} #lvup{top:44%}
+  #lvup{top:44%}
   .card{max-width:620px;max-height:92%!important;padding:14px 16px} .layer{padding:8px 14px}
   .titlebox{max-width:760px;gap:8px} .logo{font-size:min(9vw,52px)!important} .realms{grid-template-columns:repeat(4,1fr)} .realm{padding:8px 10px!important} .realm i{font-size:11px!important} .realm b{font-size:18px!important} .titlebox .help{font-size:13px;margin:0} #title .titlebox .logo{font-size:40px!important;margin-top:0} #title .titlebox{gap:6px} #title .inp{padding:6px 12px;font-size:18px} #title .go{padding:8px 26px;font-size:20px} .logo span{font-size:12px!important}
 }
@@ -298,16 +295,23 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
   background:linear-gradient(90deg,transparent,rgba(22,12,44,.62) 18%,rgba(22,12,44,.62) 82%,transparent);
   border-top:2px solid color-mix(in srgb,var(--lc) 80%,transparent);border-bottom:2px solid color-mix(in srgb,var(--lc) 80%,transparent);
   -webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-#toast.lvdn{top:66%!important;font-size:clamp(16px,3.6vw,22px);animation:none!important}
-/* v78: 안내 글씨(축제·이야기·날씨…)가 가운데서 톡 튄 뒤 0.7초 만에 작아지며 화면 위쪽 띠로 올라감 → 싸우는 가운데를 오래 가리지 않음 */
-#toast{--up:20vh;transition:opacity .3s}
-#toast.tb{animation:toastBand 1.15s cubic-bezier(.3,.7,.3,1) forwards}
-#toast.tb::before{content:"";position:absolute;left:-16%;right:-16%;top:-6px;bottom:-6px;z-index:-1;pointer-events:none;opacity:0;animation:toastRib 1.15s forwards;
-  background:linear-gradient(90deg,transparent,rgba(22,12,44,.66) 18%,rgba(22,12,44,.66) 82%,transparent);
-  border-top:2px solid rgba(255,215,106,.75);border-bottom:2px solid rgba(255,215,106,.75);
-  -webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-@keyframes toastBand{0%{transform:translate(-50%,-50%) scale(.55)}17%{transform:translate(-50%,-50%) scale(1.08)}27%{transform:translate(-50%,-50%) scale(1)}60%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}}
-@keyframes toastRib{0%,62%{opacity:0}100%{opacity:1}}
+/* v281 안내 알림판: 화면 위 막대(보스·이벤트·전쟁) 바로 아래 자리(--sayY, 06n-sayq.js 가 잼)에 금테 작은 판으로 — 왼쪽 그림 메달 + 제목 + 설명 두 줄 */
+#toast{position:fixed;left:50%;top:var(--sayY,84px);transform:translate(-50%,0);z-index:8;pointer-events:none;opacity:0;transition:opacity .25s;box-sizing:border-box;width:max-content;max-width:min(86vw,360px);display:flex;align-items:center;gap:9px;padding:7px 16px 8px 8px;min-height:42px;border-radius:13px;overflow:hidden;text-align:left;color:#fff;
+  background:linear-gradient(180deg,rgba(66,42,112,.96),rgba(26,15,52,.97) 58%,rgba(16,9,34,.97));border:1.5px solid #e9b94a;box-shadow:0 0 0 1.5px #1b1030,0 5px 14px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,244,200,.45),inset 0 -8px 14px rgba(0,0,0,.3)}
+#toast .ti{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:18px;line-height:1;background:radial-gradient(circle at 35% 28%,#8a63d8,#3a2270 70%);border:2px solid #ffd76a;box-shadow:0 0 0 1.5px #1b1030,inset 0 -3px 5px rgba(0,0,0,.35)}
+#toast .tx{min-width:0;display:block} #toast .tt{display:block;font-family:var(--title);font-size:17px;line-height:1.2;letter-spacing:.3px;text-shadow:0 2px 0 #1b1030,0 0 1px #1b1030;text-wrap:balance}
+#toast small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px;font-family:var(--font);font-size:12.5px;line-height:1.3;color:#ffe9a8;text-shadow:0 1px 0 #1b1030;word-break:keep-all}
+#toast.noic{padding:8px 18px 9px;min-height:0;text-align:center}
+#toast::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,240,200,.38),transparent);transform:skewX(-20deg)}
+#toast.tb{animation:sayIn .38s cubic-bezier(.2,.9,.3,1)} #toast.tb .ti{animation:sayMd .5s cubic-bezier(.2,1.5,.4,1)} #toast.tb::after{animation:saySw .7s .22s ease-out}
+@keyframes sayIn{0%{transform:translate(-50%,-22px) scale(.86)}65%{transform:translate(-50%,3px) scale(1.03)}100%{transform:translate(-50%,0)}}
+@keyframes sayMd{0%{transform:scale(.2) rotate(-50deg)}70%{transform:scale(1.18) rotate(6deg)}100%{transform:none}}
+@keyframes saySw{to{left:120%}}
+#toast.lvdn{top:60%}
+@media (orientation:landscape) and (max-height:540px){#toast{max-width:min(38vw,330px)} #toast .tt{font-size:15.5px} #toast small{font-size:11.5px}}
+/* 상황 버튼(찾았다·열기·말걸기)도 가로 화면에선 조금 작게·아래로 → 내 캐릭터를 덜 가림 */
+@media (orientation:landscape) and (max-height:540px){body #bCtx{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 50px);padding:7px 18px;font-size:15.5px}}
+@media (prefers-reduced-motion: reduce){#toast.tb,#toast.tb .ti,#toast.tb::after{animation:none}}
 /* v80 지역 이름 배너: 금빛 장식선 사이 큰 이름이 서서히 나타났다 사라짐(위쪽, 가운데 안 가림) */
 #rgban{position:fixed;left:50%;top:35%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;text-align:center;opacity:0;white-space:nowrap;padding:6px 64px 8px;
   background:radial-gradient(ellipse at center,rgba(12,8,28,.62) 0%,rgba(12,8,28,.42) 45%,rgba(12,8,28,0) 72%)}
@@ -327,7 +331,7 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @keyframes rgNm{0%{letter-spacing:14px;opacity:0}22%{letter-spacing:3px;opacity:1}100%{letter-spacing:4px}}
 #rgban.low{top:63%}
 /* v201: 지역 이름 배너는 화면 위쪽(캐릭터 머리·이름표 위)으로, 조금 작고 빨리 — 가로 화면 */
-@media (orientation:landscape){#rgban{top:calc(max(6px,env(safe-area-inset-top)) + 62px);transform:translate(-50%,0);padding:3px 54px 5px}
+@media (orientation:landscape){#rgban{top:var(--sayY,68px);transform:translate(-50%,0);padding:3px 54px 5px}
   #rgban .nm,#rgban .ln{font-size:clamp(20px,3.6vw,30px)} #rgban small{font-size:clamp(10px,1.7vw,13px);margin-top:1px}
   #rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:2.2s} #rgban.on{animation-name:rgInT}}
 @keyframes rgInT{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
@@ -345,26 +349,6 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @media (orientation:portrait){#capbar{width:min(70vw,300px);top:calc(max(6px,env(safe-area-inset-top)) + 120px)}}
 @media (orientation:portrait){#rgban{top:30%;padding:6px 40px 8px}#rgban .ln{width:14%}}
 @media (prefers-reduced-motion: reduce){#rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:.01s;animation-delay:2.6s}}
-@media (prefers-reduced-motion: reduce){#toast.tb{animation:none;transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}#toast.tb::before{animation:none;opacity:1}}
-/* v111: 안내 띠가 반투명이라 뒤 이름표·건물과 글자가 겹쳐 지저분 → 진한 판(가운데 금빛 마름모·위아래 금줄) + 설명은 두 줄까지만 깔끔히 */
-#toast.tb::before{left:-9%;right:-9%;top:-8px;bottom:-8px;border-radius:6px;
-  background:linear-gradient(180deg,rgba(46,28,82,.95) 0%,rgba(24,14,48,.96) 55%,rgba(14,8,30,.96) 100%);
-  border-top:2px solid #ffd76a;border-bottom:2px solid #c9952e;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -10px 18px rgba(0,0,0,.35);
-  -webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);animation:toastPlate 1.15s forwards}
-#toast.tb::after{content:"";position:absolute;left:50%;top:-14px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);pointer-events:none;opacity:0;
-  background:linear-gradient(135deg,#fff6c8,#ffcf4a 60%,#b9821f);box-shadow:0 0 0 2px #2a1640,0 0 8px rgba(255,207,74,.7);animation:toastPlate 1.15s forwards}
-@keyframes toastPlate{0%{opacity:0}12%,100%{opacity:1}}
-#toast{max-width:min(78vw,640px);white-space:normal;line-height:1.25;text-wrap:balance}
-#toast small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;margin-left:auto;margin-right:auto;
-  color:#ffe9a8;text-shadow:-1px -1px 0 #1b1030,1px -1px 0 #1b1030,-1px 1px 0 #1b1030,1px 1px 0 #1b1030,0 2px 0 #1b1030}
-@media (orientation:landscape){#toast{max-width:58vw}}
-@media (orientation:portrait){#toast{max-width:88vw}}
-#toast.lvdn::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-7%;right:-7%;top:-6px;bottom:-6px;border-radius:6px;animation:none!important;opacity:1;
-  background:linear-gradient(180deg,rgba(46,28,82,.95),rgba(14,8,30,.96));border-top:2px solid #ffd76a;border-bottom:2px solid #c9952e;
-  -webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-#toast.lvdn::after{animation:none!important;opacity:1;top:-12px}
-#toast.lvdn{z-index:9;font-size:clamp(14px,2.7vw,20px)!important;max-width:50vw}
 #lvglow{display:none;position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;--lc:#ffd76a;background:radial-gradient(ellipse at 50% 60%,transparent 35%,color-mix(in srgb,var(--lc) 70%,transparent) 100%)}
 @media (orientation:portrait){#lvup{top:28%}#lvup .big{font-size:clamp(40px,14vw,64px)}}
 /* v22 낚시·신전·축제 */

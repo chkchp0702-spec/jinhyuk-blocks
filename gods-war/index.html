@@ -156,8 +156,6 @@ body.lowhp2 #hpBar{animation-duration:.72s}
 body.lowhpEco #hpBar{animation:none}
 @keyframes hpblink{0%,55%,100%{filter:none}10%,30%{filter:brightness(1.6) saturate(1.4) drop-shadow(0 0 4px #ff3030)}}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 50%,rgba(255,0,0,0) 50%,rgba(255,20,30,.55) 100%);opacity:0;transition:opacity .25s}
-#toast{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;font-size:clamp(22px,6.5vw,34px);color:#fff;white-space:nowrap;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 16px rgba(0,0,0,.4);font-family:var(--title);letter-spacing:1px}
-#toast small{display:block;font-size:.55em;color:var(--c1);margin-top:4px;font-family:var(--font);letter-spacing:0}
 #chat{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;gap:3px;align-items:center;pointer-events:none;width:min(80vw,360px)}
 .msg{background:rgba(20,14,40,.75);border-radius:12px;padding:4px 10px;font-size:13px;color:#fff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fadeout 6s forwards} .msg b{font-weight:400;color:var(--gold)}
 @keyframes fadeout{80%{opacity:1}to{opacity:0}}
@@ -225,7 +223,6 @@ body.lowhpEco #hpBar{animation:none}
 .realm{box-shadow:0 8px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35),0 12px 24px rgba(0,0,0,.4)}
 .realm::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%);pointer-events:none}
 .go{background:linear-gradient(180deg,#fff0b8,#ffcf4a 55%,#e0a520);box-shadow:inset 0 -5px 0 rgba(0,0,0,.2),inset 0 2px 0 rgba(255,255,255,.6),0 6px 0 #7a4a00,0 10px 20px rgba(0,0,0,.45)}
-#toast{text-shadow:-2px -2px 0 #1b1030,2px -2px 0 #1b1030,-2px 2px 0 #1b1030,2px 2px 0 #1b1030,0 4px 0 #1b1030}
 .bub{display:inline-block;background:#fff;color:#1b1430;border-radius:14px;padding:4px 10px;font-size:14px;margin-bottom:6px;box-shadow:0 3px 0 rgba(0,0,0,.35);text-shadow:none;max-width:200px;white-space:normal;line-height:1.2}
 .bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
 .looks{display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.08);padding:10px 12px;border-radius:16px;width:100%}
@@ -279,7 +276,7 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
   #bossbar{top:calc(max(6px,env(safe-area-inset-top)) + 124px)}
   #guide{top:calc(max(6px,env(safe-area-inset-top)) + 54px)}
   #chat{left:calc(max(10px,env(safe-area-inset-left)) + 210px);transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px);width:min(34vw,300px);align-items:flex-start}
-  #toast{top:42%;--up:27vh;font-size:clamp(20px,4.2vw,30px);max-width:60vw;white-space:normal;line-height:1.3} #toast small{margin-top:6px;line-height:1.3} #lvup{top:44%}
+  #lvup{top:44%}
   .card{max-width:620px;max-height:92%!important;padding:14px 16px} .layer{padding:8px 14px}
   .titlebox{max-width:760px;gap:8px} .logo{font-size:min(9vw,52px)!important} .realms{grid-template-columns:repeat(4,1fr)} .realm{padding:8px 10px!important} .realm i{font-size:11px!important} .realm b{font-size:18px!important} .titlebox .help{font-size:13px;margin:0} #title .titlebox .logo{font-size:40px!important;margin-top:0} #title .titlebox{gap:6px} #title .inp{padding:6px 12px;font-size:18px} #title .go{padding:8px 26px;font-size:20px} .logo span{font-size:12px!important}
 }
@@ -298,16 +295,23 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
   background:linear-gradient(90deg,transparent,rgba(22,12,44,.62) 18%,rgba(22,12,44,.62) 82%,transparent);
   border-top:2px solid color-mix(in srgb,var(--lc) 80%,transparent);border-bottom:2px solid color-mix(in srgb,var(--lc) 80%,transparent);
   -webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-#toast.lvdn{top:66%!important;font-size:clamp(16px,3.6vw,22px);animation:none!important}
-/* v78: 안내 글씨(축제·이야기·날씨…)가 가운데서 톡 튄 뒤 0.7초 만에 작아지며 화면 위쪽 띠로 올라감 → 싸우는 가운데를 오래 가리지 않음 */
-#toast{--up:20vh;transition:opacity .3s}
-#toast.tb{animation:toastBand 1.15s cubic-bezier(.3,.7,.3,1) forwards}
-#toast.tb::before{content:"";position:absolute;left:-16%;right:-16%;top:-6px;bottom:-6px;z-index:-1;pointer-events:none;opacity:0;animation:toastRib 1.15s forwards;
-  background:linear-gradient(90deg,transparent,rgba(22,12,44,.66) 18%,rgba(22,12,44,.66) 82%,transparent);
-  border-top:2px solid rgba(255,215,106,.75);border-bottom:2px solid rgba(255,215,106,.75);
-  -webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-@keyframes toastBand{0%{transform:translate(-50%,-50%) scale(.55)}17%{transform:translate(-50%,-50%) scale(1.08)}27%{transform:translate(-50%,-50%) scale(1)}60%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}}
-@keyframes toastRib{0%,62%{opacity:0}100%{opacity:1}}
+/* v281 안내 알림판: 화면 위 막대(보스·이벤트·전쟁) 바로 아래 자리(--sayY, 06n-sayq.js 가 잼)에 금테 작은 판으로 — 왼쪽 그림 메달 + 제목 + 설명 두 줄 */
+#toast{position:fixed;left:50%;top:var(--sayY,84px);transform:translate(-50%,0);z-index:8;pointer-events:none;opacity:0;transition:opacity .25s;box-sizing:border-box;width:max-content;max-width:min(86vw,360px);display:flex;align-items:center;gap:9px;padding:7px 16px 8px 8px;min-height:42px;border-radius:13px;overflow:hidden;text-align:left;color:#fff;
+  background:linear-gradient(180deg,rgba(66,42,112,.96),rgba(26,15,52,.97) 58%,rgba(16,9,34,.97));border:1.5px solid #e9b94a;box-shadow:0 0 0 1.5px #1b1030,0 5px 14px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,244,200,.45),inset 0 -8px 14px rgba(0,0,0,.3)}
+#toast .ti{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:18px;line-height:1;background:radial-gradient(circle at 35% 28%,#8a63d8,#3a2270 70%);border:2px solid #ffd76a;box-shadow:0 0 0 1.5px #1b1030,inset 0 -3px 5px rgba(0,0,0,.35)}
+#toast .tx{min-width:0;display:block} #toast .tt{display:block;font-family:var(--title);font-size:17px;line-height:1.2;letter-spacing:.3px;text-shadow:0 2px 0 #1b1030,0 0 1px #1b1030;text-wrap:balance}
+#toast small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px;font-family:var(--font);font-size:12.5px;line-height:1.3;color:#ffe9a8;text-shadow:0 1px 0 #1b1030;word-break:keep-all}
+#toast.noic{padding:8px 18px 9px;min-height:0;text-align:center}
+#toast::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,240,200,.38),transparent);transform:skewX(-20deg)}
+#toast.tb{animation:sayIn .38s cubic-bezier(.2,.9,.3,1)} #toast.tb .ti{animation:sayMd .5s cubic-bezier(.2,1.5,.4,1)} #toast.tb::after{animation:saySw .7s .22s ease-out}
+@keyframes sayIn{0%{transform:translate(-50%,-22px) scale(.86)}65%{transform:translate(-50%,3px) scale(1.03)}100%{transform:translate(-50%,0)}}
+@keyframes sayMd{0%{transform:scale(.2) rotate(-50deg)}70%{transform:scale(1.18) rotate(6deg)}100%{transform:none}}
+@keyframes saySw{to{left:120%}}
+#toast.lvdn{top:60%}
+@media (orientation:landscape) and (max-height:540px){#toast{max-width:min(38vw,330px)} #toast .tt{font-size:15.5px} #toast small{font-size:11.5px}}
+/* 상황 버튼(찾았다·열기·말걸기)도 가로 화면에선 조금 작게·아래로 → 내 캐릭터를 덜 가림 */
+@media (orientation:landscape) and (max-height:540px){body #bCtx{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 50px);padding:7px 18px;font-size:15.5px}}
+@media (prefers-reduced-motion: reduce){#toast.tb,#toast.tb .ti,#toast.tb::after{animation:none}}
 /* v80 지역 이름 배너: 금빛 장식선 사이 큰 이름이 서서히 나타났다 사라짐(위쪽, 가운데 안 가림) */
 #rgban{position:fixed;left:50%;top:35%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;text-align:center;opacity:0;white-space:nowrap;padding:6px 64px 8px;
   background:radial-gradient(ellipse at center,rgba(12,8,28,.62) 0%,rgba(12,8,28,.42) 45%,rgba(12,8,28,0) 72%)}
@@ -327,7 +331,7 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @keyframes rgNm{0%{letter-spacing:14px;opacity:0}22%{letter-spacing:3px;opacity:1}100%{letter-spacing:4px}}
 #rgban.low{top:63%}
 /* v201: 지역 이름 배너는 화면 위쪽(캐릭터 머리·이름표 위)으로, 조금 작고 빨리 — 가로 화면 */
-@media (orientation:landscape){#rgban{top:calc(max(6px,env(safe-area-inset-top)) + 62px);transform:translate(-50%,0);padding:3px 54px 5px}
+@media (orientation:landscape){#rgban{top:var(--sayY,68px);transform:translate(-50%,0);padding:3px 54px 5px}
   #rgban .nm,#rgban .ln{font-size:clamp(20px,3.6vw,30px)} #rgban small{font-size:clamp(10px,1.7vw,13px);margin-top:1px}
   #rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:2.2s} #rgban.on{animation-name:rgInT}}
 @keyframes rgInT{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
@@ -345,26 +349,6 @@ html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;t
 @media (orientation:portrait){#capbar{width:min(70vw,300px);top:calc(max(6px,env(safe-area-inset-top)) + 120px)}}
 @media (orientation:portrait){#rgban{top:30%;padding:6px 40px 8px}#rgban .ln{width:14%}}
 @media (prefers-reduced-motion: reduce){#rgban.on,#rgban.on .ln,#rgban.on .nm{animation-duration:.01s;animation-delay:2.6s}}
-@media (prefers-reduced-motion: reduce){#toast.tb{animation:none;transform:translate(-50%,calc(-50% - var(--up))) scale(.6)}#toast.tb::before{animation:none;opacity:1}}
-/* v111: 안내 띠가 반투명이라 뒤 이름표·건물과 글자가 겹쳐 지저분 → 진한 판(가운데 금빛 마름모·위아래 금줄) + 설명은 두 줄까지만 깔끔히 */
-#toast.tb::before{left:-9%;right:-9%;top:-8px;bottom:-8px;border-radius:6px;
-  background:linear-gradient(180deg,rgba(46,28,82,.95) 0%,rgba(24,14,48,.96) 55%,rgba(14,8,30,.96) 100%);
-  border-top:2px solid #ffd76a;border-bottom:2px solid #c9952e;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -10px 18px rgba(0,0,0,.35);
-  -webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);animation:toastPlate 1.15s forwards}
-#toast.tb::after{content:"";position:absolute;left:50%;top:-14px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);pointer-events:none;opacity:0;
-  background:linear-gradient(135deg,#fff6c8,#ffcf4a 60%,#b9821f);box-shadow:0 0 0 2px #2a1640,0 0 8px rgba(255,207,74,.7);animation:toastPlate 1.15s forwards}
-@keyframes toastPlate{0%{opacity:0}12%,100%{opacity:1}}
-#toast{max-width:min(78vw,640px);white-space:normal;line-height:1.25;text-wrap:balance}
-#toast small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;margin-left:auto;margin-right:auto;
-  color:#ffe9a8;text-shadow:-1px -1px 0 #1b1030,1px -1px 0 #1b1030,-1px 1px 0 #1b1030,1px 1px 0 #1b1030,0 2px 0 #1b1030}
-@media (orientation:landscape){#toast{max-width:58vw}}
-@media (orientation:portrait){#toast{max-width:88vw}}
-#toast.lvdn::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-7%;right:-7%;top:-6px;bottom:-6px;border-radius:6px;animation:none!important;opacity:1;
-  background:linear-gradient(180deg,rgba(46,28,82,.95),rgba(14,8,30,.96));border-top:2px solid #ffd76a;border-bottom:2px solid #c9952e;
-  -webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-#toast.lvdn::after{animation:none!important;opacity:1;top:-12px}
-#toast.lvdn{z-index:9;font-size:clamp(14px,2.7vw,20px)!important;max-width:50vw}
 #lvglow{display:none;position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;--lc:#ffd76a;background:radial-gradient(ellipse at 50% 60%,transparent 35%,color-mix(in srgb,var(--lc) 70%,transparent) 100%)}
 @media (orientation:portrait){#lvup{top:28%}#lvup .big{font-size:clamp(40px,14vw,64px)}}
 /* v22 낚시·신전·축제 */
@@ -1016,7 +1000,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v280";
+const VER="v281";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1121,7 +1105,7 @@ function tone(f,d,type,delay,vol){ if(!soundOn||!actx) return; audioWake(); cons
 function jingle(arr){ arr.forEach((f,k)=>tone(f,.14,"triangle",k*.08)); }
 function thud(){ tone(110,.12,"square",0,.12); tone(70,.18,"sawtooth",.02,.08); }
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||30); }catch(e){} }
-let toastT=0; function toast(msg,sub,dur){ const t=$("toast"), h=msg+(sub?`<small>${sub}</small>`:""); /* v78: 새 글씨일 때만 톡 튀고 위쪽 띠로(같은 글씨 반복이면 시간만 늘림) */ if(h!==t.innerHTML||toastT<=0){ t.innerHTML=h; t.classList.remove("tb"); void t.offsetWidth; t.classList.add("tb"); } t.style.opacity=1; toastT=dur||1.8; }
+let toastT=0; function toast(msg,sub,dur){ const t=$("toast"), h=msg+(sub?`<small>${sub}</small>`:""); /* 새 글씨일 때만 톡 튐(같은 글씨 반복이면 시간만 늘림). v281: 앞 그림글자는 왼쪽 금테 메달로 · 차례 세우기는 06n-sayq.js */ if(h!==t._h||toastT<=0){ t._h=h; const m=/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u.exec(msg); const r=m&&String(msg).slice(m[0].length).trim(); t.innerHTML=(r?`<span class="ti">${m[1]}</span>`:"")+`<span class="tx"><span class="tt">${r||msg}</span>${sub?`<small>${sub}</small>`:""}</span>`; t.classList.toggle("noic",!r); t.classList.remove("tb"); void t.offsetWidth; t.classList.add("tb"); } t.style.opacity=1; toastT=dur||1.8; }
 function lockLand(){ try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock("landscape").catch(()=>{}); }catch(e){} }
 /* v19.3: 게임을 끄거나 홈으로 나가면 가로 고정을 풀고 전체 화면도 나감 → 폰이 가로로 남아 엉키지 않게.
    다시 돌아오면 첫 터치 때 다시 가로 고정(전체 화면이었으면 전체 화면도). */
@@ -2007,7 +1991,7 @@ const easeOutBack=x=>{ const c=1.9; return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-
 function tickLvBanner(dt){ if(!LVFX.b||LVFX.bt==null) return; const t=(LVFX.bt+=dt), D=3.1; const b=LVFX.b, g=LVFX.g;
   if(t>=D){ b.style.display=g.style.display="none"; LVFX.bt=null; $("toast").classList.remove("lvdn"); return; }
   const op=t<.2?t/.2:t>D-.45?(D-t)/.45:1; const kk=clamp((t-.9)/.45,0,1), dk=kk*kk*(3-2*kk);
-  const sc=(t<.3?.6+.5*easeOutBack(t/.3):1)*(1-.38*dk); const ty=Math.max(54,innerHeight*.16), dyp=-dk*Math.max(0,b.offsetTop-ty);
+  const sc=(t<.3?.6+.5*easeOutBack(t/.3):1)*(1-.38*dk); const ty=Math.max(54,innerHeight*.16,(typeof SAYQ!=="undefined"?SAYQ.y:0)+30), dyp=-dk*Math.max(0,b.offsetTop-ty);
   b.style.opacity=op.toFixed(3); b.style.setProperty("--dk",dk.toFixed(3)); b.style.transform=`translate(-50%,calc(-50% + ${dyp.toFixed(1)}px)) scale(${sc.toFixed(3)})`;
   const pk=Math.min(1,t/.45); LVFX.bg.style.transform=`scale(${(t<.45?2.2-1.2*easeOutBack(pk):1).toFixed(3)})`;
   LVFX.r.style.transform=`rotate(${(t*40).toFixed(1)}deg) scale(${(t<.4?.3+.8*t/.4:1.1-.1*Math.min(1,(t-.4)/2)).toFixed(3)})`; LVFX.r.style.opacity=((t<.4?t/.4*.9:.9-.35*Math.min(1,(t-.4)/2.4))*(1-.85*dk)).toFixed(3);
@@ -3830,10 +3814,11 @@ const WARFX=(function(){
 @keyframes wbIn{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @keyframes wbT{0%{transform:scale(2.4);opacity:0}12%{transform:scale(.94);opacity:1}20%{transform:scale(1)}100%{transform:scale(1.04)}}
 @keyframes wbSw{to{left:110%}}
-@media (orientation:landscape) and (max-height:540px){ #warban{top:22%} }`;
+@media (orientation:landscape) and (max-height:540px){ #warban{top:calc(var(--sayY,84px) + 8px);left:26%;right:26%} #warban .t{font-size:25px;letter-spacing:2px;line-height:1.15} #warban .s{font-size:12.5px;margin-top:0;line-height:1.3} #warban .bg,#warban .sw{top:-5px;bottom:-7px} }`;
   document.head.appendChild(st);
   const ban=document.createElement("div"); ban.id="warban"; ban.innerHTML=`<div class="bg"></div><div class="sw"><i></i></div><div class="t"></div><div class="s"></div>`; document.body.appendChild(ban);
-  function banner(t,s){ ban.querySelector(".t").textContent=t; ban.querySelector(".s").innerHTML=s; ban.classList.remove("on"); void ban.offsetWidth; ban.classList.add("on"); }
+  function banner(t,s){ if(typeof SAYQ!=="undefined"&&SAYQ.war(t,s)) return; bannerNow(t,s); }
+  function bannerNow(t,s){ ban.querySelector(".t").textContent=t; ban.querySelector(".s").innerHTML=s; ban.classList.remove("on"); void ban.offsetWidth; ban.classList.add("on"); }
   function horn(){ if(!soundOn||!actx) return; try{ audioWake(); const t=actx.currentTime;
       [[147,0,1.1],[196,.45,1.3]].forEach(([f,d,l])=>{ const o=actx.createOscillator(), o2=actx.createOscillator(), g=actx.createGain(), lp=actx.createBiquadFilter(); o.type="sawtooth"; o2.type="sawtooth"; o.frequency.setValueAtTime(f*.94,t+d); o.frequency.linearRampToValueAtTime(f,t+d+.12); o2.frequency.value=f*1.005; lp.type="lowpass"; lp.frequency.value=900;
         g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(.09,t+d+.1); g.gain.setValueAtTime(.09,t+d+l-.25); g.gain.linearRampToValueAtTime(0,t+d+l); o.connect(lp); o2.connect(lp); lp.connect(g).connect(actx.destination); o.start(t+d); o2.start(t+d); o.stop(t+d+l+.05); o2.stop(t+d+l+.05); });
@@ -3865,7 +3850,7 @@ const WARFX=(function(){
       const sc=(u.captain?1.7:1)*(1+.08*Math.sin(uT.value*4+n)); const da=Math.hypot(u.x-g.x,u.z-g.z); dm.position.set(u.x,hAt(u.x,u.z)+(da<4.3?.78:.2),u.z); /* 제단 받침돌 위에 선 병사 */ dm.rotation.set(0,uT.value*(u.side==="att"?.8:-.8),0); dm.scale.set(sc,1,sc); dm.updateMatrix(); rings.setMatrixAt(n,dm.matrix);
       _c.setHex(u.side==="att"?ca:cd); if(u.hit>0) _c.lerp(new THREE.Color(1,1,1),.6); rings.setColorAt(n,_c); n++; }
     rings.count=n; if(n){ rings.instanceMatrix.needsUpdate=true; if(rings.instanceColor) rings.instanceColor.needsUpdate=true; } }
-  return {tick,banner,root,burst,uB:mU.uB};
+  return {tick,banner,bannerNow,ban,root,burst,uB:mU.uB};
 })();
 </script>
 <script>
@@ -16382,7 +16367,7 @@ function sklReady(b,i){ if(!b||P.dead) return; b.classList.remove("ready"); void
 function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,sub,1.6); return; }
   try{ el.querySelector(".nm").textContent=name; el.querySelector("small").textContent=sub||""; el.classList.remove("on"); const lv=$("lvup"), lvOn=!!(lv&&lv.style.display!=="none"&&getComputedStyle(lv).display!=="none"), tOn=typeof toastT!=="undefined"&&toastT>0, dn=$("toast").classList.contains("lvdn");
     /* v201: 큰 글씨(축하·안내)가 떠 있으면 캐릭터 위에 겹치지 않게 — 끝날 때까지 잠깐 기다렸다(최대 2.4초) 보여주고, 그래도 바쁘면 왼쪽 위 지역 칸만으로 충분 */
-    if(lvOn||(tOn&&!dn)){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
+    if(lvOn||(tOn&&!dn)||(typeof SAYQ!=="undefined"&&SAYQ.busy())){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
     el._w0=0; el.classList.remove("low"); void el.offsetWidth;
     const w=el.querySelector(".nm").getBoundingClientRect().width; el.style.setProperty("--hw",Math.round(w/2+14)+"px");
     el.querySelectorAll(".ln").forEach(l=>l.style.filter=realm>=0?"":"hue-rotate(220deg)");
@@ -16392,7 +16377,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="de54909a";
+(function(){ var CUR="a399e6d4";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
@@ -16555,7 +16540,7 @@ const VICT=(()=>{ let cur=null, tm=0;
       st+=`<b class="vk" style="--x:${x|0}px;--y:${y|0}px;--s:${(.8+Math.random()*1.1).toFixed(2)};--d:${(.08+Math.random()*.18).toFixed(2)}s"></b>`; }
     const esc=t=>String(t).replace(/[<>&]/g,"");
     c.innerHTML=`<div class="vp"><span class="vsh"></span><span class="vn">${esc(name)} 쓰러뜨림</span><span class="vt"><i>✦</i>토벌 성공!<i>✦</i></span>${sub?`<span class="vs">${sub}</span>`:""}</div>${st}`;
-    try{ toastT=0; $("toast").style.opacity=0; }catch(e){} c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
+    try{ toastT=0; $("toast").style.opacity=0; if(typeof SAYQ!=="undefined") SAYQ.clearFor(); }catch(e){} c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
     clearTimeout(tm); tm=setTimeout(()=>c.classList.remove("on"),3000);
     try{ tone(1568,.18,"sine",.05,.035); tone(2093,.22,"sine",.16,.03); }catch(e){} }
   const _km=killMob;
@@ -16974,5 +16959,48 @@ const HPUNCH=(()=>{
         const v=new THREE.Vector3(O.x-camera.position.x,O.y-camera.position.y,O.z-camera.position.z); if(v.length()>.01) camera.position.addScaledVector(v,z);
         camera.fov=O.base.fov*(1-z*.4); camera.updateProjectionMatrix(); } } };
   return O;
+})();
+</script>
+<script>
+/* ================= v281 안내 차례 세우기 =================
+   안내 글씨·전투 배너·축하 큰 글씨·지역 이름이 한꺼번에 떠서 서로 덮고 캐릭터를 가리던 것 →
+   ① 자리: 화면 위에 떠 있는 막대(보스·이벤트·전쟁·점령…)의 바로 아래로 저절로 비켜 섬(--sayY)
+   ② 차례: 설명이 붙은 안내는 앞 안내를 1.5초쯤 읽은 뒤 하나씩. 내가 방금 누른 버튼의 대답과 짧은 한 줄 알림은 기다리지 않고 바로.
+   줄은 최대 5개, 12초 넘게 밀린 것은 버림(늦은 소식). 글 내용·규칙은 그대로, 보이는 차례만. 자리 재기는 뜰 때와 0.5초마다 한 번(매 장 안 잼). */
+const SAYQ=(()=>{
+  const Q=[]; let cur=null, shown=99, warT=0, tapAt=-9999, my=0, y=84, last="";
+  const BARS=["bossbar","warbar","evbar","ekBar","giBar","lgband","lvbar","mtBar","mtbar","okBar","shBar","twBar","capbar","arHud","pgHud","wtac","csHud"];
+  const _toast=toast, root=document.documentElement;
+  const lvOn=()=>LVFX.bt!=null, victOn=()=>{ const v=document.getElementById("vict"); return !!(v&&v.classList.contains("on")); };
+  const toastOn=()=>toastT>0;
+  function place(){ let b=0; const lim=innerHeight*.45;
+    for(const id of BARS){ const e=document.getElementById(id); if(!e||e.hidden) continue; const r=e.getBoundingClientRect(); if(r.height<4||r.bottom>lim) continue; const c=getComputedStyle(e); if(c.visibility==="hidden"||+c.opacity<.1) continue; b=Math.max(b,r.bottom); }
+    const base=innerWidth>innerHeight?12:Math.round(innerHeight*.365); y=Math.round(Math.max(base,b+10)); const s=y+"px"; if(s!==last){ last=s; root.style.setProperty("--sayY",s); } }
+  /* 버튼을 눌러서 나온 대답인지(공격·기술·조이스틱 손짓은 빼고) */
+  addEventListener("pointerdown",e=>{ const t=e.target; if(t&&t.closest&&t.closest("button,.mbtn,.row,#layers")&&!t.closest(".acts,#joy")) tapAt=performance.now(); },true);
+  const now=()=>performance.now();
+  function push(o,front){ if(Q.some(q=>q.a===o.a&&q.b===o.b&&q.k===o.k)) return; o.at=o.at||now(); front?Q.unshift(o):Q.push(o); while(Q.length>5){ const i=Q.findIndex(q=>q.k==="t"); Q.splice(i<0?0:i,1); } }
+  function say(o){ cur=o; shown=0; place(); my=1; try{ _toast(o.a,o.b,o.d); }finally{ my=0; } }
+  toast=function(a,b,d){ const o={k:"t",a,b,d};
+    if(cur&&toastOn()&&cur.a===a){ cur.b=b; return _toast(a,b,d); }                              // 같은 제목(숫자만 바뀜)은 그 자리에서
+    const now_=!b||now()-tapAt<700||layerOpen||/처치!$/.test(a);   // 「○○ 처치!」는 06f 토벌 배너가 바로 받음
+    if(!now_&&(lvOn()||victOn()||warT>0||Q.length||(toastOn()&&shown<1.5))){ push(o); return; }
+    if(now_&&toastOn()&&cur&&cur.b&&shown<.9&&now()-(cur.at||now())<12000) push(cur,true);        // 읽기도 전에 밀려난 안내는 다시 차례로
+    say(o); };
+  /* 전투 배너: 축하 글씨·다른 배너가 끝난 뒤 */
+  function war(a,b){ if(my) return false; if(lvOn()||victOn()||warT>0||(toastOn()&&shown<1)){ push({k:"w",a,b}); return true; } warGo(a,b); return true; }
+  function warGo(a,b){ if(toastOn()){ toastT=0; $("toast").style.opacity=0; } place(); warT=2.6; WARFX.bannerNow(a,b); }
+  /* 축하 큰 글씨: 토벌 배너가 떠 있으면 그 뒤에 */
+  const _lb=lvBanner; let lvA=null;
+  function lvGo(A){ const rb=$("rgban"); if(rb) rb.classList.remove("on"); place(); if(toastOn()&&cur&&cur.b){ if(shown<1.2) push(cur,true); toastT=0; $("toast").style.opacity=0; } if(warT>0){ warT=0; WARFX.ban.classList.remove("on"); } lvA=A; return _lb.apply(null,A); }
+  const lvQ=(A,front)=>{ for(let i=Q.length;i--;) if(Q[i].k==="l"&&Q[i].a===A[0]) Q.splice(i,1); push({k:"l",a:A[0],b:A[1],A},front); };
+  lvBanner=function(){ const A=[...arguments]; if(victOn()){ lvQ(A); return; } return lvGo(A); };
+  /* 토벌 배너가 뜰 때 부름(06f) — 떠 있던 축하 글씨는 뒤로 미루고 자리를 비움 */
+  function clearFor(){ if(lvOn()){ if(LVFX.bt<2.2&&lvA) lvQ(lvA,true); LVFX.bt=99; tickLvBanner(0); } const rb=$("rgban"); if(rb) rb.classList.remove("on"); if(warT>0){ warT=0; WARFX.ban.classList.remove("on"); } }
+  let pt=0; function tick(dt){ shown+=dt; if(warT>0) warT-=dt; pt-=dt; if(pt<=0&&(toastOn()||lvOn()||warT>0||Q.length)){ pt=.5; place(); }
+    if(!Q.length||lvOn()||victOn()||warT>0) return; if(toastOn()&&shown<1.5) return; const rb=$("rgban"); if(rb&&rb.classList.contains("on")) return;
+    let o; while((o=Q.shift())&&now()-o.at>12000); if(!o) return; if(o.k==="w"){ if(WAR.cur) warGo(o.a,o.b); } else if(o.k==="l") lvGo(o.A); else say({...o,d:Math.min(o.d||1.8,Q.length?2:3)}); }
+  XTICK.push(tick); addEventListener("resize",()=>{ pt=0; }); place();
+  return {war,place,clearFor,warOn:()=>warT>0,busy:()=>warT>0||victOn(),get y(){ return y; },Q};
 })();
 </script>

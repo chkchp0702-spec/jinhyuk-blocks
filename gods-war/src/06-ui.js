@@ -233,7 +233,7 @@ function sklReady(b,i){ if(!b||P.dead) return; b.classList.remove("ready"); void
 function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,sub,1.6); return; }
   try{ el.querySelector(".nm").textContent=name; el.querySelector("small").textContent=sub||""; el.classList.remove("on"); const lv=$("lvup"), lvOn=!!(lv&&lv.style.display!=="none"&&getComputedStyle(lv).display!=="none"), tOn=typeof toastT!=="undefined"&&toastT>0, dn=$("toast").classList.contains("lvdn");
     /* v201: 큰 글씨(축하·안내)가 떠 있으면 캐릭터 위에 겹치지 않게 — 끝날 때까지 잠깐 기다렸다(최대 2.4초) 보여주고, 그래도 바쁘면 왼쪽 위 지역 칸만으로 충분 */
-    if(lvOn||(tOn&&!dn)){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
+    if(lvOn||(tOn&&!dn)||(typeof SAYQ!=="undefined"&&SAYQ.busy())){ const w0=el._w0||(el._w0=performance.now()); clearTimeout(el._q); if(performance.now()-w0<2400) el._q=setTimeout(()=>regionBanner(name,sub,realm),300); else el._w0=0; return; }
     el._w0=0; el.classList.remove("low"); void el.offsetWidth;
     const w=el.querySelector(".nm").getBoundingClientRect().width; el.style.setProperty("--hw",Math.round(w/2+14)+"px");
     el.querySelectorAll(".ln").forEach(l=>l.style.filter=realm>=0?"":"hue-rotate(220deg)");

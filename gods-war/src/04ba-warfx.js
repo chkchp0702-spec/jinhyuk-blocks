@@ -114,10 +114,11 @@ const WARFX=(function(){
 @keyframes wbIn{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @keyframes wbT{0%{transform:scale(2.4);opacity:0}12%{transform:scale(.94);opacity:1}20%{transform:scale(1)}100%{transform:scale(1.04)}}
 @keyframes wbSw{to{left:110%}}
-@media (orientation:landscape) and (max-height:540px){ #warban{top:22%} }`;
+@media (orientation:landscape) and (max-height:540px){ #warban{top:calc(var(--sayY,84px) + 8px);left:26%;right:26%} #warban .t{font-size:25px;letter-spacing:2px;line-height:1.15} #warban .s{font-size:12.5px;margin-top:0;line-height:1.3} #warban .bg,#warban .sw{top:-5px;bottom:-7px} }`;
   document.head.appendChild(st);
   const ban=document.createElement("div"); ban.id="warban"; ban.innerHTML=`<div class="bg"></div><div class="sw"><i></i></div><div class="t"></div><div class="s"></div>`; document.body.appendChild(ban);
-  function banner(t,s){ ban.querySelector(".t").textContent=t; ban.querySelector(".s").innerHTML=s; ban.classList.remove("on"); void ban.offsetWidth; ban.classList.add("on"); }
+  function banner(t,s){ if(typeof SAYQ!=="undefined"&&SAYQ.war(t,s)) return; bannerNow(t,s); }
+  function bannerNow(t,s){ ban.querySelector(".t").textContent=t; ban.querySelector(".s").innerHTML=s; ban.classList.remove("on"); void ban.offsetWidth; ban.classList.add("on"); }
   function horn(){ if(!soundOn||!actx) return; try{ audioWake(); const t=actx.currentTime;
       [[147,0,1.1],[196,.45,1.3]].forEach(([f,d,l])=>{ const o=actx.createOscillator(), o2=actx.createOscillator(), g=actx.createGain(), lp=actx.createBiquadFilter(); o.type="sawtooth"; o2.type="sawtooth"; o.frequency.setValueAtTime(f*.94,t+d); o.frequency.linearRampToValueAtTime(f,t+d+.12); o2.frequency.value=f*1.005; lp.type="lowpass"; lp.frequency.value=900;
         g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(.09,t+d+.1); g.gain.setValueAtTime(.09,t+d+l-.25); g.gain.linearRampToValueAtTime(0,t+d+l); o.connect(lp); o2.connect(lp); lp.connect(g).connect(actx.destination); o.start(t+d); o2.start(t+d); o.stop(t+d+l+.05); o2.stop(t+d+l+.05); });
@@ -149,6 +150,6 @@ const WARFX=(function(){
       const sc=(u.captain?1.7:1)*(1+.08*Math.sin(uT.value*4+n)); const da=Math.hypot(u.x-g.x,u.z-g.z); dm.position.set(u.x,hAt(u.x,u.z)+(da<4.3?.78:.2),u.z); /* 제단 받침돌 위에 선 병사 */ dm.rotation.set(0,uT.value*(u.side==="att"?.8:-.8),0); dm.scale.set(sc,1,sc); dm.updateMatrix(); rings.setMatrixAt(n,dm.matrix);
       _c.setHex(u.side==="att"?ca:cd); if(u.hit>0) _c.lerp(new THREE.Color(1,1,1),.6); rings.setColorAt(n,_c); n++; }
     rings.count=n; if(n){ rings.instanceMatrix.needsUpdate=true; if(rings.instanceColor) rings.instanceColor.needsUpdate=true; } }
-  return {tick,banner,root,burst,uB:mU.uB};
+  return {tick,banner,bannerNow,ban,root,burst,uB:mU.uB};
 })();
 </script>

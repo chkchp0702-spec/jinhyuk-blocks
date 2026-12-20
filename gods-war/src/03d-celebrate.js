@@ -28,7 +28,7 @@ const easeOutBack=x=>{ const c=1.9; return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-
 function tickLvBanner(dt){ if(!LVFX.b||LVFX.bt==null) return; const t=(LVFX.bt+=dt), D=3.1; const b=LVFX.b, g=LVFX.g;
   if(t>=D){ b.style.display=g.style.display="none"; LVFX.bt=null; $("toast").classList.remove("lvdn"); return; }
   const op=t<.2?t/.2:t>D-.45?(D-t)/.45:1; const kk=clamp((t-.9)/.45,0,1), dk=kk*kk*(3-2*kk);
-  const sc=(t<.3?.6+.5*easeOutBack(t/.3):1)*(1-.38*dk); const ty=Math.max(54,innerHeight*.16), dyp=-dk*Math.max(0,b.offsetTop-ty);
+  const sc=(t<.3?.6+.5*easeOutBack(t/.3):1)*(1-.38*dk); const ty=Math.max(54,innerHeight*.16,(typeof SAYQ!=="undefined"?SAYQ.y:0)+30), dyp=-dk*Math.max(0,b.offsetTop-ty);
   b.style.opacity=op.toFixed(3); b.style.setProperty("--dk",dk.toFixed(3)); b.style.transform=`translate(-50%,calc(-50% + ${dyp.toFixed(1)}px)) scale(${sc.toFixed(3)})`;
   const pk=Math.min(1,t/.45); LVFX.bg.style.transform=`scale(${(t<.45?2.2-1.2*easeOutBack(pk):1).toFixed(3)})`;
   LVFX.r.style.transform=`rotate(${(t*40).toFixed(1)}deg) scale(${(t<.4?.3+.8*t/.4:1.1-.1*Math.min(1,(t-.4)/2)).toFixed(3)})`; LVFX.r.style.opacity=((t<.4?t/.4*.9:.9-.35*Math.min(1,(t-.4)/2.4))*(1-.85*dk)).toFixed(3);

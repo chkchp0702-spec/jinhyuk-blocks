@@ -11,7 +11,7 @@ const VICT=(()=>{ let cur=null, tm=0;
       st+=`<b class="vk" style="--x:${x|0}px;--y:${y|0}px;--s:${(.8+Math.random()*1.1).toFixed(2)};--d:${(.08+Math.random()*.18).toFixed(2)}s"></b>`; }
     const esc=t=>String(t).replace(/[<>&]/g,"");
     c.innerHTML=`<div class="vp"><span class="vsh"></span><span class="vn">${esc(name)} 쓰러뜨림</span><span class="vt"><i>✦</i>토벌 성공!<i>✦</i></span>${sub?`<span class="vs">${sub}</span>`:""}</div>${st}`;
-    try{ toastT=0; $("toast").style.opacity=0; }catch(e){} c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
+    try{ toastT=0; $("toast").style.opacity=0; if(typeof SAYQ!=="undefined") SAYQ.clearFor(); }catch(e){} c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
     clearTimeout(tm); tm=setTimeout(()=>c.classList.remove("on"),3000);
     try{ tone(1568,.18,"sine",.05,.035); tone(2093,.22,"sine",.16,.03); }catch(e){} }
   const _km=killMob;
