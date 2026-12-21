@@ -580,7 +580,14 @@ body.eco .lbl .hp.low i,body.eco #bossbar .bar.hp.low i{animation:none}
 #bossbar.kw{--bc:#c9a6ff;--bg:rgba(170,120,255,.55)} #bossbar.kt{--bc:#ff8a5a;--bg:rgba(255,100,50,.55)} #bossbar.kr{--bc:#8fe3ff;--bg:rgba(90,200,255,.5)} #bossbar.ks{--bc:#a8f08a;--bg:rgba(120,230,90,.45)} #bossbar.kd{--bc:#ff9adf;--bg:rgba(255,100,200,.45)}
 body.eco #bossbar[data-ph="2"] .bpo{animation:none}
 @media (orientation:portrait){ #bossbar .bpo{width:42px;height:42px} #bossbar .bpo b{font-size:23px} }
-@media (orientation:landscape) and (max-height:540px){ #bossbar{top:max(6px,env(safe-area-inset-top))!important;width:min(35vw,288px)!important} body:has(#warbar:not([hidden])) #bossbar{top:calc(max(6px,env(safe-area-inset-top)) + 50px)!important} #bossbar .bpo{width:44px;height:44px} #bossbar .bpo b{font-size:24px} #bossbar .nm{font-size:13px!important} }
+@media (orientation:landscape) and (max-height:540px){ #bossbar{top:max(6px,env(safe-area-inset-top))!important;width:min(35vw,288px)!important} body:has(#warbar:not([hidden])) #bossbar{top:calc(var(--warB,74px) + 4px)!important} #bossbar .bpo{width:44px;height:44px} #bossbar .bpo b{font-size:24px} #bossbar .nm{font-size:13px!important} }
+/* v285: 전쟁 중 보스 체력판 — 전쟁 막대·작전판 뒤에 겹쳐 비치지 않게 작전판 바로 아래로 비키고 얇은 한 줄로 */
+body:has(#warbar:not([hidden])) #bossbar{top:calc(var(--warB,74px) + 4px)!important;width:min(44vw,280px)!important;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+body:has(#wtac:not([hidden])) #bossbar{top:calc(var(--wtacB,160px) + 4px)!important}
+body:has(#warbar:not([hidden])) #bossbar .bpips,body:has(#warbar:not([hidden])) #bossbar .btop small{display:none}
+body:has(#warbar:not([hidden])) #bossbar .bpo{width:32px!important;height:32px!important} body:has(#warbar:not([hidden])) #bossbar .bpo b{font-size:18px!important}
+body:has(#warbar:not([hidden])) #bossbar .bmain{padding:2px 8px 3px 13px} body:has(#warbar:not([hidden])) #bossbar .nm{font-size:12px!important}
+body:has(#warbar:not([hidden])) #bossbar .bar.hp{height:10px;margin-top:2px} body:has(#warbar:not([hidden])) #bossbar #bossNum{font-size:8.5px}
 
 /* v90: 괴물 이름표 — 레벨 색 배지 · 정예 별 배지 · 보스 금테 리본 */
 .lbl .mbdg{position:relative;display:inline-block;flex:none;width:19px;height:22px;margin-right:-1px;text-shadow:none}
@@ -1004,7 +1011,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v284";
+const VER="v285";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -4084,13 +4091,15 @@ function tEl(){ if(TAC.el) return TAC.el; const s=document.createElement("style"
 #wtac .cm{display:flex;gap:5px;pointer-events:auto}#wtac .cm button{font:inherit;font-size:13px;padding:4px 8px;border-radius:12px;border:2px solid #ffd27a;background:linear-gradient(#5a3a10,#2a1808);color:#ffe9b0;min-width:58px;position:relative;overflow:hidden}#wtac .cm button:disabled{opacity:.55;border-color:#888}#wtac .cm button i{position:absolute;left:0;bottom:0;height:3px;background:#ffd27a}
 @media (orientation:landscape) and (max-height:540px){ #wtac .cm button{font-size:12px;padding:3px 6px;min-width:50px} }`; document.head.appendChild(s);
   const el=document.createElement("div"); el.id="wtac"; el.hidden=true; el.addEventListener("pointerdown",e=>e.stopPropagation()); el.addEventListener("click",e=>{ const b=e.target.closest("button[data-c]"); if(b) tCmd(b.dataset.c); }); document.body.appendChild(el); TAC.el=el; return el; }
-function tTick(dt){ const el=tEl(); const ev=WAR.cur; TAC.uiT=(TAC.uiT||0)-dt; if(TAC.uiT>0) return; TAC.uiT=.25; const bar=$("warbar"); if(!ev||!warActive()||bar.hidden||Date.now()<ev.start){ el.hidden=true; return; }
-  const r=bar.getBoundingClientRect(); el.style.top=Math.round(r.bottom+4)+"px"; el.hidden=false; const T=warTypeOf(ev), s=warSides(ev), now=performance.now(); const W=WTAC[TAC.tacA]||WTAC.charge;
+function tTick(dt){ const el=tEl(); const ev=WAR.cur; TAC.uiT=(TAC.uiT||0)-dt; if(TAC.uiT>0) return; TAC.uiT=.25; const bar=$("warbar"); if(!ev||!warActive()||bar.hidden||Date.now()<ev.start){ el.hidden=true; if(!bar.hidden) tVarB("--warB",bar.getBoundingClientRect().bottom); return; }
+  const r=bar.getBoundingClientRect(); tVarB("--warB",r.bottom); el.style.top=Math.round(r.bottom+4)+"px"; el.hidden=false; const T=warTypeOf(ev), s=warSides(ev), now=performance.now(); const W=WTAC[TAC.tacA]||WTAC.charge;
   const mo=(k,c)=>`<span class="mo"><i style="width:${Math.round(TAC.mor[k])}%;background:${c}"></i></span>`; let extra="";
   if(TAC.type==="siege"&&TAC.gate) extra=` · 🚪 ${TAC.wallBroken?"부서짐!":Math.max(0,Math.round(TAC.gate.hp/TAC.gate.mhp*100))+"%"}${TAC.ram&&!TAC.ram.dead?` · 🪵 ${Math.round(TAC.ram.hp/TAC.ram.mhp*100)}%`:""}`;
   if(TAC.type==="flags") extra=" · "+TAC.flags.map(f=>`<span style="color:${f.own==="att"?s.ac:f.own==="def"?s.dc:"#ccc"}">🚩</span>`).join("");
   const html=`<div class="ti">${T.ic} ${T.n} · 공격 작전 ${W.ic} ${W.n}${extra}</div><div class="ti">사기 <b style="color:${s.ac}">${s.an}</b>${mo("att",s.ac)} <b style="color:${s.dc}">${s.dn}</b>${mo("def",s.dc)}</div>${WAR.joined?`<div class="cm">${TCMD.map(c=>{ const left=Math.max(0,((TAC.cd[c.k]||0)-now)/1000); return `<button type="button" data-c="${c.k}" ${left>0||P.dead?"disabled":""}>${c.ic} ${left>0?Math.ceil(left)+"초":c.n}${left>0?`<i style="width:${Math.round((1-left/c.cd)*100)}%"></i>`:""}</button>`; }).join("")}</div>`:""}`;
-  if(html!==TAC.lastH){ TAC.lastH=html; el.innerHTML=html; } }
+  if(html!==TAC.lastH){ TAC.lastH=html; el.innerHTML=html; }
+  /* v285: 보스 체력판이 작전판 아래로 비키도록 작전판 아래 끝을 CSS 변수로 (0.25초마다 한 번) */ tVarB("--wtacB",el.offsetTop+el.offsetHeight); }
+function tVarB(k,v){ v=Math.round(v); TAC._vb=TAC._vb||{}; if(TAC._vb[k]!==v){ TAC._vb[k]=v; document.body.style.setProperty(k,v+"px"); } }
 document.addEventListener("DOMContentLoaded",()=>XTICK.push(dt=>{ if(!TAC.el) return; if(!warActive()||!WAR.cur||WAR.cur.none){ TAC.el.hidden=true; }
   // 성벽: 나도 못 지나감(부서진 성문 자리만 통과)
   if(TAC.type==="siege"&&TAC.g&&warActive()&&Date.now()>=WAR.cur.start&&Math.abs(Math.hypot(P.x-TAC.g.x,P.z-TAC.g.z)-TAC.wallR)<3){ if(TAC.pIn==null) TAC.pIn=tInside(P.x,P.z); tWall(P,TAC.pIn); TAC.pIn=tInside(P.x,P.z); } else if(TAC.g) TAC.pIn=tInside(P.x,P.z); }));
@@ -16442,7 +16451,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="271ee670";
+(function(){ var CUR="b0540c9a";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);

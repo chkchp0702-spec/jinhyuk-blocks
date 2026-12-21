@@ -218,13 +218,15 @@ function tEl(){ if(TAC.el) return TAC.el; const s=document.createElement("style"
 #wtac .cm{display:flex;gap:5px;pointer-events:auto}#wtac .cm button{font:inherit;font-size:13px;padding:4px 8px;border-radius:12px;border:2px solid #ffd27a;background:linear-gradient(#5a3a10,#2a1808);color:#ffe9b0;min-width:58px;position:relative;overflow:hidden}#wtac .cm button:disabled{opacity:.55;border-color:#888}#wtac .cm button i{position:absolute;left:0;bottom:0;height:3px;background:#ffd27a}
 @media (orientation:landscape) and (max-height:540px){ #wtac .cm button{font-size:12px;padding:3px 6px;min-width:50px} }`; document.head.appendChild(s);
   const el=document.createElement("div"); el.id="wtac"; el.hidden=true; el.addEventListener("pointerdown",e=>e.stopPropagation()); el.addEventListener("click",e=>{ const b=e.target.closest("button[data-c]"); if(b) tCmd(b.dataset.c); }); document.body.appendChild(el); TAC.el=el; return el; }
-function tTick(dt){ const el=tEl(); const ev=WAR.cur; TAC.uiT=(TAC.uiT||0)-dt; if(TAC.uiT>0) return; TAC.uiT=.25; const bar=$("warbar"); if(!ev||!warActive()||bar.hidden||Date.now()<ev.start){ el.hidden=true; return; }
-  const r=bar.getBoundingClientRect(); el.style.top=Math.round(r.bottom+4)+"px"; el.hidden=false; const T=warTypeOf(ev), s=warSides(ev), now=performance.now(); const W=WTAC[TAC.tacA]||WTAC.charge;
+function tTick(dt){ const el=tEl(); const ev=WAR.cur; TAC.uiT=(TAC.uiT||0)-dt; if(TAC.uiT>0) return; TAC.uiT=.25; const bar=$("warbar"); if(!ev||!warActive()||bar.hidden||Date.now()<ev.start){ el.hidden=true; if(!bar.hidden) tVarB("--warB",bar.getBoundingClientRect().bottom); return; }
+  const r=bar.getBoundingClientRect(); tVarB("--warB",r.bottom); el.style.top=Math.round(r.bottom+4)+"px"; el.hidden=false; const T=warTypeOf(ev), s=warSides(ev), now=performance.now(); const W=WTAC[TAC.tacA]||WTAC.charge;
   const mo=(k,c)=>`<span class="mo"><i style="width:${Math.round(TAC.mor[k])}%;background:${c}"></i></span>`; let extra="";
   if(TAC.type==="siege"&&TAC.gate) extra=` · 🚪 ${TAC.wallBroken?"부서짐!":Math.max(0,Math.round(TAC.gate.hp/TAC.gate.mhp*100))+"%"}${TAC.ram&&!TAC.ram.dead?` · 🪵 ${Math.round(TAC.ram.hp/TAC.ram.mhp*100)}%`:""}`;
   if(TAC.type==="flags") extra=" · "+TAC.flags.map(f=>`<span style="color:${f.own==="att"?s.ac:f.own==="def"?s.dc:"#ccc"}">🚩</span>`).join("");
   const html=`<div class="ti">${T.ic} ${T.n} · 공격 작전 ${W.ic} ${W.n}${extra}</div><div class="ti">사기 <b style="color:${s.ac}">${s.an}</b>${mo("att",s.ac)} <b style="color:${s.dc}">${s.dn}</b>${mo("def",s.dc)}</div>${WAR.joined?`<div class="cm">${TCMD.map(c=>{ const left=Math.max(0,((TAC.cd[c.k]||0)-now)/1000); return `<button type="button" data-c="${c.k}" ${left>0||P.dead?"disabled":""}>${c.ic} ${left>0?Math.ceil(left)+"초":c.n}${left>0?`<i style="width:${Math.round((1-left/c.cd)*100)}%"></i>`:""}</button>`; }).join("")}</div>`:""}`;
-  if(html!==TAC.lastH){ TAC.lastH=html; el.innerHTML=html; } }
+  if(html!==TAC.lastH){ TAC.lastH=html; el.innerHTML=html; }
+  /* v285: 보스 체력판이 작전판 아래로 비키도록 작전판 아래 끝을 CSS 변수로 (0.25초마다 한 번) */ tVarB("--wtacB",el.offsetTop+el.offsetHeight); }
+function tVarB(k,v){ v=Math.round(v); TAC._vb=TAC._vb||{}; if(TAC._vb[k]!==v){ TAC._vb[k]=v; document.body.style.setProperty(k,v+"px"); } }
 document.addEventListener("DOMContentLoaded",()=>XTICK.push(dt=>{ if(!TAC.el) return; if(!warActive()||!WAR.cur||WAR.cur.none){ TAC.el.hidden=true; }
   // 성벽: 나도 못 지나감(부서진 성문 자리만 통과)
   if(TAC.type==="siege"&&TAC.g&&warActive()&&Date.now()>=WAR.cur.start&&Math.abs(Math.hypot(P.x-TAC.g.x,P.z-TAC.g.z)-TAC.wallR)<3){ if(TAC.pIn==null) TAC.pIn=tInside(P.x,P.z); tWall(P,TAC.pIn); TAC.pIn=tInside(P.x,P.z); } else if(TAC.g) TAC.pIn=tInside(P.x,P.z); }));

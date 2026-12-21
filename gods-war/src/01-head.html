@@ -580,7 +580,14 @@ body.eco .lbl .hp.low i,body.eco #bossbar .bar.hp.low i{animation:none}
 #bossbar.kw{--bc:#c9a6ff;--bg:rgba(170,120,255,.55)} #bossbar.kt{--bc:#ff8a5a;--bg:rgba(255,100,50,.55)} #bossbar.kr{--bc:#8fe3ff;--bg:rgba(90,200,255,.5)} #bossbar.ks{--bc:#a8f08a;--bg:rgba(120,230,90,.45)} #bossbar.kd{--bc:#ff9adf;--bg:rgba(255,100,200,.45)}
 body.eco #bossbar[data-ph="2"] .bpo{animation:none}
 @media (orientation:portrait){ #bossbar .bpo{width:42px;height:42px} #bossbar .bpo b{font-size:23px} }
-@media (orientation:landscape) and (max-height:540px){ #bossbar{top:max(6px,env(safe-area-inset-top))!important;width:min(35vw,288px)!important} body:has(#warbar:not([hidden])) #bossbar{top:calc(max(6px,env(safe-area-inset-top)) + 50px)!important} #bossbar .bpo{width:44px;height:44px} #bossbar .bpo b{font-size:24px} #bossbar .nm{font-size:13px!important} }
+@media (orientation:landscape) and (max-height:540px){ #bossbar{top:max(6px,env(safe-area-inset-top))!important;width:min(35vw,288px)!important} body:has(#warbar:not([hidden])) #bossbar{top:calc(var(--warB,74px) + 4px)!important} #bossbar .bpo{width:44px;height:44px} #bossbar .bpo b{font-size:24px} #bossbar .nm{font-size:13px!important} }
+/* v285: 전쟁 중 보스 체력판 — 전쟁 막대·작전판 뒤에 겹쳐 비치지 않게 작전판 바로 아래로 비키고 얇은 한 줄로 */
+body:has(#warbar:not([hidden])) #bossbar{top:calc(var(--warB,74px) + 4px)!important;width:min(44vw,280px)!important;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+body:has(#wtac:not([hidden])) #bossbar{top:calc(var(--wtacB,160px) + 4px)!important}
+body:has(#warbar:not([hidden])) #bossbar .bpips,body:has(#warbar:not([hidden])) #bossbar .btop small{display:none}
+body:has(#warbar:not([hidden])) #bossbar .bpo{width:32px!important;height:32px!important} body:has(#warbar:not([hidden])) #bossbar .bpo b{font-size:18px!important}
+body:has(#warbar:not([hidden])) #bossbar .bmain{padding:2px 8px 3px 13px} body:has(#warbar:not([hidden])) #bossbar .nm{font-size:12px!important}
+body:has(#warbar:not([hidden])) #bossbar .bar.hp{height:10px;margin-top:2px} body:has(#warbar:not([hidden])) #bossbar #bossNum{font-size:8.5px}
 
 /* v90: 괴물 이름표 — 레벨 색 배지 · 정예 별 배지 · 보스 금테 리본 */
 .lbl .mbdg{position:relative;display:inline-block;flex:none;width:19px;height:22px;margin-right:-1px;text-shadow:none}
