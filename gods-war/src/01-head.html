@@ -863,6 +863,10 @@ body.eco .mbtn.newdot,body.eco .mbtn.newdot::before{animation:none!important}
 @keyframes vcShine{to{left:120%}}
 @keyframes vcStar{0%{opacity:1;transform:translate(0,0) scale(.4) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(var(--s)) rotate(160deg)}}
 @media (orientation:portrait){#vict{top:30%}}
+/* v283: 가로 화면에선 왼쪽 내 정보판과 오른쪽 위 버튼 사이 가운데 칸에 맞춤(버튼을 덮지 않게) */
+@media (orientation:landscape) and (max-height:520px){#vict{left:calc(50% - 42px);top:max(24%,92px);max-width:calc(100vw - 480px);white-space:normal}
+#vict .vp{padding:5px 22px 7px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}#vict .vt{font-size:clamp(26px,4.6vw,40px);letter-spacing:1px;white-space:nowrap}#vict .vt i{margin:0 .12em}
+#vict .vn{font-size:clamp(11px,1.7vw,14px);letter-spacing:1px}#vict .vs{font-size:clamp(11px,1.6vw,13px)}}
 @media (prefers-reduced-motion: reduce){#vict.on{animation:vcFade 2.6s forwards}#vict.on .vk,#vict.on .vsh{animation:none}@keyframes vcFade{0%,85%{opacity:1}100%{opacity:0}}}
 /* v184 첫 접속 소개 카메라 비행: 영화 띠 + 세계 이름 */
 #introCam{position:fixed;inset:0;z-index:70;pointer-events:none}
