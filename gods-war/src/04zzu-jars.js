@@ -15,8 +15,37 @@ function jarGeo(){ if(JAR.geo.amph) return JAR.geo; const L=pts=>new THREE.Lathe
   JAR.geo.basket=L([[0,0],[.42,.02],[.56,.4],[.66,.8],[.7,.86],[.62,.86],[0,.86]]);
   JAR.geo.barrel=L([[0,0],[.48,0],[.58,.35],[.62,.6],[.58,.85],[.48,1.2],[0,1.2]]);
   JAR.geo.bloom=new THREE.SphereGeometry(.2,8,6); JAR.geo.band=new THREE.TorusGeometry(.6,.05,4,16); JAR.geo.shard=new THREE.BoxGeometry(.22,.16,.05); return JAR.geo; }
-function jarMats(){ if(JAR.mats) return JAR.mats; JAR.mats={ basket:mat({color:0xc8a060,roughness:.95}), bloom:[mat({color:0xff8ab8}),mat({color:0xffe060}),mat({color:0xffffff})], barrel:mat({color:0x8a5a30,roughness:.9}), band:mat({color:0x9ad8ff,emissive:0x2a5a8a}),
-  pot:mat({color:0xd8a040,metalness:.55,roughness:.35}), amph:mat({color:0xc8643a,roughness:.8}), amphB:mat({color:0x2a1a14}), gold:mat({color:0xffd24a,metalness:.7,roughness:.25,emissive:0x6a4a00}) }; return JAR.mats; }
+/* v286: 항아리·통 겉무늬(그림 한 장씩, 처음 한 번만 그림 · 새 그리기 없음) — 통은 나뭇결 판자 + 쇠테·징, 바구니는 엮은 짚, 놋쇠 단지는 새긴 줄·점 무늬, 그림 항아리는 검은 띠·물결·잎 무늬
+   LatheGeometry 무늬 좌표: 가로(u)=한 바퀴, 세로(v)=윤곽 점 순서(아래→위). 그림 위쪽(y 작음)=v 1. */
+function jarTex(kind){ const W=256,H=256, c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"); const R=hsRng(5150+kind.length*7); const vy=v=>H*(1-v);
+  const band=(v0,v1,col)=>{ g.fillStyle=col; g.fillRect(0,vy(v1),W,vy(v0)-vy(v1)); };
+  if(kind==="barrel"){ const NS=12, sw=W/NS;
+    for(let i=0;i<NS;i++){ const l=78+R()*22; g.fillStyle=`hsl(${26+R()*6},${46+R()*10}%,${l*.6}%)`; g.fillRect(i*sw,0,sw,H);
+      g.globalAlpha=.35; for(let q=0;q<7;q++){ g.strokeStyle=R()<.5?"#3a200c":"#e8c08a"; g.lineWidth=.8+R(); const x0=i*sw+2+R()*(sw-4); g.beginPath(); g.moveTo(x0,0); for(let y=0;y<=H;y+=16) g.lineTo(x0+Math.sin(y*.05+q)*1.6,y); g.stroke(); }
+      if(R()<.6){ const kx=i*sw+sw*.5, ky=vy(.35+R()*.25); g.globalAlpha=.55; g.fillStyle="#2a160a"; g.beginPath(); g.ellipse(kx,ky,2.2,4.5,0,0,6.3); g.fill(); }
+      g.globalAlpha=.85; g.fillStyle="#24140a"; g.fillRect(i*sw,0,1.6,H); g.globalAlpha=.25; g.fillStyle="#fff0d0"; g.fillRect(i*sw+1.6,0,1.4,H); g.globalAlpha=1; }
+    const hoop=(v0,v1)=>{ band(v0,v1,"#3c3a3e"); g.fillStyle="#8c8a92"; g.fillRect(0,vy(v1),W,2.5); g.fillStyle="#1c1a1e"; g.fillRect(0,vy(v0)-2,W,2);
+      for(let i=0;i<NS;i++){ const x=i*sw+sw*.5, y=(vy(v0)+vy(v1))/2; g.fillStyle="#bcbac4"; g.beginPath(); g.arc(x,y,2.4,0,6.3); g.fill(); g.fillStyle="#2a282c"; g.beginPath(); g.arc(x+.8,y+.8,1.1,0,6.3); g.fill(); } };
+    hoop(.25,.31); hoop(.69,.75); band(0,.17,"#5a3418"); band(.83,1,"#6a4020"); g.strokeStyle="#2a160a"; g.lineWidth=1.4; for(let r=0;r<4;r++){ g.beginPath(); g.moveTo(0,vy(.86+r*.035)); g.lineTo(W,vy(.86+r*.035)); g.stroke(); } }
+  else if(kind==="basket"){ g.fillStyle="#d8b070"; g.fillRect(0,0,W,H); const rows=16, cols=24, rh=H/rows, cw=W/cols;
+    for(let r=0;r<rows;r++) for(let k=0;k<cols;k++){ const x=k*cw+((r&1)?cw*.5:0), y=r*rh; const l=58+R()*14; const gr=g.createLinearGradient(0,y,0,y+rh); gr.addColorStop(0,`hsl(38,55%,${l+10}%)`); gr.addColorStop(.5,`hsl(36,52%,${l}%)`); gr.addColorStop(1,`hsl(32,45%,${l-22}%)`);
+      g.fillStyle=gr; g.beginPath(); g.ellipse(x+cw*.5,y+rh*.5,cw*.52,rh*.42,0,0,6.3); g.fill(); }
+    g.globalAlpha=.6; g.fillStyle="#5a3a18"; for(let k=0;k<cols;k++) g.fillRect(k*cw-1,0,2,H); g.globalAlpha=1;
+    band(.9,1,"#b07838"); g.fillStyle="#8a5424"; for(let k=0;k<cols*2;k++) g.fillRect(k*W/cols/2,vy(1),2,vy(.9)-vy(1)); band(.84,.9,"#7a4a20"); }
+  else if(kind==="pot"){ g.fillStyle="#f0d8a8"; g.fillRect(0,0,W,H); g.globalAlpha=.18; for(let i=0;i<500;i++){ g.fillStyle=R()<.5?"#fff8e0":"#8a6020"; g.beginPath(); g.arc(R()*W,R()*H,1+R()*2.2,0,6.3); g.fill(); } g.globalAlpha=1;
+    const line=(v,w,col)=>{ g.fillStyle=col; g.fillRect(0,vy(v)-w/2,W,w); };
+    [[.2,3],[.24,1.5],[.44,3],[.5,1.5]].forEach(a=>line(a[0],a[1],"#6a4410")); line(.56,2,"#fff4d0");
+    g.fillStyle="#5a3a0c"; for(let k=0;k<24;k++){ const x=(k+.5)*W/24, y=vy(.34); g.beginPath(); g.moveTo(x,y-7); g.lineTo(x+5,y); g.lineTo(x,y+7); g.lineTo(x-5,y); g.closePath(); g.fill(); g.fillStyle="#fff0c0"; g.beginPath(); g.arc(x,y,1.4,0,6.3); g.fill(); g.fillStyle="#5a3a0c"; }
+    for(let k=0;k<48;k++){ g.beginPath(); g.arc((k+.5)*W/48,vy(.62),1.6,0,6.3); g.fill(); } line(.7,2,"#6a4410"); line(.9,2.5,"#6a4410"); }
+  else { g.fillStyle="#e8845a"; g.fillRect(0,0,W,H); g.globalAlpha=.12; for(let i=0;i<400;i++){ g.fillStyle=R()<.5?"#ffd0b0":"#7a2a10"; g.fillRect(R()*W,R()*H,2+R()*3,1+R()*2); } g.globalAlpha=1;
+    const K="#24140e"; band(0,.08,K); band(.18,.215,K); band(.39,.42,K);
+    g.strokeStyle=K; g.lineWidth=4; g.beginPath(); for(let x=0;x<=W;x+=2){ const y=vy(.3)+Math.sin(x/W*6.283*8)*7; x?g.lineTo(x,y):g.moveTo(x,y); } g.stroke();
+    g.fillStyle=K; for(let k=0;k<16;k++){ const x=(k+.5)*W/16, y=vy(.475); g.beginPath(); g.ellipse(x,y,4,9,0,0,6.3); g.fill(); g.fillRect(x-.8,y+6,1.6,7); }
+    band(.52,.545,K); for(let k=0;k<12;k++){ const x=(k+.5)*W/12; g.beginPath(); g.moveTo(x-7,vy(.545)); g.lineTo(x,vy(.66)); g.lineTo(x+7,vy(.545)); g.closePath(); g.fill(); }
+    band(.78,.82,K); band(.88,1,K); g.fillStyle="#ffd6b8"; g.globalAlpha=.5; g.fillRect(0,vy(.215)-1,W,1.2); g.fillRect(0,vy(.42)-1,W,1.2); g.globalAlpha=1; }
+  const t=new THREE.CanvasTexture(c); t.anisotropy=4; t.encoding=THREE.sRGBEncoding; return t; }
+function jarMats(){ if(JAR.mats) return JAR.mats; JAR.mats={ basket:mat({color:0xffffff,map:jarTex("basket"),roughness:.95}), bloom:[mat({color:0xff8ab8}),mat({color:0xffe060}),mat({color:0xffffff})], barrel:mat({color:0xffffff,map:jarTex("barrel"),roughness:.9}), band:mat({color:0x9ad8ff,emissive:0x2a5a8a}),
+  pot:mat({color:0xe0a848,map:jarTex("pot"),metalness:.55,roughness:.38}), amph:mat({color:0xffffff,map:jarTex("amph"),roughness:.8}), amphB:mat({color:0x2a1a14}), gold:mat({color:0xffd24a,metalness:.7,roughness:.25,emissive:0x6a4a00}) }; return JAR.mats; }
 /* 자리 정하기 (지역마다 같은 씨앗) */
 function jarPlan(){ if(JAR.list.length) return; jarRegions().forEach(rg=>{ const r=hsRng(9100+rg.id*31); const n=rg.cap?5:rg.center?9:7;
   for(let i=0;i<n;i++){ let x=0,z=0,ok=false; for(let t=0;t<14&&!ok;t++){ const a=r()*6.283, d=rg.cap?32+r()*(rg.r-38):8+r()*(rg.r-14); x=rg.x+Math.cos(a)*d; z=rg.z+Math.sin(a)*d; ok=Math.abs(x)<WORLD_HALF-6&&Math.abs(z)<WORLD_HALF-6; if(ok&&typeof ALTARS!=="undefined") ok=!Object.values(ALTARS).some(A=>A&&A.shrine&&Math.hypot(A.shrine.x-x,A.shrine.z-z)<14); if(ok&&typeof PLACED!=="undefined") ok=!PLACED.some(p=>p&&Math.hypot(p.x-x,p.z-z)<7); if(ok&&typeof TREEPOS!=="undefined") ok=!TREEPOS.some(t=>Math.hypot(t[0]-x,t[1]-z)<4.5); }
