@@ -141,11 +141,12 @@
   const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
   function stepDog(d, tx, tz, dt, keep) {
     if (d.trk) { tx = d.x; tz = d.z; keep = 0; } // 재주 부리는 동안은 제자리
+    let run = 0; const fg = d.fsb && G.Frisbee ? G.Frisbee.goal(d) : null; if (fg && !d.trk) { tx = fg.x; tz = fg.z; keep = 0; run = fg.run; } // 🥏 원반 받으러 다다닥 (frisbee.js)
     const dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz);
     let moving = false;
     if (dist > 30) { d.x = tx - dx / dist * keep; d.z = tz - dz / dist * keep; d.y = W.ground(d.x, d.z) + 1; }
     else if (dist > keep + 0.05) {
-      const sp = Math.min(dist - keep, (dist > 6 ? 7.5 : 4.4) * dt);
+      const sp = Math.min(dist - keep, (run || (dist > 6 ? 7.5 : 4.4)) * dt);
       d.x += dx / dist * sp; d.z += dz / dist * sp; moving = sp > 0.0005;
     }
     if (dist > 0.3) d.g.rotation.y = lerpA(d.g.rotation.y, Math.atan2(dx, dz), dt * 10);
@@ -169,6 +170,7 @@
     const hop = happy ? Math.abs(Math.sin(time * 9)) * 0.35 : moving ? Math.abs(Math.sin(d.ph)) * 0.06 : 0;
     d.g.position.set(d.x, d.y + hop, d.z);
     if (d.trk && G.Trick) G.Trick.pose(d, dt); // 🐾 재주 부리는 중 (trick.js)
+    if (d.fsbJ > 0 && G.Frisbee) G.Frisbee.pose(d, dt); // 🥏 공중에서 콱!
     if (d.show > 0) { d.show -= dt; if (d.show <= 0) d.bark.visible = d.heart.visible = false; }
   }
   function say(d, which, sec) { d.bark.visible = which === 'bark'; d.heart.visible = which === 'heart'; d.show = sec; }
@@ -668,7 +670,7 @@
   }
   // 🔥 모닥불(camp.js) · 💥 대포(cannon.js): 바라보면 아래 단추로 써요
   // 🛋 가구(home.js) · 🍋 가판대(stall.js) 도 같은 방식이에요
-  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint, G.Mugung, G.Sponge, G.Robot, G.Bowl, G.Pizza, G.Tower, G.Rope, G.Face, G.Stars, G.Frog, G.Relay]) if (m && m.owns(v)) return m; return null; };
+  const ext = v => { for (const m of [G.Camp, G.Cannon, G.Furn, G.Stall, G.Party, G.Tune, G.Tug, G.Paint, G.Mugung, G.Sponge, G.Robot, G.Bowl, G.Pizza, G.Tower, G.Rope, G.Face, G.Stars, G.Frog, G.Relay, G.Mole]) if (m && m.owns(v)) return m; return null; };
   // 바라보는 블록이 문·초인종이면 쓰고 true
   F.useBlock = function (t) {
     if (mode === 'war' || !t) return false;

@@ -433,6 +433,17 @@ window.G = window.G || {};
     const head = Math.hypot(x - 8, y - 3.5) < 1.8, body = x >= 6 && x <= 9 && y >= 5 && y <= 9, legL = Math.abs((y - 10) - (x - 5) * -1.2) < 0.9 && y >= 9 && y < 14, legR = Math.abs((y - 10) - (x - 9) * 1.2) < 0.9 && y >= 9 && y < 14, arm = y === 6 && (x === 4 || x === 5 || x === 10 || x === 11 || x === 12); p(x, y, head ? 0xffd9b0 : body ? 0x3f7fe0 : legL || legR ? 0x2b2030 : arm ? (x >= 10 ? 0xffd23f : 0xffd9b0) : 0xbfe6ff, 0);
   }));
 
+  // ===== 12/21 저녁: 🔨 두더지 밭(119 구멍에서 빼꼼 두더지 · 120 뿅망치) =====
+  T(119, p => each((x, y) => {
+    const hole = Math.hypot(x - 7.5, (y - 10) * 1.6) < 6.2, body = Math.hypot(x - 7.5, y - 7.5) < 4.6 && y < 11, eye = (x === 6 || x === 9) && y === 6, nose = (x === 7 || x === 8) && (y === 8 || y === 9);
+    p(x, y, nose ? 0xff8fa6 : eye ? 0x1a1008 : body ? 0x9a6a44 : hole ? 0x24160c : 0x5fb83f, body || hole ? 0 : (rnd() - .5) * .2);
+  }));
+  T(120, p => each((x, y) => {
+    if (y >= 13) { p(x, y, 0x8b5a2b, (rnd() - .5) * .2); return; }
+    const head = x >= 3 && x <= 12 && y >= 2 && y <= 6, band = head && (x === 4 || x === 11), stick = (x === 7 || x === 8) && y > 6 && y < 13;
+    p(x, y, band ? 0xffe14d : head ? 0xff5a6e : stick ? 0xb07a44 : 0xbfe6a8, head || stick ? 0 : (rnd() - .5) * .1);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
