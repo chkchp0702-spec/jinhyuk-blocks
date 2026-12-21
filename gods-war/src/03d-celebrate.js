@@ -16,6 +16,13 @@ function fxRiseRing(color,delay,size,dur){ const m=new THREE.Mesh(GEO.ring,glowM
 function fxRiseDust(color,n,dur){ const geo=new THREE.BufferGeometry(); const p=new Float32Array(n*3); const a=[]; for(let i=0;i<n;i++) a.push({ang:Math.random()*6.28,r:rnd(.6,2.4),vy:rnd(3,9),sp:rnd(1.5,3.5)*(Math.random()<.5?-1:1),y:rnd(-.5,1)});
   geo.setAttribute("position",new THREE.BufferAttribute(p,3)); const m=new THREE.Points(geo,new THREE.PointsMaterial({color,size:.38,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending})); m.userData.noOutline=true; scene.add(m);
   FX.push({m,t:0,d:dur,kind:"lv",own:true,tick:(f,k,dt)=>{ const gy=P.gy||0; for(let i=0;i<n;i++){ const q=a[i]; q.y+=q.vy*dt; q.ang+=q.sp*dt; q.r*=1+dt*.25; p[i*3]=P.x+Math.cos(q.ang)*q.r; p[i*3+1]=gy+q.y; p[i*3+2]=P.z+Math.sin(q.ang)*q.r; } geo.attributes.position.needsUpdate=true; f.m.material.opacity=k<.6?1:(1-k)/.4; }}); }
+/* v282: 발밑에서 위로 감아 솟는 금빛 나선 띠 2줄(셰이더 원기둥 1 · 그리기 1) */
+function fxHelix(color,r,h,dur){ if(!LVFX.hg){ LVFX.hg=new THREE.CylinderGeometry(1,1,1,28,1,true); LVFX.hg.translate(0,.5,0); }
+  const mat=new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(color)},uK:{value:0},uH:{value:h}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:"varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader:"uniform vec3 uC; uniform float uK,uH; varying vec2 vU; void main(){ float top=uK*1.35; if(vU.y>top) discard; float ph=fract(vU.x*2.+vU.y*1.6-uK*1.8); float b=smoothstep(.0,.05,ph)*smoothstep(.3,.2,ph); float core=smoothstep(.08,.14,ph)*smoothstep(.2,.14,ph); float tip=smoothstep(top,top-.12,vU.y); float base=smoothstep(0.,.05,vU.y); float fade=1.-smoothstep(.62,1.,uK); float sp=step(.985,fract(sin(dot(floor(vec2(vU.x*60.,vU.y*uH*3.)),vec2(12.9,78.2)))*43758.5))*b; vec3 edge=uC*.55; vec3 col=mix(edge,uC*1.15,smoothstep(.0,.06,ph)*smoothstep(.3,.22,ph)); col=mix(col,vec3(1.,.97,.8),core*.85+sp); gl_FragColor=vec4(col,min(1.,b*.92+sp)*tip*base*fade); }"});
+  const m=new THREE.Mesh(LVFX.hg,mat); m.userData.noOutline=true; m.userData.noLod=true; m.renderOrder=6; lvFollow(m); m.scale.set(r,h,r); scene.add(m);
+  FX.push({m,t:0,d:dur,kind:"lv",tick:(f,k)=>{ lvFollow(f.m); mat.uniforms.uK.value=k; const rr=r*(1-.35*k); f.m.scale.set(rr,h,rr); f.m.rotation.y-=.06; }}); }
 /* 화면 쪽: 금빛 번쩍 + 큰 글씨 배너 */
 function lvBanner(top,big,sub,css){ let b=$("lvup"); if(!b){ b=document.createElement("div"); b.id="lvup"; b.innerHTML='<div class="rays"></div><div class="top"></div><div class="big"></div><div class="sub"></div>'; document.body.appendChild(b); const g=document.createElement("div"); g.id="lvglow"; document.body.appendChild(g); }
   b.style.setProperty("--lc",css||"#ffd76a"); $("lvglow").style.setProperty("--lc",css||"#ffd76a");
@@ -36,13 +43,13 @@ function tickLvBanner(dt){ if(!LVFX.b||LVFX.bt==null) return; const t=(LVFX.bt+=
 const hexCss=c=>"#"+(c>>>0).toString(16).padStart(6,"0");
 function celebrateLevel(lv,s0){ const s1=stat(); const hi=HIGH();
   fxPillar(0xffc94a,.95,hi?42:26,1.8,.45); if(hi) fxPillar(0xfff2c0,.3,46,1.4,.35);
-  for(let i=0;i<3;i++) fxRiseRing(0xffd76a,i*.18,2.4,1.1); fxRing(P.x,P.z,0xffffff,7,.6); fxRiseDust(0xffe9a8,hi?60:28,1.9);
+  fxHelix(0xffc94a,1.25,hi?9:7,1.7); for(let i=0;i<3;i++) fxRiseRing(0xffd76a,i*.18,2.4,1.1); fxRing(P.x,P.z,0xffffff,7,.6); fxRiseDust(0xffe9a8,hi?60:28,1.9);
   drama(0xffd76a,.35,1.2); P.shake=Math.max(P.shake||0,.35); buzz([30,40,60]);
   const d=(s0&&s1)?`체력 <b>+${fmt(s1.mhp-s0.mhp)}</b> · 공격 <b>+${fmt(s1.atk-s0.atk)}</b>`:"체력과 공격력이 올랐어요";
   lvBanner("LEVEL UP","Lv "+lv,d); }
 function celebrateRank(R,rank){ const c=R.c1, css=hexCss(c), hi=HIGH();
   fxPillar(c,1.3,hi?60:34,2.6,.4); fxPillar(0xffc94a,.6,64,2.2,.3); if(hi) fxPillar(0xfff2c0,.25,66,1.8,.3);
-  for(let i=0;i<5;i++) fxRiseRing(i%2?0xffe08a:c,i*.16,3.2,1.3); fxRing(P.x,P.z,c,18,1.3); fxRing(P.x,P.z,0xffffff,9,.7); fxFlash(P.x,2,P.z,0xfff2c0,4,.4); fxRiseDust(c,hi?90:36,2.6); fxRiseDust(0xffe9a8,hi?50:20,2.2);
+  fxHelix(c,1.5,hi?11:8,2.2); for(let i=0;i<5;i++) fxRiseRing(i%2?0xffe08a:c,i*.16,3.2,1.3); fxRing(P.x,P.z,c,18,1.3); fxRing(P.x,P.z,0xffffff,9,.7); fxFlash(P.x,2,P.z,0xfff2c0,4,.4); fxRiseDust(c,hi?90:36,2.6); fxRiseDust(0xffe9a8,hi?50:20,2.2);
   drama(c,.3,1.6); P.shake=Math.max(P.shake||0,1.1); buzz([60,40,60,40,140]);
   lvBanner("승급!",R.ranks[rank],rank===6?`${R.absolute} 바로 아래, 최고 계급!`:"더 강해졌어요 · 새 장비를 낄 수 있어요",css); }
 </script>
