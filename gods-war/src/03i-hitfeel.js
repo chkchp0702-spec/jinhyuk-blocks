@@ -26,6 +26,25 @@ const SHARD=(()=>{ const N=120; let pts=null, pos, col, al, sz, P_=[]; let head=
     const g=pts.geometry; g.attributes.position.needsUpdate=true; g.attributes.a.needsUpdate=true; g.attributes.s.needsUpdate=true; pts.visible=any; }
   return {burst,tick};
 })();
+/* v287: 쓰러져 「쿵」 할 때 땅 조각(흙덩이·돌멩이·눈덩이)이 사방으로 톡톡 튀었다 한 번 통 튀고 작아지며 사라짐 — 하나의 InstancedMesh(그리기 1번), 최대 28개 돌려씀 */
+const PEBBLE=(()=>{ const N=28; let im=null, head=0; const P_=[]; const M4=new THREE.Matrix4(), Q=new THREE.Quaternion(), E=new THREE.Euler(), V=new THREE.Vector3(), S=new THREE.Vector3(), C=new THREE.Color();
+  const COLS=[[0x5a3c20,0x7a5630,0x4a7a30],[0x5a3e2a,0x3a3e4a,0x7a5a40],[0xc89858,0x9a7040,0xe0c080],[0x77706a,0x5a5450,0x9a948c]];
+  function init(){ const g=new THREE.IcosahedronGeometry(.2,0); const m=new THREE.MeshLambertMaterial({color:0xffffff}); im=new THREE.InstancedMesh(g,m,N); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled=false; im.userData.noOutline=true; im.userData.noLod=true;
+    for(let i=0;i<N;i++){ P_.push({t:1,d:0}); im.setColorAt(i,C.set(0xffffff)); M4.makeScale(0,0,0); im.setMatrixAt(i,M4); } im.visible=false; scene.add(im); }
+  function burst(x,y,z,gr,n,big){ if(!im) init(); if(im.parent!==scene) scene.add(im); const cs=COLS[gr|0]||COLS[0];
+    for(let k=0;k<n;k++){ const i=head; head=(head+1)%N; const p=P_[i]; const a=k/n*6.283+Math.random()*.8, sp=(2.2+Math.random()*2.6)*Math.sqrt(big);
+      p.x=x+Math.cos(a)*.4*big; p.z=z+Math.sin(a)*.4*big; p.gy=y; p.y=y+.15; p.vx=Math.cos(a)*sp; p.vz=Math.sin(a)*sp; p.vy=4.5+Math.random()*3.5*Math.sqrt(big); p.b=0;
+      p.rx=Math.random()*6; p.ry=Math.random()*6; p.wx=(Math.random()-.5)*20; p.wy=(Math.random()-.5)*20; p.s=(.6+Math.random()*.9)*Math.min(1.6,.8+big*.3); p.sx=.8+Math.random()*.5; p.t=0; p.d=1+Math.random()*.4;
+      im.setColorAt(i,C.set(cs[Math.random()<.55?0:Math.random()<.6?1:2])); } im.instanceColor.needsUpdate=true; im.visible=true; }
+  function tick(dt){ if(!im||!im.visible) return; let any=false;
+    for(let i=0;i<N;i++){ const p=P_[i]; if(p.t>=p.d) continue; p.t+=dt; any=true;
+      if(p.t>=p.d){ M4.makeScale(0,0,0); im.setMatrixAt(i,M4); continue; }
+      p.vy-=20*dt; p.x+=p.vx*dt; p.z+=p.vz*dt; p.y+=p.vy*dt; p.rx+=p.wx*dt; p.ry+=p.wy*dt;
+      if(p.y<=p.gy+.06){ p.y=p.gy+.06; if(p.b<1&&p.vy<-1.5){ p.vy=-p.vy*.38; p.b++; } else p.vy=0; p.vx*=.55; p.vz*=.55; p.wx*=.5; p.wy*=.5; }
+      const k=p.t/p.d, sc=p.s*(k<.7?1:1-(k-.7)/.3); E.set(p.rx,p.ry,0); Q.setFromEuler(E); S.set(sc*p.sx,sc*.75,sc); V.set(p.x,p.y,p.z); M4.compose(V,Q,S); im.setMatrixAt(i,M4); }
+    im.instanceMatrix.needsUpdate=true; if(!any) im.visible=false; }
+  return {burst,tick};
+})();
 const HITF=(()=>{ const C=[]; const ease=k=>1-Math.pow(1-k,3);
   function knock(m,dmg,crit){ if(!m||!m.mesh||m.titan) return; const dx=m.x-P.x, dz=m.z-P.z, d=Math.hypot(dx,dz)||1;
     let s=clamp(.45+(dmg/(m.mhp||1))*2.2,.45,1.25)*(crit?1.3:1); if(m.boss) s*=.35; s/=Math.max(1,(m.scale||1)*.75);
@@ -49,6 +68,7 @@ const HITF=(()=>{ const C=[]; const ease=k=>1-Math.pow(1-k,3);
   function thud(c){ const g=c.g, x=g.position.x, z=g.position.z, gy=hAt(x,z), big=Math.max(.8,Math.min(2.4,c.h/1.6)), lo=ECO();
     try{ if(typeof STEP!=="undefined"&&STEP.ring){ const gr=STEP.ground(x,z); STEP.ring(x,gy,z,1.6+1.5*big,.55,.75,gr); if(!lo) STEP.ring(x,gy,z,1+big,.38,.6,gr);
       const n=lo?4:8; for(let k=0;k<n;k++){ const a=k/n*6.283+Math.random()*.5; STEP.puff(x+Math.cos(a)*.5*big,z+Math.sin(a)*.5*big,gr,-Math.cos(a)*.9,-Math.sin(a)*.9,1+big*.35); } } }catch(e){}
+    try{ if(typeof STEP!=="undefined"&&STEP.ground) PEBBLE.burst(x,gy,z,STEP.ground(x,z),(lo?6:10)+(c.boss?6:0),big); }catch(e){}
     try{ tone(c.boss?70:110,.16,"sine",0,c.boss?.12:.08); tone(c.boss?52:80,.22,"triangle",.02,.05); }catch(e){}
     if(c.boss) try{ P.shake=Math.max(P.shake||0,.5); }catch(e){} }
   function end(c){ scene.remove(c.g); const i=C.indexOf(c); if(i>=0) C.splice(i,1); }
@@ -69,7 +89,7 @@ const HITF=(()=>{ const C=[]; const ease=k=>1-Math.pow(1-k,3);
         const k=Math.min(1,(t-S0)/(S1-S0)); try{ hitTint(g,Math.min(1,k*1.8),0xfff6d8); }catch(e){} // 몸이 하얗게 빛나며
         if(!c.e2&&k>.45){ c.e2=true; try{ SHARD.burst(g.position.x,g.position.y+.1,g.position.z,(c.boss?16:8)>>(ECO()?1:0),c.h*.6,c.hex,3.2); }catch(e){} }
         g.position.y=c.y-k*k*.5*c.sc+k*.25; const sq=1-k*k; g.scale.set(c.sc*(sq*.9+.1)*(1+k*.15),c.sc*(sq*1.0+.02)*(1+k*.35*(1-k)),c.sc*(sq*.9+.1)*(1+k*.15)); }
-      if(t>=S1) end(c); } SHARD.tick(dt); }
+      if(t>=S1) end(c); } SHARD.tick(dt); PEBBLE.tick(dt); }
   function clear(){ while(C.length) end(C[0]); }
   return {knock,apply,die,tick,clear,C};
 })();
