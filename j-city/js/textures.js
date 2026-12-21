@@ -409,6 +409,30 @@ window.G = window.G || {};
     const a = Math.hypot(x - 4, y - 5), b = Math.hypot(x - 11, y - 10.5), m = x >= 2 && x <= 7 && y >= 10 && y <= 11, n = x >= 9 && x <= 13 && y >= 4 && y <= 6; p(x, y, a < 1 ? 0x2b2030 : a < 2.2 ? 0xffffff : b < 2.2 ? 0xff4d5e : m ? 0x8c2038 : n ? (x % 2 ? 0xffe14d : 0xffb52e) : 0xffd9a8, 0);
   }));
 
+  // ===== 12/21: ✨ 별 천문대(113 밤하늘 · 114 망원경) · 🐸 개구리 연못(115 연잎 개구리 · 116 숫자 연잎) · 🏃 달리기 트랙(117 바통 · 118 달리는 아이) =====
+  T(113, p => each((x, y) => {
+    const st = [[4, 4], [11, 3], [7, 8], [3, 11], [12, 11]], on = st.some(([a, b]) => Math.abs(x - a) + Math.abs(y - b) <= (a === 7 ? 2 : 1)), ln = Math.abs((y - 4) - (x - 4) * 4 / 3) < 0.6 && x > 4 && x < 7; p(x, y, on ? 0xffe14d : ln ? 0x8fa8ff : 0x1c2456, on ? 0 : (rnd() - .5) * .2);
+  }));
+  T(114, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { wood(p, x, y, 0xb07a44); return; }
+    const tube = Math.abs((y - 9) + (x - 7.5) * 0.55) < 1.6 && x > 2 && x < 13, leg = (x === 6 || x === 9) && y > 9; p(x, y, tube ? (x > 11 ? 0xffd23f : 0x4a6ad8) : leg ? 0x5a3a22 : y < 5 && (x * 7 + y * 3) % 11 === 0 ? 0xfff3a0 : 0x2a3470, 0);
+  }));
+  T(115, p => each((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5); if (d > 7.2 || (x > 7 && Math.abs(y - 7.5) < (x - 7) * 0.35)) { p(x, y, 0x4aa8e0, (rnd() - .5) * .12); return; }
+    const e = Math.hypot(x - 5, y - 6) < 1.4 || Math.hypot(x - 10, y - 6) < 1.4, pu = Math.hypot(x - 5, y - 6) < 0.7 || Math.hypot(x - 10, y - 6) < 0.7, m = y === 10 && x >= 5 && x <= 10; p(x, y, pu ? 0x1a2a10 : e ? 0xffffff : m ? 0xc0392b : d < 5 ? 0x7bd65a : 0x4fae3c, 0);
+  }));
+  T(116, p => each((x, y) => {
+    if (y <= 1 || y >= 14) { p(x, y, 0x4aa8e0, (rnd() - .5) * .1); return; }
+    const pad = Math.hypot(x - 7.5, y - 7.5) < 5.6, dig = [[6, 4], [7, 4], [8, 4], [8, 5], [8, 6], [7, 7], [6, 8], [6, 9], [6, 10], [7, 10], [8, 10]].some(([a, b]) => a === x && b === y); p(x, y, dig ? 0xffffff : pad ? 0x5fc04a : 0x4aa8e0, pad ? 0 : (rnd() - .5) * .1);
+  }));
+  T(117, p => each((x, y) => {
+    const lane = x === 3 || x === 12, bat = Math.abs(x - y) <= 1 && x > 3 && x < 12; p(x, y, bat ? ((x + y) % 6 < 3 ? 0xffd23f : 0xff5a6e) : lane ? 0xffffff : 0xd8683c, bat || lane ? 0 : (rnd() - .5) * .1);
+  }));
+  T(118, p => each((x, y) => {
+    if (y >= 14) { p(x, y, 0xd8683c, 0); return; }
+    const head = Math.hypot(x - 8, y - 3.5) < 1.8, body = x >= 6 && x <= 9 && y >= 5 && y <= 9, legL = Math.abs((y - 10) - (x - 5) * -1.2) < 0.9 && y >= 9 && y < 14, legR = Math.abs((y - 10) - (x - 9) * 1.2) < 0.9 && y >= 9 && y < 14, arm = y === 6 && (x === 4 || x === 5 || x === 10 || x === 11 || x === 12); p(x, y, head ? 0xffd9b0 : body ? 0x3f7fe0 : legL || legR ? 0x2b2030 : arm ? (x >= 10 ? 0xffd23f : 0xffd9b0) : 0xbfe6ff, 0);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
