@@ -7,7 +7,8 @@ window.G = window.G || {};
 (function (G) {
   const T = G.Toytown = {};
   const fwd = new THREE.Vector3(), W = () => G.W;
-  let K, play, fairy, giant, sP, sF, key = '';
+  let K, play, fairy, giant, sP, sF, hl, key = '';
+  const uWet = { value: 0 }; let wet = 0;
   const gi = { on: false, x: 0, y: 0, z: 0, r: 0, s: 0, far: 0 };
 
   // 화면 밖이면 그리지 않기: 움직이는 조각까지 들어가게 둘레 공을 넉넉히
@@ -39,6 +40,10 @@ window.G = window.G || {};
     for (const s of [-1, 1]) p.push(bx(0.28, 0.42, 0.04, s * 0.3, Y0 + 0.4, 0.41, 0x7ad0ff, { aWn: 1 }), bx(0.28, 0.42, 0.04, s * 0.3, Y0 + 0.4, -0.41, 0x7ad0ff, { aWn: 1 }));
     p.push(bx(0.3, 0.55, 0.04, 0, Y0 + 0.3, 0.41, 0x8a4a2a));
     for (const s of [-1, 1]) { const x = s * 1.25, z = s * 0.7; p.push(cyl(0.07, 0.09, 0.6, x, Y0 + 0.3, z, 0x8a5a2a, null, 6), sph(0.42, x, Y0 + 0.85, z, 1, 1.05, 1, s > 0 ? 0x5ad85a : 0xff9ac8, { aGl: 0.2 }, 10, 7)); for (let k = 0; k < 4; k++) p.push(sph(0.07, x + Math.sin(k * 1.6) * 0.36, Y0 + 0.9 + (k % 2) * 0.2, z + Math.cos(k * 1.6) * 0.36, 1, 1, 1, s > 0 ? 0xff4a4a : WH, { aGl: 0.6 }, 5, 4)); }
+    // 역 지붕 종탑: 금빛 종이 흔들흔들, 가끔 크게 땡그랑
+    for (const x of [-0.13, 0.13]) for (const z of [-0.13, 0.13]) p.push(bx(0.04, 0.34, 0.04, x, Y0 + 1.36, z, 0xfff0d8));
+    p.push(cyl(0.01, 0.26, 0.22, 0, Y0 + 1.64, 0, 0x3a7ae8, null, 4), sph(0.04, 0, Y0 + 1.77, 0, 1, 1, 1, GD, { aGl: 1 }, 5, 4));
+    p.push(cyl(0.035, 0.1, 0.13, 0, Y0 + 1.4, 0, GD, { aBel: 1, aGl: 0.7 }, 8), sph(0.03, 0, Y0 + 1.32, 0, 1, 1, 1, 0xb07a2a, { aBel: 1 }, 4, 3));
     // 신호등 (빨강·노랑·초록이 차례로)
     { const x = 3.3, z = 0.9; p.push(cyl(0.05, 0.05, 1.3, x, Y0 + 0.65, z, 0x5a5a68, null, 6), bx(0.24, 0.62, 0.2, x, Y0 + 1.45, z, 0x2a2a34)); for (let k = 0; k < 3; k++) p.push(sph(0.07, x, Y0 + 1.65 - k * 0.2, z + 0.11, 1, 1, 0.5, 0x3a3a3a, { aTl: k + 1 }, 7, 5)); }
     // 꼬마 기차: 기관차 + 객차 셋 (동물 친구들)
@@ -76,8 +81,9 @@ window.G = window.G || {};
       for (const s of [-1, 1]) for (const z of [-0.38, 0.38]) q.push({ g: new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8), m: mtx(s * 0.29, 0.14, z, 0, 0, Math.PI / 2), c: 0x2a2a34, a: A }, { g: new THREE.CylinderGeometry(0.06, 0.06, 0.11, 8), m: mtx(s * 0.3, 0.14, z, 0, 0, Math.PI / 2), c: 0xd8d8e0, a: A });
       q.push(...place(puppy({ aCr: 1, aPp: 2 }), mtx(0, 0.72, -0.05)), cyl(0.18, 0.2, 0.1, 0, 0.88, -0.05, 0x1a3a9a, A, 10), bx(0.34, 0.03, 0.2, 0, 0.83, 0.05, 0x1a2a6a, A), sph(0.04, 0, 0.9, 0.13, 1, 1, 0.5, GD, A, 4, 3)); // 경찰 모자 강아지
       p.push(...cr(q, -0.62)); }
-    const pm = animLambert('toytown', `attribute float aGl, aWn, aTl, aTr, aBd, aSm, aCr, aSi, aPp; varying float vGl, vWn, vTl, vSi;
+    const pm = animLambert('toytown', `attribute float aGl, aWn, aTl, aTr, aBd, aSm, aCr, aSi, aPp, aBel; varying float vGl, vWn, vTl, vSi;
       vec3 rY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }`, 'vGl = aGl; vWn = aWn; vTl = aTl; vSi = aSi;', `
+        if (aBel > 0.5) { float st = fract(uTime / 8.0), a = sin(uTime * 9.0) * (0.12 + 0.5 * (1.0 - smoothstep(0.0, 0.35, st))), c = cos(a), s = sin(a); vec2 q = transformed.xy - vec2(0.0, ${(0.27 + 1.5).toFixed(2)}); transformed.xy = vec2(0.0, ${(0.27 + 1.5).toFixed(2)}) + vec2(q.x * c - q.y * s, q.x * s + q.y * c); }
         if (aTr > 0.5) { float th = uTime * 0.5;
           if (aBd > 0.5) transformed.y += abs(sin(uTime * 5.0 + aBd * 1.7)) * 0.03;
           if (aSm > 0.5) { float t = fract(uTime * 0.7 + aSm / 6.0); transformed *= (0.5 + t * 1.6) * (1.0 - smoothstep(0.75, 1.0, t)); transformed += vec3(${CHIM.x.toFixed(3)}, ${CHIM.y.toFixed(3)}, ${CHIM.z.toFixed(3)}) + vec3(sin(aSm * 2.3) * 0.08, t * 1.1, 0.0); transformed = rY(transformed, -t * 0.25); }
@@ -86,7 +92,13 @@ window.G = window.G || {};
       ['varying float vGl, vWn, vTl, vSi;', `float fl = vSi > 0.5 ? step(0.5, fract(uTime * 2.4 + (vSi > 1.5 ? 0.5 : 0.0))) : 0.0;
         float tl = vTl > 0.5 ? (abs(mod(floor(uTime / 2.2), 3.0) - (vTl - 1.0)) < 0.5 ? 1.0 : 0.0) : 0.0; vec3 tc = vTl > 2.5 ? vec3(0.2, 1.0, 0.3) : vTl > 1.5 ? vec3(1.0, 0.85, 0.1) : vec3(1.0, 0.15, 0.1);
         totalEmissiveRadiance += vColor * (0.06 + min(vGl, 1.6) * 0.14 + fl * 1.4 + uNight * (0.16 + min(vGl, 1.6) * 0.4 + vWn * 0.9)) + tc * tl * 0.9;`]);
-    play = new THREE.Mesh(merge(p, ['aGl', 'aWn', 'aTl', 'aTr', 'aBd', 'aSm', 'aCr', 'aSi', 'aPp']), pm); cull(play, 1.15); play.visible = false; scene.add(play);
+    play = new THREE.Mesh(merge(p, ['aGl', 'aWn', 'aTl', 'aTr', 'aBd', 'aSm', 'aCr', 'aSi', 'aPp', 'aBel']), pm); cull(play, 1.15); play.visible = false; scene.add(play);
+    { // 🔦 밤 기차 전조등 빛줄기 (더하기 빛, 기차와 같이 빙글 — 밤에만)
+      const cg = new THREE.CylinderGeometry(0.75, 0.05, 2.6, 12, 1, true), n = cg.attributes.position.count, cc = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const y = cg.attributes.position.getY(i), f = 0.55 * (0.5 - y / 2.6); cc[i * 3] = f; cc[i * 3 + 1] = f * 0.9; cc[i * 3 + 2] = f * 0.5; }
+      cg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); cg.applyMatrix4(mtx(0.47 + 1.3, Y0 + 0.1 + 0.33, RT, 0, 0, -Math.PI / 2));
+      hl = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      hl.visible = false; play.add(hl); }
 
     // ---------- 🍄 요정 버섯 집 (바닥 0, 앞은 +z) ----------
     const f = [], CR = 0xfff0dc, CAP = 0xe8304a;
@@ -102,20 +114,29 @@ window.G = window.G || {};
     for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.5, r = 1.6 + (k % 3) * 0.3, x = Math.sin(a) * r, z = Math.cos(a) * r, h = 0.25 + (k % 3) * 0.12, c = [0x5ab8ff, 0xb46aff, 0x5ae8c8, 0xff8ad0][k % 4];
       if (Math.cos(a) > 0.8) continue; f.push(cyl(0.05, 0.06, h, x, h / 2, z, CR, null, 6), sph(0.16 + (k % 2) * 0.05, x, h, z, 1, 0.55, 1, c, { aGl: 1.2 }, 8, 5)); } // 빛나는 꼬마 버섯
     for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.2; f.push(sph(0.08, Math.sin(a) * 0.95, 0.08, Math.cos(a) * 0.95, 1, 0.8, 1, RB[k % 7], { aGl: 0.5 }, 5, 4)); } // 꽃
+    // 💧 비 그친 뒤: 갓 끝 물방울이 반짝 맺혔다 똑 · 🐌 달팽이 손님이 집 둘레를 느릿느릿
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.2832 + 0.2; f.push(sph(0.07, Math.sin(a) * 1.3, 1.52, Math.cos(a) * 1.3, 1, 1.35, 1, 0xcff4ff, { aDp: k + 1, aGl: 1.2 }, 6, 4)); }
+    { const A = { aSn: 1 }; f.push(sph(0.16, 0, 0.07, 0, 0.75, 0.45, 2.2, 0xd8e87a, A, 8, 5), sph(0.09, 0, 0.12, 0.3, 1, 1, 1, 0xd8e87a, A, 6, 4));
+      for (const x of [-0.04, 0.04]) f.push(beam([x, 0.16, 0.32], [x * 2.5, 0.34, 0.38], 0.02, 0xc8d86a, A), sph(0.03, x * 2.5, 0.35, 0.38, 1, 1, 1, BK, A, 4, 3));
+      f.push(sph(0.2, 0, 0.3, -0.06, 0.8, 1, 1, 0xff7ab8, Object.assign({ aGl: 0.3 }, A), 9, 7), { g: new THREE.TorusGeometry(0.11, 0.035, 5, 12), m: mtx(0.165, 0.3, -0.06, 0, Math.PI / 2, 0), c: 0xffd2ea, a: A }, sph(0.05, 0.17, 0.3, -0.06, 0.6, 1, 1, 0xb04a8a, A, 5, 4), sph(0.05, 0, 0.53, -0.06, 1, 1, 1, 0xffe04a, Object.assign({ aGl: 1.2 }, A), 5, 4)); }
     // 요정 넷 (몸을 0에 만들고 셰이더로 날려요)
     for (let k = 0; k < 4; k++) { const c = [0xff8ad0, 0x7ad8ff, 0xa8f07a, 0xffd86a][k], A = { aFy: k + 1 };
       f.push(sph(0.09, 0, -0.02, 0, 1, 1.3, 1, c, Object.assign({ aGl: 0.8 }, A), 7, 5), sph(0.065, 0, 0.14, 0, 1, 1, 1, 0xffe4cc, A, 7, 5), sph(0.07, 0, 0.17, -0.02, 1.05, 0.8, 1, [0xffd23a, 0x8a4a2a, 0xff8a3a, 0x3a2a2a][k], A, 6, 4), sph(0.025, 0, 0.27, 0, 1, 1, 1, 0xffffaa, Object.assign({ aGl: 2 }, A), 4, 3));
       for (const s of [-1, 1]) f.push(tri2([0, 0.02, -0.02, s * 0.26, 0.2, -0.05, s * 0.22, -0.02, -0.04, 0, -0.02, -0.02, s * 0.18, -0.14, -0.04, s * 0.06, -0.12, -0.03], 0xd8f8ff, { aFy: k + 1, aWg: s, aGl: 1.6 }));
       for (let j = 0; j < 6; j++) f.push(star(0.05 + (j % 2) * 0.02, [0xffffff, 0xfff07a, 0x9af0ff][j % 3], { aFs: k + 1 + j / 6, aGl: 2 })); }
-    const fm = animLambert('fairyhouse', `attribute float aGl, aWn, aFy, aWg, aFs; varying float vGl, vWn;
+    const fm = animLambert('fairyhouse', `uniform float uWet; attribute float aGl, aWn, aFy, aWg, aFs, aDp, aSn; varying float vGl, vWn;
       vec3 rY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
       vec3 fp(float k, float t){ float a = t * (0.6 + k * 0.08) + k * 1.57, r = 1.7 + 0.35 * sin(t * 0.9 + k); return vec3(sin(a) * r, 1.4 + 0.55 * sin(t * 1.3 + k * 2.0) + k * 0.12, cos(a) * r); }`, 'vGl = aGl; vWn = aWn;', `
         if (aFy > 0.5) { float k = aFy - 1.0;
           if (aWg != 0.0) { float a = sin(uTime * 22.0 + k) * 0.7 * aWg, c = cos(a), s = sin(a); transformed.xz = vec2(transformed.x * c - transformed.z * s, transformed.x * s + transformed.z * c); }
           float a = uTime * (0.6 + k * 0.08) + k * 1.57; transformed = rY(transformed, a + 1.5708); transformed += fp(k, uTime); }
+        if (aDp > 0.5) { float t = fract(uTime * 0.35 + aDp * 0.37), g = smoothstep(0.0, 0.55, t), fl = max(0.0, t - 0.6); transformed *= max(0.001, uWet * (0.3 + g * 0.9) * step(t, 0.97)); transformed.y -= fl * fl * 9.0; }
+        if (aSn > 0.5) { float a = uTime * 0.09, c = cos(a + 1.5708), s = sin(a + 1.5708); transformed.z *= 1.0 + sin(uTime * 2.0) * 0.08 * step(transformed.y, 0.2); transformed *= max(0.001, smoothstep(0.05, 0.4, uWet));
+          transformed.xz = vec2(transformed.x * c + transformed.z * s, -transformed.x * s + transformed.z * c); transformed += vec3(sin(a) * 1.05, 0.0, cos(a) * 1.05); }
         if (aFs > 0.5) { float k = floor(aFs - 0.5), j = fract(aFs) * 6.0, t = uTime - j * 0.16; transformed *= (1.0 - j / 7.0) * (0.7 + 0.5 * sin(uTime * 9.0 + j * 2.0 + k)); transformed += fp(k, t) + vec3(0.0, -0.05 - j * 0.04, 0.0); }`,
       ['varying float vGl, vWn;', 'totalEmissiveRadiance += vColor * (0.05 + min(vGl, 2.0) * 0.12 + uNight * (0.12 + min(vGl, 2.0) * 0.5 + vWn * 1.1)) + vec3(0.25, 0.15, 0.0) * vWn * uNight;'], THREE.DoubleSide);
-    fairy = new THREE.Mesh(merge(f, ['aGl', 'aWn', 'aFy', 'aWg', 'aFs']), fm); cull(fairy, 1.6); fairy.visible = false; scene.add(fairy);
+    { const ob = fm.onBeforeCompile; fm.onBeforeCompile = sh => { ob(sh); sh.uniforms.uWet = uWet; }; }
+    fairy = new THREE.Mesh(merge(f, ['aGl', 'aWn', 'aFy', 'aWg', 'aFs', 'aDp', 'aSn']), fm); cull(fairy, 1.6); fairy.visible = false; scene.add(fairy);
     sP = G.Treetop.add(52, 433, 5, 6, 10, play); sP.away = 10; sF = G.Treetop.add(40, 457, 1, 3, 8, fairy); sF.away = 6;
 
     // ---------- ☁️ 구름 위 거인 친구 (구름 가운데 0, 앞은 +z) ----------
@@ -168,6 +189,8 @@ window.G = window.G || {};
     if (key !== w.mode) { key = w.mode; gi.on = false; }
     // 🚂🍄 풀밭 장식 (왕국·창조)
     for (const [m, s, y, r, far] of [[play, sP, 1, 6, 60], [fairy, sF, 1.5, 3, 46]]) { const p = peace && walk && s.spot; m.visible = !!p && Math.hypot(p.x - me.x, p.z - me.z) < far && K.inView(o, p.x, p.y + y, p.z, r); if (m.visible) m.material.color.setScalar(Math.max(0.45, lit)); }
+    hl.visible = play.visible && o.night > 0.3; if (hl.visible) { hl.rotation.y = o.time * 0.5; hl.material.opacity = Math.min(1, (o.night - 0.3) * 3); }
+    if (G.Weather && G.Weather.kind === 'rain') wet = Math.min(1, wet + dt / 4); else wet = Math.max(0, wet - dt / 70); uWet.value = wet;
     // ☁️ 구름 위 거인 (세 세계 모두): 한자리 하늘에 앉아 있다가, 아주 멀어지면 새 자리에서 뿅
     if (gi.on && Math.hypot(gi.x - me.x, gi.z - me.z) > 110) gi.far += dt * 2;
     if (!gi.on || gi.far >= 1) { const a = (me.yaw || 0) + (w.mode === 'war' ? -0.55 : 0.62), R = 95; gi.x = me.x - Math.sin(a) * R; gi.z = me.z - Math.cos(a) * R; gi.y = Math.max(36, me.y + 20); gi.r = Math.atan2(me.x - gi.x, me.z - gi.z); gi.s = gi.on ? 0.01 : 1; gi.on = true; gi.far = 0; }
@@ -176,5 +199,6 @@ window.G = window.G || {};
     if (giant.visible) { giant.position.set(gi.x, gi.y + Math.sin(o.time * 0.35) * 0.8, gi.z); giant.rotation.y = gi.r + Math.sin(o.time * 0.1) * 0.08; giant.scale.setScalar(gi.s * 6.5); giant.material.color.setScalar(Math.max(0.6, lit)); }
   };
   T._hideAll = () => { play.visible = fairy.visible = giant.visible = false; };
-  T._m = () => ({ play, fairy, giant, sP, sF, gi });
+  T._m = () => ({ play, fairy, giant, sP, sF, gi, hl });
+  T._wet = v => { wet = v; };
 })(window.G);
