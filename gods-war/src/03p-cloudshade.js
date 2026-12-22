@@ -2,7 +2,7 @@
 /* v63: 구름 그림자 — 큰 구름 그늘이 땅 위를 천천히 흘러감(그래픽 높음만 · 절약 모드는 단순 무늬, 땅 셰이더 안에서 계산 → 그리기 호출·폴리곤 그대로).
    해가 비추는 빛(직사광)만 가리므로 하늘빛은 남아 자연스럽고, 밤·던전·집 안에선 꺼짐. 흐린 날씨면 구름이 더 많아짐. */
 const CLOUDSHADE=(function(){
-  const U={uRd:{value:(()=>{ const a=[]; try{ for(const rg of REGIONS){ if(!rg.cap||a.length>=4) continue; const L=Math.hypot(rg.x,rg.z); a.push(new THREE.Vector4(rg.x/L,rg.z/L,L,(REGIONS[12].r||62)-4)); } }catch(e){} while(a.length<4) a.push(new THREE.Vector4(1,0,0,0)); return a; })()},uCS:{value:0},uCov:{value:.5},uWind:{value:new THREE.Vector2(0,0)},uGW:{value:0},uGD:{value:1},uRich:GRASSP.r,uGT:TIME};
+  const U={uRd:{value:(()=>{ const a=[]; try{ for(const rg of REGIONS){ if(!rg.cap||a.length>=4) continue; const L=Math.hypot(rg.x,rg.z); a.push(new THREE.Vector4(rg.x/L,rg.z/L,L,(REGIONS[12].r||62)-4)); } }catch(e){} while(a.length<4) a.push(new THREE.Vector4(1,0,0,0)); return a; })()},uCS:{value:0},uCov:{value:.5},uWind:{value:new THREE.Vector2(0,0)},uGW:{value:0},uGD:{value:1},uRdWet:{value:0},uRich:GRASSP.r,uGT:TIME};
   const on=HIGH(), lite=ECO();   // 배터리 절약 모드는 구름 무늬를 더 단순하게(소음 2겹)
   const GL=`uniform float uCS; uniform float uCov; uniform vec2 uWind; varying vec2 vCW;
 float csH(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -32,7 +32,7 @@ vec2 gdTuft(vec2 p,float s){ p*=s; float ro=floor(p.y); p.x+=csH(vec2(ro,5.))*7.
 float gdPeb(vec2 w,float s,float dens,out float sh){ vec2 p=w*s, i=floor(p), f=fract(p)-.5; float h=csH(i+3.7), h2=fract(h*71.3); sh=0.; if(h>dens) return 0.; vec2 o=vec2(h2-.5,fract(h*131.9)-.5)*.4; float r=.13+.16*h2; vec2 q=(f-o)*vec2(1.,1.25+.3*h2);
  float b=1.-smoothstep(r*.86,r,length(q)); sh=(1.-smoothstep(r*.7,r*1.35,length(q-vec2(-.05,.07))))*(1.-b); return b*(.72+.5*clamp(dot(q/r,vec2(.5,-.7))+.35,0.,1.)); }
 /* v291 큰길(세계 중심 → 네 수도 흙길) 가까이 볼 때: 마차 바퀴 자국 두 줄(눌린 홈 + 밝은 둑) + 군데군데 오가는 발자국. 길 자리는 03-core.js colAt 의 road 와 같은 식 */
-uniform vec4 uRd[4];
+uniform vec4 uRd[4]; uniform float uRdWet;
 vec3 roadMarks(vec3 o,vec2 w){ for(int i=0;i<4;i++){ vec4 R=uRd[i]; if(R.z<1.) continue; vec2 u=R.xy; float t=dot(w,u); if(t<R.w||t>R.z) continue;
   float s=dot(w,vec2(-u.y,u.x)); if(abs(s)>3.8) continue; float fi=float(i);
   float k=smoothstep(R.w,R.w+8.,t)*smoothstep(R.z,R.z-12.,t)*(1.-smoothstep(2.9,3.7,abs(s)));
@@ -40,11 +40,15 @@ vec3 roadMarks(vec3 o,vec2 w){ for(int i=0;i<4;i++){ vec4 R=uRd[i]; if(R.z<1.) c
   float rk=smoothstep(.22,.42,csN(vec2(t*.11,fi*7.3+2.)));
   float e=abs(abs(sw)-2.15); float groove=(1.-smoothstep(.12,.3,e))*rk, bank=smoothstep(.22,.31,e)*(1.-smoothstep(.33,.5,e))*rk;
   float tr=fract(t*2.6+csN(vec2(t*.4,fi))*1.5); float tread=.85+.15*step(.5,tr);
-  o*=1.-groove*.42*k*tread; o=mix(o,o*1.16+vec3(.04),bank*.6*k);
+  o*=1.-groove*.6*k*tread; o=mix(o,o*1.22+vec3(.06),bank*.75*k);   /* v292: 홈·둑 더 진하게 */
+  if(uRdWet>.01){ float pd=groove*k*uRdWet*smoothstep(.3,.52,csN(vec2(t*.21,fi*4.7+9.)));   /* v292 비 온 날 홈에 고인 빗물: 하늘빛 윤기 + 반짝 */
+   vec3 sky=mix(vec3(.2,.25,.33),vec3(.86,.91,1.),smoothstep(.35,.75,csN(vec2(t*.9,s*2.)+vec2(uGT*.05,0.)))); o=mix(o,sky*(.8+.2*csN(w*2.3+uGT*.15)),min(1.,pd*1.15));
+   float gl=smoothstep(.78,.95,csN(w*3.1+vec2(uGT*.35,-uGT*.21))); o+=vec3(.95,.97,1.)*gl*pd*.9;
+   float rr=fract(csH(floor(w*1.3))+uGT*.9); o+=vec3(.5)*pd*(1.-smoothstep(0.,.08,abs(length(fract(w*1.3)-.5)-rr*.45)))*(1.-rr)*.6; }
   float fk=floor(t/.62), sd=mod(fk,2.)*2.-1.; float walk=step(.5,csN(vec2(t*.05,fi*5.+fk*.0))); float lane=sign(s+.001)*1.62; vec2 fp=vec2((fract(t/.62)-.5)*.62,s-lane-sd*.17-(csN(vec2(fk*.3,fi))-.5)*.25);
   float fe=length(fp*vec2(1./.15,1./.075)); float foot=(1.-smoothstep(.7,1.,fe))*walk;
   float heel=1.-smoothstep(.0,.6,length((fp-vec2(-.08,0.))*vec2(1./.07,1./.06)));
-  o*=1.-(foot*.32+heel*.12*walk)*k; }
+  o*=1.-(foot*.45+heel*.16*walk)*k; }
  return o; }
 uniform float uGD;
 vec3 groundDetail(vec3 c,vec2 w,float px){ float fd=uGD*(1.-smoothstep(.04,.11,px)); if(fd<.01) return c;
@@ -89,7 +93,8 @@ vec3 windBand(vec3 col,vec2 w){ if(uGW<.004) return col; vec2 wd=vec2(.8,.6); fl
     const ts=indoor?0:clamp((d-.5)/.35,0,1)*(w==="storm"||w==="blizzard"?.3:w==="rain"||w==="snow"?.38:.46);
     const k=Math.min(1,dt*.8); cs+=(ts-cs)*k; cov+=(tc-cov)*k; U.uCS.value=cs; U.uCov.value=cov;
     U.uRich.value=indoor?0:clamp((d-.36)/.4,0,1);   // 밤엔 원래 색(너무 어두워지지 않게)
-    const gt=indoor||!HIGH()?0:(w==="rain"||w==="storm"?.55:w==="wind"||w==="blizzard"?1:.85); gw+=(gt-gw)*k; U.uGW.value=gw; }
+    const gt=indoor||!HIGH()?0:(w==="rain"||w==="storm"?.55:w==="wind"||w==="blizzard"?1:.85); gw+=(gt-gw)*k; U.uGW.value=gw;
+    U.uRdWet.value+=(((w==="rain"||w==="storm")&&!indoor?1:0)-U.uRdWet.value)*Math.min(1,dt*.25); }
   return {tick,U,on,patch};
 })();
 </script>
