@@ -1011,7 +1011,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v290";
+const VER="v291";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -3118,7 +3118,7 @@ const BPHASE=(()=>{ let el=null; const _v=new THREE.Vector3();
 /* v63: 구름 그림자 — 큰 구름 그늘이 땅 위를 천천히 흘러감(그래픽 높음만 · 절약 모드는 단순 무늬, 땅 셰이더 안에서 계산 → 그리기 호출·폴리곤 그대로).
    해가 비추는 빛(직사광)만 가리므로 하늘빛은 남아 자연스럽고, 밤·던전·집 안에선 꺼짐. 흐린 날씨면 구름이 더 많아짐. */
 const CLOUDSHADE=(function(){
-  const U={uCS:{value:0},uCov:{value:.5},uWind:{value:new THREE.Vector2(0,0)},uGW:{value:0},uGD:{value:1},uRich:GRASSP.r,uGT:TIME};
+  const U={uRd:{value:(()=>{ const a=[]; try{ for(const rg of REGIONS){ if(!rg.cap||a.length>=4) continue; const L=Math.hypot(rg.x,rg.z); a.push(new THREE.Vector4(rg.x/L,rg.z/L,L,(REGIONS[12].r||62)-4)); } }catch(e){} while(a.length<4) a.push(new THREE.Vector4(1,0,0,0)); return a; })()},uCS:{value:0},uCov:{value:.5},uWind:{value:new THREE.Vector2(0,0)},uGW:{value:0},uGD:{value:1},uRich:GRASSP.r,uGT:TIME};
   const on=HIGH(), lite=ECO();   // 배터리 절약 모드는 구름 무늬를 더 단순하게(소음 2겹)
   const GL=`uniform float uCS; uniform float uCov; uniform vec2 uWind; varying vec2 vCW;
 float csH(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -3147,6 +3147,21 @@ vec2 gdTuft(vec2 p,float s){ p*=s; float ro=floor(p.y); p.x+=csH(vec2(ro,5.))*7.
  float v=max(max(gdS(f,a,.4,.05),gdS(f,a-.62-.2*h2,.31,.045)),gdS(f,a+.58+.2*h,.33,.045)); float sh=1.-smoothstep(.02,.17,length(f*vec2(.8,1.7))); float o=step(.3,h2); return vec2(v,sh)*o; }
 float gdPeb(vec2 w,float s,float dens,out float sh){ vec2 p=w*s, i=floor(p), f=fract(p)-.5; float h=csH(i+3.7), h2=fract(h*71.3); sh=0.; if(h>dens) return 0.; vec2 o=vec2(h2-.5,fract(h*131.9)-.5)*.4; float r=.13+.16*h2; vec2 q=(f-o)*vec2(1.,1.25+.3*h2);
  float b=1.-smoothstep(r*.86,r,length(q)); sh=(1.-smoothstep(r*.7,r*1.35,length(q-vec2(-.05,.07))))*(1.-b); return b*(.72+.5*clamp(dot(q/r,vec2(.5,-.7))+.35,0.,1.)); }
+/* v291 큰길(세계 중심 → 네 수도 흙길) 가까이 볼 때: 마차 바퀴 자국 두 줄(눌린 홈 + 밝은 둑) + 군데군데 오가는 발자국. 길 자리는 03-core.js colAt 의 road 와 같은 식 */
+uniform vec4 uRd[4];
+vec3 roadMarks(vec3 o,vec2 w){ for(int i=0;i<4;i++){ vec4 R=uRd[i]; if(R.z<1.) continue; vec2 u=R.xy; float t=dot(w,u); if(t<R.w||t>R.z) continue;
+  float s=dot(w,vec2(-u.y,u.x)); if(abs(s)>3.8) continue; float fi=float(i);
+  float k=smoothstep(R.w,R.w+8.,t)*smoothstep(R.z,R.z-12.,t)*(1.-smoothstep(2.9,3.7,abs(s)));
+  float sw=s+(csN(vec2(t*.07,fi*3.1))-.5)*.6;
+  float rk=smoothstep(.22,.42,csN(vec2(t*.11,fi*7.3+2.)));
+  float e=abs(abs(sw)-2.15); float groove=(1.-smoothstep(.12,.3,e))*rk, bank=smoothstep(.22,.31,e)*(1.-smoothstep(.33,.5,e))*rk;
+  float tr=fract(t*2.6+csN(vec2(t*.4,fi))*1.5); float tread=.85+.15*step(.5,tr);
+  o*=1.-groove*.42*k*tread; o=mix(o,o*1.16+vec3(.04),bank*.6*k);
+  float fk=floor(t/.62), sd=mod(fk,2.)*2.-1.; float walk=step(.5,csN(vec2(t*.05,fi*5.+fk*.0))); float lane=sign(s+.001)*1.62; vec2 fp=vec2((fract(t/.62)-.5)*.62,s-lane-sd*.17-(csN(vec2(fk*.3,fi))-.5)*.25);
+  float fe=length(fp*vec2(1./.15,1./.075)); float foot=(1.-smoothstep(.7,1.,fe))*walk;
+  float heel=1.-smoothstep(.0,.6,length((fp-vec2(-.08,0.))*vec2(1./.07,1./.06)));
+  o*=1.-(foot*.32+heel*.12*walk)*k; }
+ return o; }
 uniform float uGD;
 vec3 groundDetail(vec3 c,vec2 w,float px){ float fd=uGD*(1.-smoothstep(.04,.11,px)); if(fd<.01) return c;
  float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b)); float gk=smoothstep(-.06,.1,(c.g-c.r)/max(.001,mx)), sat=smoothstep(.12,.3,(mx-mn)/max(.001,mx)); gk*=sat;
@@ -3163,6 +3178,7 @@ vec3 groundDetail(vec3 c,vec2 w,float px){ float fd=uGD*(1.-smoothstep(.04,.11,p
   g*=1.-.42*max(s1,s2*.7); g=mix(g,pc*p1,step(.01,p1)*.95); g=mix(g,pc*1.1*p2,step(.01,p2)*.8); o=mix(o,g,sand); }
  if(snow>.02){ float e=.2; vec2 q=vec2(w.x*.4+w.y*.15,w.y*1.1-w.x*.28); float h0=csN(q*1.5)+.12*n2, h1=csN((q+vec2(e*.4,-e*1.2))*1.5)+.12*csN((w+vec2(e*.5,-e))*5.3+4.1); float sl=clamp((h0-h1)*3.6,-1.,1.);
   vec3 g=c*(sl>0.?mix(vec3(1.),vec3(1.12,1.1,1.06),sl):mix(vec3(1.),vec3(.5,.66,.92),-sl)); g*=mix(vec3(.9,.95,1.02),vec3(1.),smoothstep(.2,.55,n1)); o=mix(o,g,snow); }
+ o=roadMarks(o,w);
  return mix(c,o,fd); }
 vec3 windBand(vec3 col,vec2 w){ if(uGW<.004) return col; vec2 wd=vec2(.8,.6); float al=dot(w,wd), ac=dot(w,vec2(-.6,.8));
  float b=pow(.5+.5*sin((al*.045-uGT*.32)*6.2832),4.)*(.65+.35*sin(ac*.03+uGT*.2));
@@ -3178,7 +3194,7 @@ vec3 windBand(vec3 col,vec2 w){ if(uGW<.004) return col; vec2 wd=vec2(.8,.6); fl
     m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); Object.assign(sh.uniforms,U);
       sh.vertexShader="varying vec2 vCW;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvCW=(modelMatrix*vec4(transformed,1.)).xz;");
       sh.fragmentShader=(lite?"#define CS_LITE\n":"")+GL+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=windBand("+(plz?"diffuseColor.rgb*mix(vec3(1.),vec3(.8,.775,.74),uRich*smoothstep(.35,.8,diffuseColor.b))":"groundDetail(richGround(diffuseColor.rgb,vCW),vCW,max(length(dFdx(vCW)),length(dFdy(vCW))*.6))")+",vCW);").replace("#include <aomap_fragment>","{ float cs=cloudShade(vCW); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }\n#include <aomap_fragment>"); };
-    m.customProgramCacheKey=function(){ return "cs5"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
+    m.customProgramCacheKey=function(){ return "cs6"+(plz?"p":"")+(lite?"l":""); }; m.needsUpdate=true; }
   if(on){ try{ TERRAIN.traverse(o=>{ if(o.isMesh) patch(o.material); });
       /* 수도 광장·마을 땅 원반도 같이(땅에 붙은 납작한 동그라미·고리만) */
       scene.children.forEach(o=>{ if(!o.isMesh||!o.geometry) return; const t=o.geometry.type; if((t==="CircleGeometry"||t==="RingGeometry")&&Math.abs(o.rotation.x+Math.PI/2)<.01&&o.position.y<.2) patch(o.material); }); }catch(e){} }
@@ -16557,7 +16573,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="601b96b6";
+(function(){ var CUR="ba1951b5";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
