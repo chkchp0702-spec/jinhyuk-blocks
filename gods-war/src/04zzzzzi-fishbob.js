@@ -12,13 +12,14 @@ const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(g
       " float g=smoothstep(.45,.75,y)*nt; float pu=.85+.15*sin(t*2.6); o=mix(o*(1.-nt*.45),vec3(.72,1.,.38)*1.5*pu+vec3(.25)*pow(1.-abs(vN.z),2.),g);"+   // v249: 밤엔 꼭대기 야광
       " gl_FragColor=vec4(o,1.); }"}));
   bob.scale.set(1.45,1.9,1.45); grp.add(bob);
-  const ring=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
+  const ring=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,
     vertexShader:"varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader:["uniform float t,rp,rb,nt; varying vec2 vU; void main(){ float d=length(vU-.5)*5.;",
+    fragmentShader:["uniform float t,rp,rb,nt; varying vec2 vU; void main(){ float d=length(vU-.5)*8.;",
       " float a=smoothstep(.07,0.,abs(d-.22-.03*sin(t*3.)))*.55;",                                                    // 찌 둘레 물 테
       " float w=fract(t*.45); a+=smoothstep(.06,0.,abs(d-.25-w*1.1))*(1.-w)*.35;",                                   // 잔잔히 퍼지는 물결
-      " float r1=rp*(1.1+rb*1.2); a+=smoothstep(.09+rb*.06,0.,abs(d-.2-r1))*max(0.,1.-rp*.9)*(.8+rb*.6);",           // 톡/쏙 물결
-      " float r2=rp*.65*(1.1+rb*1.2); a+=smoothstep(.07,0.,abs(d-.15-r2))*max(0.,1.-rp*.9)*.6;",
+      " float r1=rp*(1.1+rb*2.); a+=smoothstep(.09+rb*.1,0.,abs(d-.2-r1))*max(0.,1.-rp*.9)*(.8+rb*.7);",           // 톡/쏙 물결
+      " float r2=rp*.65*(1.1+rb*2.); a+=smoothstep(.07+rb*.05,0.,abs(d-.15-r2))*max(0.,1.-rp*.9)*.6;",
+      " float r3=rp*1.45*(1.1+rb*2.); a+=smoothstep(.06,0.,abs(d-.3-r3))*max(0.,1.-rp*.95)*.45*min(rb,1.);",               // v289: 입질 땐 바깥 셋째 물결
       " vec3 c=mix(vec3(.92,.98,1.),vec3(.75,1.,.45),nt*.85); a*=1.+nt*.4;",                                         // v249: 밤 물결은 야광 빛
       " float gl=exp(-d*d*2.4)*nt*(.55+.08*sin(t*2.6)); float gw=smoothstep(.12,0.,abs(d-.55-.05*sin(t*1.7)))*nt*.18;",   // 찌 둘레 물에 번진 빛·빛 고리
       " a=a+gl+gw; c=mix(c,vec3(.6,1.,.35),clamp((gl+gw)/max(a,.001),0.,1.));",
@@ -42,7 +43,7 @@ const FISHBOB=(()=>{ const grp=new THREE.Group(); grp.visible=false; scene.add(g
     const p=g?g.phase:"done"; if(g&&p!==ph){ if(p==="bite"){ U.rp.value=0; U.rb.value=1; fxSpark(spot.x,spot.y-hAt(spot.x,spot.z)+.1,spot.z,0xdff4ff,16); } ph=p; }
     let by=Math.sin(U.t.value*2.2)*.03, bx=0, bz=0;
     if(g&&p==="wait"){ nib-=dt; if(nib<0){ nib=.9+Math.random()*1.8; U.rp.value=0; U.rb.value=0; } by-=Math.max(0,.4-U.rp.value)*.25; }
-    if(g&&p==="bite"){ by=-.2+Math.sin(U.t.value*31)*.04; bx=Math.sin(U.t.value*23)*.05; bz=Math.cos(U.t.value*19)*.05; if(U.rp.value>1.1){ U.rp.value=0; } }
+    if(g&&p==="bite"){ by=-.2+Math.sin(U.t.value*31)*.04; bx=Math.sin(U.t.value*23)*.05; bz=Math.cos(U.t.value*19)*.05; U.rp.value+=dt*.9; /* v289: 입질 땐 물결이 두 배 빨리 */ if(U.rp.value>1.1){ U.rp.value=0; try{ fxSpark(spot.x,spot.y-hAt(spot.x,spot.z)+.08,spot.z,0xe8f8ff,ECO()?4:7); }catch(e){} } }
     if(out>0){ by+=out*2.2; }                                                     // 줄 감기 — 찌가 휙 들려 사라짐
     if(lure) lure.bite=(g&&p==="bite")?1:0;
     bob.position.set(bx,by,bz); bob.rotation.z=bx*3; ring.visible=out===0;
