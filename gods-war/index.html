@@ -1011,7 +1011,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v289";
+const VER="v290";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1864,7 +1864,7 @@ vTT=vec4(.5,.5,position.y,0.);
   float _k=fract(vTT.x+vTT.w*.13); vec3 _a=_k<.4?mix(vec3(.10,.62,.30),vec3(.22,.80,.20),_k/.4):_k<.75?mix(vec3(.22,.80,.20),vec3(.50,.95,.14),(_k-.4)/.35):mix(vec3(.04,.44,.30),vec3(.10,.62,.30),(_k-.75)/.25);
   float _h=smoothstep(.1,1.15,vTT.z); vec3 _t=_a*_c.g*mix(.9,1.2,vTT.y)*mix(.5,1.25,_h)*(1.+.14*vTT.w); _t.r+=_h*.12*_c.g; _t=mix(_c,_t,.85)*mix(1.55,1.,uVivid);   /* 밤엔 너무 까매지지 않게 */
   diffuseColor.rgb=mix(_c,_t,_g); }`); }
-const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; treeTone(sh); sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
+const TSWAY=new Map(); function treeSwayMat(m){ if(!m||Array.isArray(m)) return m; let c=TSWAY.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey(); c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); sh.uniforms.uTime=TIME; treeTone(sh); if(typeof treeSee==="function") treeSee(sh); sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <project_vertex>",`vec4 mvPosition=vec4(transformed,1.0);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
 { float _h=max(mvPosition.y-instanceMatrix[3].y,0.); float _ph=instanceMatrix[3].x*.11+instanceMatrix[3].z*.07; float _g=.55+.45*sin(uTime*.37+_ph*.3); float _w=(sin(uTime*1.25+_ph)*.75+sin(uTime*2.7+_ph*1.7)*.25)*_g; float _b=.008*_h*_h; mvPosition.x+=_w*_b+_g*_b*.35; mvPosition.z+=cos(uTime*1.05+_ph*1.3)*_b*.45*_g; }
@@ -1901,7 +1901,7 @@ function onHexReady(){ try{ PLACED.forEach(p=>{ if(p.obj){ scene.remove(p.obj); 
     _p.set(p.x,hAt(p.x,p.z)-.05,p.z); _q.setFromEuler(_e.set(0,p.rot||0,0)); _s.setScalar(h.scale); const root=new THREE.Matrix4().compose(_p,_q,_s);
     src.traverse(o=>{ if(!o.isMesh) return; const key=h.name+"|"+(mi++)+"|"+cx+"|"+cz+(p.kind==="rock"?"|r"+p.realm:""); let g=groups[key]; if(!g){ g=groups[key]={geo:o.geometry,mat:o.material,mats:[],cx,cz,rr:p.kind==="rock"?p.realm:-1,minx:1e9,maxx:-1e9,minz:1e9,maxz:-1e9,r:0}; } g.mats.push(_m.multiplyMatrices(root,o.matrixWorld).clone());
       const rr=(o.geometry.boundingSphere?o.geometry.boundingSphere.radius:3)*h.scale; g.r=Math.max(g.r,rr); g.minx=Math.min(g.minx,p.x); g.maxx=Math.max(g.maxx,p.x); g.minz=Math.min(g.minz,p.z); g.maxz=Math.max(g.maxz,p.z); }); });
-  for(const k in groups){ const g=groups[k]; let _tm=(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):g.mat; if(/^trees_B_/.test(k)&&typeof snowCapMat==="function") _tm=snowCapMat(_tm); if(g.rr>=0&&typeof rockCapMat==="function") _tm=rockCapMat(g.mat,g.rr); const im=new THREE.InstancedMesh(g.geo,(/^trees?_/.test(k)||g.rr>=0)?_tm:/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
+  for(const k in groups){ const g=groups[k]; let _tm=(HIGH()&&/^trees?_/.test(k))?treeSwayMat(g.mat):(/^trees?_/.test(k)&&typeof treeSeeMat==="function")?treeSeeMat(g.mat):g.mat; if(/^trees_B_/.test(k)&&typeof snowCapMat==="function") _tm=snowCapMat(_tm); if(g.rr>=0&&typeof rockCapMat==="function") _tm=rockCapMat(g.mat,g.rr); const im=new THREE.InstancedMesh(g.geo,(/^trees?_/.test(k)||g.rr>=0)?_tm:/^flag_/.test(k)?flagWaveMat(g.mat):/^tent\|/.test(k)?tentWaveMat(g.mat):(/^building_(home|tavern|blacksmith|church|tower|market|windmill)/.test(k)&&typeof winGlowMat==="function")?winGlowMat(g.mat):g.mat,g.mats.length); g.mats.forEach((m,i)=>im.setMatrixAt(i,m)); im.instanceMatrix.needsUpdate=true; im.castShadow=HIGH(); im.receiveShadow=HIGH()&&!ECO(); im.frustumCulled=false; im.userData.noOutline=true; im.userData.cullR=-1;
     im.userData.hx={minx:g.minx-g.r,maxx:g.maxx+g.r,minz:g.minz-g.r,maxz:g.maxz+g.r}; scene.add(im); HEXI.list.push(im); } HEXI.x=1e9; hexTick(1); }catch(e){ console.warn(e); } }
 function hexTick(dt){ HEXI.t-=dt; if(HEXI.t>0||!HEXI.list.length) return; HEXI.t=.3; if(Math.hypot(P.x-HEXI.x,P.z-HEXI.z)<4&&HEXI.zoom===ZOOM) return; HEXI.x=P.x; HEXI.z=P.z; HEXI.zoom=ZOOM;
   let far=170*Math.max(1,ZOOM*.85)+20; if(ECO()&&scene.fog&&scene.fog.far) far=Math.min(far,scene.fog.far+14); /* v108 배터리: 안개가 다 덮은 칸은 안 그림 */ const back=P.z+16+14*ZOOM;
@@ -16198,6 +16198,34 @@ void main(){ float r=length(vP); if(r>1.) discard; float a=atan(vP.y,vP.x);
 })();
 </script>
 <script>
+/* ================= v290 그래픽: 나무가 내 캐릭터 앞을 가리면 나뭇잎이 점점이 비쳐 보임 =================
+   상업용 모바일 RPG 처럼 — 카메라와 내 캐릭터 사이에 있는 나무(잎·줄기)는 캐릭터 둘레 동그란 자리만
+   촘촘한 점 무늬로 구멍이 나서 뒤의 내 캐릭터가 그대로 보임(가운데일수록 많이, 가장자리는 조금 → 부드럽게).
+   방법: 나무 재질 셰이더에 몇 줄(화면 좌표·깊이 비교 + 4×4 점 무늬로 discard). 반투명·새 그리기 호출 없음, 그림자는 그대로.
+   내 캐릭터보다 뒤에 있는 나무는 그대로. 규칙·저장 그대로 — 모습만. (v152 엑스레이 실루엣은 건물·바위 때 그대로) */
+const TSEE={u:{uSeeS:{value:new THREE.Vector4(-9999,-9999,0,0)}},mats:new Map(),a:0};
+function treeSee(sh){ sh.uniforms.uSeeS=TSEE.u.uSeeS;
+  sh.vertexShader="varying float vSeeZ;\n"+sh.vertexShader.replace("#include <fog_vertex>","#include <fog_vertex>\n vSeeZ=-mvPosition.z;");
+  sh.fragmentShader="uniform vec4 uSeeS; varying float vSeeZ;\n"+sh.fragmentShader.replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+{ if(uSeeS.w>.01&&vSeeZ<uSeeS.z){ float _d=length(gl_FragCoord.xy-uSeeS.xy)/uSeeS.w;
+    float _a=smoothstep(1.,.45,_d)*smoothstep(0.,1.6,uSeeS.z-vSeeZ)*.82;
+    vec2 _q=mod(floor(gl_FragCoord.xy),4.); vec2 _l=mod(_q,2.), _u=floor(_q*.5); float _b=(4.*mod(2.*_l.x+3.*_l.y,4.)+mod(2.*_u.x+3.*_u.y,4.))/16.+.03;
+    if(_a>_b) discard; } }`); }
+/* 높음(흔들리는 나무) 재질엔 treeSwayMat 안에서 함께, 보통·절약은 이 복제 재질로 */
+function treeSeeMat(m){ if(!m||Array.isArray(m)) return m; let c=TSEE.mats.get(m); if(c) return c; c=m.clone(); const prev=m.onBeforeCompile, pk=m.customProgramCacheKey?m.customProgramCacheKey():"";
+  c.onBeforeCompile=(sh,r)=>{ if(prev) prev.call(c,sh,r); treeSee(sh); }; c.customProgramCacheKey=()=>pk+"|tsee"; TSEE.mats.set(m,c); return c; }
+(function(){ const v=new THREE.Vector3(), h=new THREE.Vector3();
+  XTICK.push(dt=>{ const S=TSEE.u.uSeeS.value; if(typeof P==="undefined"||!player||P.dead||!player.visible){ S.w=0; return; }
+    const W=renderer.domElement.width, H=renderer.domElement.height; const by=player.position.y;
+    v.set(P.x,by+.9,P.z).project(camera); h.set(P.x,by+2.,P.z).project(camera);
+    if(v.z>1||Math.abs(v.x)>1.3||Math.abs(v.y)>1.3){ S.w=0; return; }
+    const px=(v.x*.5+.5)*W, py=(v.y*.5+.5)*H, ph=Math.abs(h.y-v.y)*.5*H;
+    const dz=h.set(P.x,by+.9,P.z).applyMatrix4(camera.matrixWorldInverse).z;
+    TSEE.a=Math.min(1,TSEE.a+(dt||.016)*3);
+    S.set(px,py,-dz-.6,Math.max(40,Math.min(H*.42,ph*1.9))*TSEE.a); });
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -16529,7 +16557,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="5c87f2dd";
+(function(){ var CUR="601b96b6";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
