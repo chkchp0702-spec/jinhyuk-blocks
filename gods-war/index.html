@@ -1011,7 +1011,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v287";
+const VER="v288";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1971,6 +1971,34 @@ vRcN=normalize((modelMatrix*_n).xyz); vRcP=(modelMatrix*_p).xyz; vRcH=vRcP.y-(mo
   diffuseColor.rgb=mix(diffuseColor.rgb,_cc,_s*${f(K.a)});
   diffuseColor.rgb*=mix(.6,1.,smoothstep(.05,.9,vRcH)); }`); };
   c.customProgramCacheKey=()=>pk+"|rockcap"+realm; ROCKCAP.set(key,c); return c; }
+</script>
+<script>
+/* ================= v288 풀숲 둥근 덤불(올림푸스 초록 공)에 잎 무늬 — 잎 덩어리 얼룩·햇볕 가장자리·밑 그늘 =================
+   민무늬 초록 공이던 덤불(M.laurel)을 — 덤불마다 조금 다른 초록, 잎 덩어리마다 밝고 어두운 얼룩,
+   위쪽은 햇볕 받은 연두, 아래·땅 닿는 쪽은 짙은 그늘로. 같은 재질을 쓰는 월계관·비석 고리도 잎 결이 생김.
+   재질 셰이더만 손질 → 그리기 호출·폴리곤·빛 개수 그대로. 모습만. */
+(function(){ const m=M&&M.laurel; if(!m) return;
+  const prev=m.onBeforeCompile, pk=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>"";
+  m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r);
+    sh.vertexShader="varying vec3 vBsP;\nvarying vec3 vBsN;\nvarying vec3 vBsO;\n"+sh.vertexShader.replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+{ vec4 _p=vec4(position,1.); vec4 _n=vec4(objectNormal,0.); vec4 _o=vec4(0.,0.,0.,1.);
+#ifdef USE_INSTANCING
+_p=instanceMatrix*_p; _n=instanceMatrix*_n; _o=instanceMatrix*_o;
+#endif
+vBsP=(modelMatrix*_p).xyz; vBsN=normalize((modelMatrix*_n).xyz); vBsO=(modelMatrix*_o).xyz; }`);
+    sh.fragmentShader="varying vec3 vBsP;\nvarying vec3 vBsN;\nvarying vec3 vBsO;\n"+sh.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+{ vec3 _q=vBsP*3.4; vec3 _i=floor(_q), _f=fract(_q); float _d=1.;            /* 잎 덩어리: 세포 무늬 */
+  for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 _g=vec3(float(x),float(y),float(z)); vec3 _h=fract(sin(vec3(dot(_i+_g,vec3(127.1,311.7,74.7)),dot(_i+_g,vec3(269.5,183.3,246.1)),dot(_i+_g,vec3(113.5,271.9,124.6))))*43758.55); _d=min(_d,length(_g+_h-_f)); }
+  float _leaf=smoothstep(.1,.95,_d);                                           /* 0 = 잎 한가운데, 1 = 잎 사이 틈 */
+  float _sd=fract(sin(dot(floor(vBsO.xz*.5),vec2(12.99,78.23)))*43758.5);       /* 덤불마다 다른 초록 */
+  vec3 _base=mix(vec3(.24,.56,.22),vec3(.40,.66,.18),_sd); _base=mix(_base,vec3(.18,.50,.32),step(.78,_sd));
+  float _up=vBsN.y*.5+.5;
+  vec3 _c=_base*mix(1.15,.6,_leaf);                                              /* 잎 틈은 어둡게 */
+  _c+=vec3(.16,.2,.02)*smoothstep(.55,1.,_up)*(1.-_leaf);                        /* 위쪽 잎은 햇볕 연두 */
+  _c*=mix(.5,1.,smoothstep(.0,.7,_up))*mix(.62,1.,smoothstep(.05,.6,vBsP.y-vBsO.y+.4));   /* 아래·땅 쪽 그늘 */
+  diffuseColor.rgb=mix(diffuseColor.rgb,_c*(diffuseColor.g/.56),.9); }`); };
+  m.customProgramCacheKey=function(){ return pk()+"|bush1"; };
+  m.needsUpdate=true; })();
 </script>
 <script>
 /* ================= v18 레벨업·승급 연출: 빛기둥 · 떠오르는 고리 · 솟는 빛가루 · 화면 금빛 · 큰 글씨 ================= */
@@ -16499,20 +16527,6 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
-<!--auto-update--><script>
-(function(){ var CUR="ea3e8ddb";
-  function check(){ if(!/^https?:/.test(location.protocol)) return;
-    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
-      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
-      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
-      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
-        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
-        Promise.all(p).then(go,go); }catch(e){ go(); }
-    }).catch(function(){});
-  }
-  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
-})();
-</script><!--/auto-update-->
 </body>
 </html>
 <script>
