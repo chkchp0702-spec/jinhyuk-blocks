@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92, TUG: 93 /* 93~96 줄다리기 시작(마당 방향 4가지) */, CANVAS: 97 /* 97~106 물감 벽 캔버스(하양~검정) */, MUG: 107 /* 107~110 무궁화 시작(방향 4가지) */, SPG: 111 /* 111~114 스펀지 벽 시작 */, ROB: 115 /* 115~118 로봇 마당 시작 */, BOWL: 119 /* 119~122 볼링 언덕 시작 */, PIZ: 123 /* 123~126 왕피자 시작 */, TWR: 127 /* 127~130 동물 탑 시작 */, ROPE: 131 /* 131~134 줄넘기 시작 */, FACE: 135 /* 135~138 얼굴 벽 시작 */, STAR: 139 /* 139~142 별 천문대 시작 */, FROG: 143 /* 143~146 개구리 연못 시작 */, RELAY: 147 /* 147~150 달리기 트랙 시작 */, MOLE: 151 /* 151~154 두더지 밭 시작 */, JIG: 155 /* 155~158 그림 맞추기 마당 시작 */, APL: 159 /* 159~162 사과나무 마당 시작 */ };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92, TUG: 93 /* 93~96 줄다리기 시작(마당 방향 4가지) */, CANVAS: 97 /* 97~106 물감 벽 캔버스(하양~검정) */, MUG: 107 /* 107~110 무궁화 시작(방향 4가지) */, SPG: 111 /* 111~114 스펀지 벽 시작 */, ROB: 115 /* 115~118 로봇 마당 시작 */, BOWL: 119 /* 119~122 볼링 언덕 시작 */, PIZ: 123 /* 123~126 왕피자 시작 */, TWR: 127 /* 127~130 동물 탑 시작 */, ROPE: 131 /* 131~134 줄넘기 시작 */, FACE: 135 /* 135~138 얼굴 벽 시작 */, STAR: 139 /* 139~142 별 천문대 시작 */, FROG: 143 /* 143~146 개구리 연못 시작 */, RELAY: 147 /* 147~150 달리기 트랙 시작 */, MOLE: 151 /* 151~154 두더지 밭 시작 */, JIG: 155 /* 155~158 그림 맞추기 마당 시작 */, APL: 159 /* 159~162 사과나무 마당 시작 */, CAROL: 163 /* 163~166 캐럴 연주회 무대 시작 */, MAGIC: 167 /* 167~170 마술 무대 시작 */ };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -70,7 +70,10 @@ window.G = window.G || {};
     ...Array.from({ length: 4 }, () => ({ name: '두더지 밭 시작', t: [119, 120, 120] })),
     // 12/22: 🦕 그림 맞추기(jigsaw.js) · 🍎 사과나무(apple.js) 시작 블록 — 값에 마당 방향 4가지
     ...Array.from({ length: 4 }, () => ({ name: '그림 맞추기 시작', t: [121, 122, 122] })),
-    ...Array.from({ length: 4 }, () => ({ name: '사과나무 마당 시작', t: [123, 124, 124] }))];
+    ...Array.from({ length: 4 }, () => ({ name: '사과나무 마당 시작', t: [123, 124, 124] })),
+    // 12/22 저녁: 🥁 캐럴 연주회(carol.js) · 🎩 컵 속 구슬(magic.js) 시작 블록 — 값에 마당 방향 4가지
+    ...Array.from({ length: 4 }, () => ({ name: '캐럴 연주회 시작', t: [125, 127, 127] })),
+    ...Array.from({ length: 4 }, () => ({ name: '마술 무대 시작', t: [126, 127, 127] }))];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
   const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요

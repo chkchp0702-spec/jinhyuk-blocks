@@ -110,6 +110,10 @@
     // 💥 대포 펑 · ✋ 하이파이브 짝 · 🔥 모닥불 타닥
     boom() { tone(95, 0, 0.5, 'sawtooth', 0.16, 38); tone(62, 0, 0.55, 'sine', 0.38, 30); tone(820, 0.02, 0.22, 'square', 0.05, 180); },
     clap() { tone(1900, 0, 0.05, 'square', 0.12, 900); tone(1250, 0.012, 0.08, 'triangle', 0.12, 600); [0, 4].forEach((k, i) => tone(NOTE[k] * 4, 0.1 + i * 0.08, 0.22, 'triangle', 0.12)); },
+    // 🥁 캐럴 연주회 · 🎄 크리스마스 트리 · ⏰ 시계탑 (12/22 저녁): 방울 소리 음 · 시계 종
+    ding(i, vol) { const f = (NOTE[i] || NOTE[0]) * 2, v = (vol ?? 1) * 0.12; tone(f, 0, 0.6, 'sine', v); tone(f * 2.76, 0, 0.25, 'sine', v * 0.4); tone(f * 5.4, 0, 0.1, 'sine', v * 0.2); },
+    jingle() { [2, 2, 2, -1, 2, 2, 2, -1, 2, 4, 0, 1, 2].forEach((n, k) => { if (n < 0) return; const f = NOTE[n] * 2; tone(f, k * 0.24, 0.4, 'triangle', 0.13); tone(f * 2.76, k * 0.24, 0.18, 'sine', 0.04); }); },
+    chime(n) { for (let k = 0; k < (n || 3); k++) { tone(523.25, k * 0.7, 1.2, 'sine', 0.2, 515); tone(1046.5, k * 0.7, 0.5, 'triangle', 0.06); } },
     crackle() { const f = 1300 + Math.random() * 900; tone(f, 0, 0.03, 'square', 0.025, f * 0.6); },
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };

@@ -464,6 +464,21 @@ window.G = window.G || {};
     p(x, y, ap ? 0xe8322a : weave ? 0x9a6a3c : bask ? 0xc8925a : handle ? 0x9a6a3c : 0xbfe6ff, bask && !weave ? (rnd() - .5) * .1 : 0);
   }));
 
+  // ===== 12/22 저녁: 🥁 캐럴 연주회(125 위) · 🎩 컵 속 구슬(126 위) · 127 두 무대 옆면(빨간 막 + 금 술) — 아틀라스 마지막 칸들 =====
+  T(125, p => each((x, y) => {
+    const drum = Math.hypot((x - 6.5) * 0.9, y - 9.5) < 4.6, rim = drum && Math.abs(Math.hypot((x - 6.5) * 0.9, y - 9.5) - 4.1) < 0.7, head = Math.hypot((x - 6.5) * 0.9, (y - 9.5) * 1.6) < 3.2;
+    const note = (Math.hypot(x - 12.5, y - 5.5) < 1.6) || (x === 14 && y >= 1 && y <= 5) || (y === 1 && x >= 14 && x <= 15);
+    p(x, y, note ? 0x1a1008 : head ? 0xfff4dc : rim ? 0xffd23f : drum ? 0xe2453c : 0x2f8a3a, drum && !head ? (rnd() - .5) * .1 : note ? 0 : (rnd() - .5) * .15);
+  }));
+  T(126, p => each((x, y) => {
+    const brim = y >= 10 && y <= 11 && x >= 2 && x <= 13, crown = y >= 3 && y <= 9 && x >= 4 && x <= 11, band = crown && y >= 8, star = Math.abs(x - 13) + Math.abs(y - 2.5) < 2.2;
+    p(x, y, star ? 0xffe14d : band ? 0xe2453c : brim || crown ? 0x1a1a2a : 0x6a2a8a, brim || crown ? 0 : (rnd() - .5) * .15);
+  }));
+  T(127, p => each((x, y) => {
+    const fold = x % 4 === 0, tass = y >= 13 && (x % 4 === 2), top = y <= 1;
+    p(x, y, top || tass ? 0xffd23f : 0xc0392b, top || tass ? 0 : fold ? -.28 : (rnd() - .5) * .08);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

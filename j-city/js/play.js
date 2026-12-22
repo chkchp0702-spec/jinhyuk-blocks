@@ -285,6 +285,30 @@ window.G = window.G || {};
       }
     },
     {
+      // 🥁 캐럴 연주회 (J12/22-5): 풀밭 + 나무 무대 자리. 무대·북·방울·구경하는 주민·작은 트리는 carol.js 가 그려요
+      k: 'carol', e: '🥁', n: '연주회 무대', s: '음표가 내려오면 톡! 둘이 징글벨 연주', b: B.CAROL, make() {
+        const L = [];
+        for (let f = 0; f <= 12; f++) for (let r = -7; r <= 7; r++) {
+          const edge = f === 12 || r === -7 || r === 7, stage = f >= 6 && f <= 11 && Math.abs(r) <= 5;
+          L.push([f, 0, r, edge ? B.COBBLE : stage ? B.PLANK : B.GRASS]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 6, B.CAROL]); return L;
+      }
+    },
+    {
+      // 🎩 컵 속 구슬 (J12/22-6): 풀밭 + 나무 마루 무대. 토끼 마술사·컵·구슬·동그라미는 magic.js 가 그려요
+      k: 'magic', e: '🎩', n: '마술 무대', s: '토끼 마술사가 섞은 컵 속 구슬 찾기', b: B.MAGIC, make() {
+        const L = [];
+        for (let f = 0; f <= 12; f++) for (let r = -8; r <= 8; r++) {
+          const edge = f === 12 || r === -8 || r === 8, stage = f >= 5 && f <= 11 && Math.abs(r) <= 7;
+          L.push([f, 0, r, edge ? B.COBBLE : stage ? B.PLANK : B.GRASS]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 6, B.MAGIC]); return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -369,7 +393,7 @@ window.G = window.G || {};
     const [fx, fz] = facing();
     return { x: t.x + t.n[0], y: t.y + t.n[1], z: t.z + t.n[2], fx, fz };
   }
-  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE, B.JIG, B.APL]); // 값에 마당 방향 4가지가 들어가는 시작 블록
+  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE, B.JIG, B.APL, B.CAROL, B.MAGIC]); // 값에 마당 방향 4가지가 들어가는 시작 블록
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
     for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, DIR4.has(b) ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
@@ -471,7 +495,9 @@ window.G = window.G || {};
     if (was.k === 'mole') G.toastOnce('molehelp', '🔨 오른쪽 시작 블록을 바라보고 [🔨 두더지 밭]! 두더지가 쏙 나오면 뿅!', 60);
     if (was.k === 'jig') G.toastOnce('jighelp', '🦕 오른쪽 시작 블록을 바라보고 [🦕 그림 맞추기]! 조각을 들어 틀에 착!', 60);
     if (was.k === 'apple') G.toastOnce('aplhelp', '🍎 오른쪽 시작 블록을 바라보고 [🍎 사과나무]! 나무를 흔들어 사과를 받아요', 60);
-    if (was.k === 'jig' || was.k === 'apple' || was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'carol') G.toastOnce('crlhelp0', '🥁 오른쪽 시작 블록을 바라보고 [🥁 캐럴 연주회]! 음표가 노란 선에 닿을 때 톡!', 60);
+    if (was.k === 'magic') G.toastOnce('mgchelp', '🎩 오른쪽 시작 블록을 바라보고 [🎩 컵 속 구슬]! 구슬이 든 컵을 눈으로 따라가요', 60);
+    if (was.k === 'carol' || was.k === 'magic' || was.k === 'jig' || was.k === 'apple' || was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };

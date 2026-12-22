@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="J-City">
 <script>
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
-{ const JCV = 'ead8be5f00';
+{ const JCV = '7cc27cb08f';
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     if (j.v && j.v !== JCV && !location.search.includes('v=' + j.v)) location.replace(location.pathname + '?v=' + j.v);
   }).catch(() => { }); } catch (e) { } }
@@ -777,6 +777,20 @@ body.detecting :is(#ctx,#bUse,#bLook,#bFish,#bTrick,#bPig,#bFsb){display:none!im
 body:not([data-mode=kingdom]) :is(#detHud,#detGo,#bFsb),body.piggy #bFsb{display:none!important}
 @media (orientation:portrait){#detHud{left:12px;transform:none;font-size:15px;max-width:calc(100vw - 92px);white-space:normal}#detGo{left:34%;height:56px;font-size:20px;padding:0 20px}#bFsb{left:50%;transform:translateX(-50%);bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px))}}
 @media (max-height:520px) and (orientation:landscape){#detHud{top:130px;font-size:15px;padding:4px 14px}#detGo{bottom:56px;height:50px;font-size:20px}#bFsb{bottom:52px;height:42px;font-size:16px}}
+/* 12/22 저녁: 🎄 크리스마스 트리(xmas.js) · ⏰ 시계탑(clock.js) */
+#xmHud[hidden],#xmGo[hidden],#clkHud[hidden],#clkBar[hidden],#clkBar button[hidden]{display:none}
+#xmHud,#clkHud{position:fixed;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;padding:7px 16px;border-radius:14px;font-size:18px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#xmHud{top:max(272px,calc(env(safe-area-inset-top) + 272px));background:#eafbe8;color:#1d4a22;box-shadow:0 3px 0 #8cc78f}
+#clkHud{top:max(310px,calc(env(safe-area-inset-top) + 310px));background:#eef3ff;color:#1d2a5a;box-shadow:0 3px 0 #8ca0d9}
+#xmGo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(164px,calc(env(safe-area-inset-bottom) + 164px));height:58px;padding:0 28px;border:0;border-radius:22px;background:#2f8a3a;color:#fff;font-size:23px;font-family:inherit;white-space:nowrap;box-shadow:0 6px 0 #1b5a22;z-index:5;touch-action:none}
+#xmGo:active{transform:translateX(-50%) translateY(4px)}
+#clkBar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(90px,calc(env(safe-area-inset-bottom) + 90px));display:flex;gap:6px;z-index:5}
+#clkBar button{height:56px;padding:0 14px;border:0;border-radius:18px;color:#fff;font-size:19px;font-family:inherit;white-space:nowrap;touch-action:none}
+#clkBar .h{background:#3f7bff;box-shadow:0 5px 0 #24489a}#clkBar .m{background:#e2453c;box-shadow:0 5px 0 #9a241c}#clkBar .back{padding:0 12px;opacity:.85}
+#clkBar button:active{transform:translateY(4px)}
+body:not([data-mode=kingdom]) :is(#xmHud,#xmGo,#clkHud,#clkBar){display:none!important}
+@media (orientation:portrait){#xmHud,#clkHud{left:12px;transform:none;font-size:15px;max-width:calc(100vw - 92px);white-space:normal}#xmHud{top:max(290px,calc(env(safe-area-inset-top) + 290px))}#clkHud{top:max(336px,calc(env(safe-area-inset-top) + 336px))}#clkBar button{height:50px;font-size:16px;padding:0 10px}}
+@media (max-height:520px) and (orientation:landscape){#xmHud{top:200px;font-size:15px;padding:4px 14px}#clkHud{top:232px;font-size:15px;padding:4px 14px}#xmGo{bottom:116px;height:46px;font-size:19px}#clkBar{bottom:56px}#clkBar button{height:46px;font-size:16px}}
 /* 12/22: 📮 꼬마 우체부(mail.js) */
 #mailHud[hidden],#mailGo[hidden],#mailGive[hidden]{display:none}
 #mailHud{position:fixed;left:50%;top:max(232px,calc(env(safe-area-inset-top) + 232px));transform:translateX(-50%);z-index:4;pointer-events:none;padding:7px 16px;border-radius:14px;background:#fff0ee;color:#5a1d14;font-size:18px;white-space:nowrap;box-shadow:0 3px 0 #d99a8c;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
@@ -819,6 +833,8 @@ body:not([data-mode=kingdom]) :is(#cakeHud,#cakeBar,#cakeCream),body:not([data-m
 <div id="dkHud" hidden></div>
 <div id="eggHud" hidden></div><button id="eggGo" hidden>✊ 똑똑</button>
 <div id="detHud" hidden></div><button id="detGo" hidden>🔍 찾았다!</button>
+<div id="xmHud" hidden></div><button id="xmGo" hidden>🎀 달기</button>
+<div id="clkHud" hidden></div><div id="clkBar" hidden><button class="h back" data-hand="h" data-dir="-1">↺</button><button class="h" data-hand="h" data-dir="1">🔵 짧은 바늘 ↻</button><button class="m" data-hand="m" data-dir="1">🔴 긴 바늘 ↻</button><button class="m back" data-hand="m" data-dir="-1">↺</button></div>
 <div id="mailHud" hidden></div><button id="mailGo" hidden>📮 쏙!</button><button id="mailGive" hidden>🤝 건네주기</button>
 <div id="cakeHud" hidden><span></span><span id="cakeTi" hidden><i></i></span></div><div id="cakeBar" hidden><button id="cakeGo">🎂 영차 들기</button><button id="cakeX" hidden>내려놓기</button></div><div id="cakeCream" hidden></div>
 <div id="faceBox" hidden><div id="facePad"></div><div id="faceBar"><div id="faceTabs"></div><div id="faceKinds"></div></div></div>
@@ -857,96 +873,100 @@ body:not([data-mode=kingdom]) :is(#cakeHud,#cakeBar,#cakeCream),body:not([data-m
   </div>
 </div>
 <script src="three.min.js"></script>
-<script src="js/textures.js?v=ead8be5f00"></script>
-<script src="js/world.js?v=ead8be5f00"></script>
-<script src="js/player.js?v=ead8be5f00"></script>
-<script src="js/buildings.js?v=ead8be5f00"></script>
-<script src="js/city.js?v=ead8be5f00"></script>
-<script src="js/monsters.js?v=ead8be5f00"></script>
-<script src="js/net.js?v=ead8be5f00"></script>
-<script src="js/war.js?v=ead8be5f00"></script>
-<script src="js/fx.js?v=ead8be5f00"></script>
-<script src="js/nature.js?v=ead8be5f00"></script>
-<script src="js/life.js?v=ead8be5f00"></script>
-<script src="js/weather.js?v=ead8be5f00"></script>
-<script src="js/deco.js?v=ead8be5f00"></script>
-<script src="js/splash.js?v=ead8be5f00"></script>
-<script src="js/looks.js?v=ead8be5f00"></script>
-<script src="js/garden.js?v=ead8be5f00"></script>
-<script src="js/voyage.js?v=ead8be5f00"></script>
-<script src="js/harbor.js?v=ead8be5f00"></script>
-<script src="js/pals.js?v=ead8be5f00"></script>
-<script src="js/critters.js?v=ead8be5f00"></script>
-<script src="js/blossom.js?v=ead8be5f00"></script>
-<script src="js/glimmer.js?v=ead8be5f00"></script>
-<script src="js/cozy.js?v=ead8be5f00"></script>
-<script src="js/breeze.js?v=ead8be5f00"></script>
-<script src="js/wonder.js?v=ead8be5f00"></script>
-<script src="js/meadow.js?v=ead8be5f00"></script>
-<script src="js/grove.js?v=ead8be5f00"></script>
-<script src="js/frolic.js?v=ead8be5f00"></script>
-<script src="js/hillside.js?v=ead8be5f00"></script>
-<script src="js/festival.js?v=ead8be5f00"></script>
-<script src="js/carnival.js?v=ead8be5f00"></script>
-<script src="js/skyrail.js?v=ead8be5f00"></script>
-<script src="js/dragon.js?v=ead8be5f00"></script>
-<script src="js/parade.js?v=ead8be5f00"></script>
-<script src="js/treetop.js?v=ead8be5f00"></script>
-<script src="js/battle.js?v=ead8be5f00"></script>
-<script src="js/skyisle.js?v=ead8be5f00"></script>
-<script src="js/dino.js?v=ead8be5f00"></script>
-<script src="js/volley.js?v=ead8be5f00"></script>
-<script src="js/coaster.js?v=ead8be5f00"></script>
-<script src="js/unicorn.js?v=ead8be5f00"></script>
-<script src="js/firebird.js?v=ead8be5f00"></script>
-<script src="js/hotspring.js?v=ead8be5f00"></script>
-<script src="js/runes.js?v=ead8be5f00"></script>
-<script src="js/sweets.js?v=ead8be5f00"></script>
-<script src="js/toytown.js?v=ead8be5f00"></script>
-<script src="js/rainbow.js?v=ead8be5f00"></script>
-<script src="js/sound.js?v=ead8be5f00"></script>
-<script src="js/fun.js?v=ead8be5f00"></script>
-<script src="js/play.js?v=ead8be5f00"></script>
-<script src="js/fishdex.js?v=ead8be5f00"></script>
-<script src="js/brain.js?v=ead8be5f00"></script>
-<script src="js/twin.js?v=ead8be5f00"></script>
-<script src="js/zip.js?v=ead8be5f00"></script>
-<script src="js/camp.js?v=ead8be5f00"></script>
-<script src="js/cannon.js?v=ead8be5f00"></script>
-<script src="js/home.js?v=ead8be5f00"></script>
-<script src="js/stall.js?v=ead8be5f00"></script>
-<script src="js/party.js?v=ead8be5f00"></script>
-<script src="js/tune.js?v=ead8be5f00"></script>
-<script src="js/tug.js?v=ead8be5f00"></script>
-<script src="js/piggy.js?v=ead8be5f00"></script>
-<script src="js/paint.js?v=ead8be5f00"></script>
-<script src="js/yard.js?v=ead8be5f00"></script>
-<script src="js/mugung.js?v=ead8be5f00"></script>
-<script src="js/sponge.js?v=ead8be5f00"></script>
-<script src="js/robot.js?v=ead8be5f00"></script>
-<script src="js/bowl.js?v=ead8be5f00"></script>
-<script src="js/pizza.js?v=ead8be5f00"></script>
-<script src="js/tower.js?v=ead8be5f00"></script>
-<script src="js/rope.js?v=ead8be5f00"></script>
-<script src="js/face.js?v=ead8be5f00"></script>
-<script src="js/stars.js?v=ead8be5f00"></script>
-<script src="js/frog.js?v=ead8be5f00"></script>
-<script src="js/relay.js?v=ead8be5f00"></script>
-<script src="js/mole.js?v=ead8be5f00"></script>
-<script src="js/jigsaw.js?v=ead8be5f00"></script>
-<script src="js/apple.js?v=ead8be5f00"></script>
-<script src="js/rescue.js?v=ead8be5f00"></script>
-<script src="js/bath.js?v=ead8be5f00"></script>
-<script src="js/ducks.js?v=ead8be5f00"></script>
-<script src="js/egg.js?v=ead8be5f00"></script>
-<script src="js/cake.js?v=ead8be5f00"></script>
-<script src="js/detective.js?v=ead8be5f00"></script>
-<script src="js/mail.js?v=ead8be5f00"></script>
-<script src="js/letter.js?v=ead8be5f00"></script>
-<script src="js/trick.js?v=ead8be5f00"></script>
-<script src="js/frisbee.js?v=ead8be5f00"></script>
-<script src="js/explore.js?v=ead8be5f00"></script>
-<script src="js/game.js?v=ead8be5f00"></script>
+<script src="js/textures.js?v=7cc27cb08f"></script>
+<script src="js/world.js?v=7cc27cb08f"></script>
+<script src="js/player.js?v=7cc27cb08f"></script>
+<script src="js/buildings.js?v=7cc27cb08f"></script>
+<script src="js/city.js?v=7cc27cb08f"></script>
+<script src="js/monsters.js?v=7cc27cb08f"></script>
+<script src="js/net.js?v=7cc27cb08f"></script>
+<script src="js/war.js?v=7cc27cb08f"></script>
+<script src="js/fx.js?v=7cc27cb08f"></script>
+<script src="js/nature.js?v=7cc27cb08f"></script>
+<script src="js/life.js?v=7cc27cb08f"></script>
+<script src="js/weather.js?v=7cc27cb08f"></script>
+<script src="js/deco.js?v=7cc27cb08f"></script>
+<script src="js/splash.js?v=7cc27cb08f"></script>
+<script src="js/looks.js?v=7cc27cb08f"></script>
+<script src="js/garden.js?v=7cc27cb08f"></script>
+<script src="js/voyage.js?v=7cc27cb08f"></script>
+<script src="js/harbor.js?v=7cc27cb08f"></script>
+<script src="js/pals.js?v=7cc27cb08f"></script>
+<script src="js/critters.js?v=7cc27cb08f"></script>
+<script src="js/blossom.js?v=7cc27cb08f"></script>
+<script src="js/glimmer.js?v=7cc27cb08f"></script>
+<script src="js/cozy.js?v=7cc27cb08f"></script>
+<script src="js/breeze.js?v=7cc27cb08f"></script>
+<script src="js/wonder.js?v=7cc27cb08f"></script>
+<script src="js/meadow.js?v=7cc27cb08f"></script>
+<script src="js/grove.js?v=7cc27cb08f"></script>
+<script src="js/frolic.js?v=7cc27cb08f"></script>
+<script src="js/hillside.js?v=7cc27cb08f"></script>
+<script src="js/festival.js?v=7cc27cb08f"></script>
+<script src="js/carnival.js?v=7cc27cb08f"></script>
+<script src="js/skyrail.js?v=7cc27cb08f"></script>
+<script src="js/dragon.js?v=7cc27cb08f"></script>
+<script src="js/parade.js?v=7cc27cb08f"></script>
+<script src="js/treetop.js?v=7cc27cb08f"></script>
+<script src="js/battle.js?v=7cc27cb08f"></script>
+<script src="js/skyisle.js?v=7cc27cb08f"></script>
+<script src="js/dino.js?v=7cc27cb08f"></script>
+<script src="js/volley.js?v=7cc27cb08f"></script>
+<script src="js/coaster.js?v=7cc27cb08f"></script>
+<script src="js/unicorn.js?v=7cc27cb08f"></script>
+<script src="js/firebird.js?v=7cc27cb08f"></script>
+<script src="js/hotspring.js?v=7cc27cb08f"></script>
+<script src="js/runes.js?v=7cc27cb08f"></script>
+<script src="js/sweets.js?v=7cc27cb08f"></script>
+<script src="js/toytown.js?v=7cc27cb08f"></script>
+<script src="js/rainbow.js?v=7cc27cb08f"></script>
+<script src="js/sound.js?v=7cc27cb08f"></script>
+<script src="js/fun.js?v=7cc27cb08f"></script>
+<script src="js/play.js?v=7cc27cb08f"></script>
+<script src="js/fishdex.js?v=7cc27cb08f"></script>
+<script src="js/brain.js?v=7cc27cb08f"></script>
+<script src="js/twin.js?v=7cc27cb08f"></script>
+<script src="js/zip.js?v=7cc27cb08f"></script>
+<script src="js/camp.js?v=7cc27cb08f"></script>
+<script src="js/cannon.js?v=7cc27cb08f"></script>
+<script src="js/home.js?v=7cc27cb08f"></script>
+<script src="js/stall.js?v=7cc27cb08f"></script>
+<script src="js/party.js?v=7cc27cb08f"></script>
+<script src="js/tune.js?v=7cc27cb08f"></script>
+<script src="js/tug.js?v=7cc27cb08f"></script>
+<script src="js/piggy.js?v=7cc27cb08f"></script>
+<script src="js/paint.js?v=7cc27cb08f"></script>
+<script src="js/yard.js?v=7cc27cb08f"></script>
+<script src="js/mugung.js?v=7cc27cb08f"></script>
+<script src="js/sponge.js?v=7cc27cb08f"></script>
+<script src="js/robot.js?v=7cc27cb08f"></script>
+<script src="js/bowl.js?v=7cc27cb08f"></script>
+<script src="js/pizza.js?v=7cc27cb08f"></script>
+<script src="js/tower.js?v=7cc27cb08f"></script>
+<script src="js/rope.js?v=7cc27cb08f"></script>
+<script src="js/face.js?v=7cc27cb08f"></script>
+<script src="js/stars.js?v=7cc27cb08f"></script>
+<script src="js/frog.js?v=7cc27cb08f"></script>
+<script src="js/relay.js?v=7cc27cb08f"></script>
+<script src="js/mole.js?v=7cc27cb08f"></script>
+<script src="js/jigsaw.js?v=7cc27cb08f"></script>
+<script src="js/apple.js?v=7cc27cb08f"></script>
+<script src="js/rescue.js?v=7cc27cb08f"></script>
+<script src="js/bath.js?v=7cc27cb08f"></script>
+<script src="js/ducks.js?v=7cc27cb08f"></script>
+<script src="js/egg.js?v=7cc27cb08f"></script>
+<script src="js/cake.js?v=7cc27cb08f"></script>
+<script src="js/detective.js?v=7cc27cb08f"></script>
+<script src="js/mail.js?v=7cc27cb08f"></script>
+<script src="js/letter.js?v=7cc27cb08f"></script>
+<script src="js/trick.js?v=7cc27cb08f"></script>
+<script src="js/frisbee.js?v=7cc27cb08f"></script>
+<script src="js/explore.js?v=7cc27cb08f"></script>
+<script src="js/carol.js?v=7cc27cb08f"></script>
+<script src="js/magic.js?v=7cc27cb08f"></script>
+<script src="js/xmas.js?v=7cc27cb08f"></script>
+<script src="js/clock.js?v=7cc27cb08f"></script>
+<script src="js/game.js?v=7cc27cb08f"></script>
 
 </body>
 </html>
