@@ -1011,7 +1011,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v292";
+const VER="v293";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -1543,20 +1543,20 @@ function hitTint(obj,k,col){ if(!obj) return; k=Math.max(0,Math.min(1,k||0)); co
 
 /* ---- 풀·꽃·눈덩이: 인스턴스 한 번에 그리기 ---- */
 /* v144 풀숲을 걸으면 내 몸 쪽 풀이 옆으로 눕고, 지나간 자리는 천천히 일어남(풀 셰이더에 내 위치 2개만 넘김, 그리기 그대로) */
-const GRASSP={a:{value:new THREE.Vector4(0,-999,0,0)},b:{value:new THREE.Vector4(0,-999,0,0)},g:{value:0},r:{value:0}}; /* v276 r: 한낮 진한 색(땅 03p richGround 와 같은 값) · v273 g: 에덴 바람 물결 세기(높음만) */
+const GRASSP={a:{value:new THREE.Vector4(0,-999,0,0)},b:{value:new THREE.Vector4(0,-999,0,0)},g:{value:0},r:{value:0},w:{value:0}}; /* v276 r: 한낮 진한 색(땅 03p richGround 와 같은 값) · v273 g: 에덴 바람 물결 세기(높음만) */
 /* v276 한낮에 허옇게 바래던 풀·꽃·돌무더기를 제 색으로 진하게(셰이더 한 줄, 낮에만) */
 function richMat(m){ if(!m||m.userData.rich||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)) return m; m.userData.rich=1; const prev=m.onBeforeCompile, key=m.customProgramCacheKey, own=Object.prototype.hasOwnProperty.call(m,"customProgramCacheKey");
   m.onBeforeCompile=function(sh,r){ if(prev) prev.call(this,sh,r); sh.uniforms.uRichV=GRASSP.r; sh.fragmentShader="uniform float uRichV;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,pow(max(diffuseColor.rgb,vec3(0.)),vec3(1.6))*1.08,uRichV);"); };
   m.customProgramCacheKey=function(){ return (own?key.call(this):"")+"rv1"; }; return m; }
-function grassPush(dt){ { const gt=(typeof HIGH==="function"&&HIGH())?1:0; GRASSP.g.value+=(gt-GRASSP.g.value)*Math.min(1,dt*2); } const a=GRASSP.a.value, b=GRASSP.b.value; if(typeof started==="undefined"||!started||!player){ a.w=0; b.w=0; return; }
+function grassPush(dt){ { const gt=(typeof HIGH==="function"&&HIGH())?1:0; GRASSP.g.value+=(gt-GRASSP.g.value)*Math.min(1,dt*2);  { const wt=(typeof WEATHER!=="undefined"&&(WEATHER.type==="rain"||WEATHER.type==="storm"))?1:0; GRASSP.w.value+=(wt-GRASSP.w.value)*Math.min(1,dt*.3); } } const a=GRASSP.a.value, b=GRASSP.b.value; if(typeof started==="undefined"||!started||!player){ a.w=0; b.w=0; return; }
   const air=(P.y||0)>1.6||P.ride; const gy=P.gy||0; const w=air?0:1; a.w+=(w-a.w)*Math.min(1,dt*10); a.set(P.x,gy,P.z,a.w);
   const k=Math.min(1,dt*2.2); b.x+=(P.x-b.x)*k; b.z+=(P.z-b.z)*k; b.y=gy; if(Math.hypot(P.x-b.x,P.z-b.z)>8){ b.x=P.x; b.z=P.z; } b.w=a.w*Math.min(1,Math.hypot(P.x-b.x,P.z-b.z)/.6); }
 (function vegetation(){
   const dummy=new THREE.Object3D();
   function sway(material,gust){ material.onBeforeCompile=sh=>{ sh.uniforms.uTime=TIME; sh.vertexShader="uniform float uTime;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n float _ph=instanceMatrix[3][0]*.35+instanceMatrix[3][2]*.27; transformed.x+=sin(uTime*1.8+_ph)*.22*max(position.y,0.); transformed.z+=cos(uTime*1.3+_ph)*.12*max(position.y,0.);\n#endif").replace("#include <project_vertex>","vec4 mvPosition=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n mvPosition=instanceMatrix*mvPosition;\n /* v144 풀 눕기: 내 몸(그리고 조금 전 지나온 자리) 쪽에서 바깥으로 눕힘 */ float _bh=max(mvPosition.y-instanceMatrix[3][1],0.);\n vec2 _d1=mvPosition.xz-uPlr.xz; float _l1=length(_d1); float _k1=uPlr.w*smoothstep(2.3,.25,_l1)*step(abs(instanceMatrix[3][1]-uPlr.y),2.5);\n vec2 _d2=mvPosition.xz-uPlr2.xz; float _l2=length(_d2); float _k2=uPlr2.w*smoothstep(1.9,.2,_l2)*step(abs(instanceMatrix[3][1]-uPlr2.y),2.5);\n mvPosition.xz+=(_d1/max(_l1,.05))*_k1*_bh*.85+(_d2/max(_l2,.05))*_k2*_bh*.6; mvPosition.y-=(_k1*.45+_k2*.3)*_bh;\n#endif\nmvPosition=modelViewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;"); sh.uniforms.uPlr=GRASSP.a; sh.uniforms.uPlr2=GRASSP.b; sh.vertexShader="uniform vec4 uPlr; uniform vec4 uPlr2;\n"+sh.vertexShader;
     if(gust){ /* v273 에덴 바람 물결: 넓은 밝은 띠가 들판을 비스듬히 쓸고 지나감 — 띠 안의 풀은 바람 쪽으로 더 눕고 끝이 햇빛에 환해짐(셰이더만, 그리기 그대로) */
-      sh.uniforms.uGust=GRASSP.g; sh.vertexShader="uniform float uGust; varying float vGust;\n"+sh.vertexShader.replace("mvPosition=modelViewMatrix*mvPosition; gl_Position","{ float _gh=max(mvPosition.y-instanceMatrix[3][1],0.); float _gs=dot(instanceMatrix[3].xz,vec2(.8,.6))*.045-uTime*.32; float _gb=pow(.5+.5*sin(_gs*6.2832),4.)*(.65+.35*sin(dot(instanceMatrix[3].xz,vec2(-.6,.8))*.03+uTime*.2)); _gb*=uGust; mvPosition.xz+=vec2(.8,.6)*_gb*_gh*.7; mvPosition.y-=_gb*_gh*.22; vGust=_gb*clamp(.35+_gh*1.4,0.,1.); }\nmvPosition=modelViewMatrix*mvPosition; gl_Position");
-      sh.fragmentShader="varying float vGust;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,"+(gust==2?"diffuseColor.rgb*vec3(1.12,.8,.3)+vec3(.12,.05,0.)":gust==3?"mix(diffuseColor.rgb,vec3(.8,.88,1.),.75)*1.12":"diffuseColor.rgb*1.5+vec3(.26,.27,.1)")+",vGust);"); } }; /* v274: 인도 황금 풀=금빛 물결 · 올림푸스 풀=은빛 물결 */ material.customProgramCacheKey=()=>gust?"sway2g"+gust:"sway2"; return material; }
+      sh.uniforms.uGust=GRASSP.g; sh.uniforms.uGWet=GRASSP.w; sh.vertexShader="uniform float uGust; varying float vGust; varying float vRtw;\n"+sh.vertexShader.replace("mvPosition=modelViewMatrix*mvPosition; gl_Position","{ float _gh=max(mvPosition.y-instanceMatrix[3][1],0.); float _gs=dot(instanceMatrix[3].xz,vec2(.8,.6))*.045-uTime*.32; float _gb=pow(.5+.5*sin(_gs*6.2832),4.)*(.65+.35*sin(dot(instanceMatrix[3].xz,vec2(-.6,.8))*.03+uTime*.2)); _gb*=uGust; mvPosition.xz+=vec2(.8,.6)*_gb*_gh*.7; mvPosition.y-=_gb*_gh*.22; vGust=_gb*clamp(.35+_gh*1.4,0.,1.); "+(gust==3?"vRtw=smoothstep(.35,.95,_gh/max(.4,_gh+.25))*(.55+.45*pow(.5+.5*sin(uTime*2.6+fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*437.5)*40.),6.)); ":"")+"}\nmvPosition=modelViewMatrix*mvPosition; gl_Position");
+      sh.fragmentShader="varying float vGust; varying float vRtw; uniform float uGWet;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n"+(gust==3?" diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55+vec3(.52,.58,.68),min(1.,uGWet*vRtw*(.6+.8*vGust))); diffuseColor.rgb+=vec3(.25,.28,.32)*uGWet*smoothstep(.85,1.,vRtw); /* v293 올림푸스 비: 풀 끝 빗물 반짝(띠 안은 더) */\n":"")+" diffuseColor.rgb=mix(diffuseColor.rgb,"+(gust==2?"diffuseColor.rgb*vec3(1.12,.8,.3)+vec3(.12,.05,0.)":gust==3?"mix(diffuseColor.rgb,vec3(.8,.88,1.),.75)*1.12":"diffuseColor.rgb*1.5+vec3(.26,.27,.1)")+",vGust);"); } }; /* v274: 인도 황금 풀=금빛 물결 · 올림푸스 풀=은빛 물결 */ material.customProgramCacheKey=()=>gust?"sway2g"+gust:"sway2"; return material; }
   function field(geo,material,count,realmIdx,yBase,sMin,sMax,visR,clump){ const sx=(realmIdx===0||realmIdx===2)?1:-1, sz=(realmIdx>=2)?1:-1; richMat(material); const im=new THREE.InstancedMesh(geo,material,count); let n=0; let cx=0,cz=0,cl=0;
     for(let k=0;k<count*3&&n<count;k++){ let x=sx*rnd(4,WORLD_HALF-6), z=sz*rnd(4,WORLD_HALF-6);
       if(clump){ if(cl<=0){ cx=x; cz=z; cl=clump; } cl--; const a=rnd(0,6.283), r=Math.sqrt(Math.random())*3.2; x=cx+Math.cos(a)*r; z=cz+Math.sin(a)*r*.8; } /* v144 풀숲: 한 군데에 모여 난 키 큰 풀 덤불 */ if(Math.hypot(x,z)<REGIONS[12].r+4) continue; const cap=REGIONS[realmIdx*3]; if(Math.hypot(x-cap.x,z-cap.z)<33) continue; let bad=false; for(const rg of REGIONS){ if(!rg.cap&&Math.hypot(x-rg.x,z-rg.z)<9) bad=true; } if(bad) continue;
@@ -16578,7 +16578,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="508e0ada";
+(function(){ var CUR="8d9a0175";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
