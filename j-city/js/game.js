@@ -69,7 +69,7 @@
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
     G.Egg && G.Egg.init(w, m);
-    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee']) G[k] && G[k].init(w, m);
+    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail']) G[k] && G[k].init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -766,9 +766,9 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
-    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); G.Detective && G.Detective.update(run ? dt : 0, { time, cityView }); }
+    if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); G.Detective && G.Detective.update(run ? dt : 0, { time, cityView }); G.Mail && G.Mail.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Frisbee) G.Frisbee.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });

@@ -444,6 +444,26 @@ window.G = window.G || {};
     p(x, y, band ? 0xffe14d : head ? 0xff5a6e : stick ? 0xb07a44 : 0xbfe6a8, head || stick ? 0 : (rnd() - .5) * .1);
   }));
 
+  // ===== 12/22: 🦕 그림 맞추기(121 퍼즐 조각 · 122 공룡 그림 조각) · 🍎 사과나무(123 사과 · 124 사과 바구니) =====
+  T(121, p => each((x, y) => {
+    const q = (x < 8 ? 0 : 1) + (y < 8 ? 0 : 2), knob = Math.hypot(x - 8, y - 4) < 1.6 || Math.hypot(x - 4, y - 8) < 1.6 || Math.hypot(x - 12, y - 8) < 1.6 || Math.hypot(x - 8, y - 12) < 1.6, line = (x === 7 || x === 8 || y === 7 || y === 8) && !knob;
+    p(x, y, line ? 0x3b2414 : [0x4aa8ff, 0xffd23f, 0x7ad35a, 0xff8fc4][knob ? (q + 1) % 4 : q], line ? 0 : (rnd() - .5) * .08);
+  }));
+  T(122, p => each((x, y) => {
+    if (y >= 14) { p(x, y, 0x8b5a2b, (rnd() - .5) * .2); return; }
+    const body = Math.hypot((x - 7) * 0.8, y - 9) < 3.4, neck = x >= 9 && x <= 11 && y >= 3 && y <= 8, head = Math.hypot(x - 11.5, y - 3) < 1.8, tail = y >= 9 && y <= 10 && x >= 1 && x <= 4, leg = (x === 5 || x === 8) && y >= 11 && y <= 13, eye = x === 12 && y === 2, sp = y === 5 && (x === 3 || x === 5 || x === 7);
+    p(x, y, eye ? 0x1a1008 : body || neck || head || tail || leg ? 0x5cc46a : sp ? 0xffd23f : 0xbfe6ff, body || neck || head ? (rnd() - .5) * .1 : 0);
+  }));
+  T(123, p => each((x, y) => {
+    const a = Math.hypot(x - 7.5, y - 8.5) < 5.2, hi = Math.hypot(x - 5.5, y - 6.5) < 1.3, st = x >= 7 && x <= 8 && y >= 1 && y <= 4, lf = Math.hypot(x - 10.5, y - 3) < 1.8 && y < 4.5;
+    p(x, y, hi ? 0xffd0d0 : a ? 0xe8322a : st ? 0x6a4424 : lf ? 0x4ab03a : 0x7ad35a, a ? (rnd() - .5) * .1 : lf || st ? 0 : (rnd() - .5) * .2);
+  }));
+  T(124, p => each((x, y) => {
+    if (y >= 14) { p(x, y, 0x5fb83f, (rnd() - .5) * .2); return; }
+    const bask = y >= 8 && y <= 13 && x >= 2 && x <= 13, weave = bask && ((x + y) % 3 === 0), handle = Math.abs(Math.hypot(x - 7.5, y - 8) - 5) < 0.7 && y < 8, ap = [[5, 6.5], [8.5, 6], [11, 7]].some(([a, b]) => Math.hypot(x - a, y - b) < 1.7);
+    p(x, y, ap ? 0xe8322a : weave ? 0x9a6a3c : bask ? 0xc8925a : handle ? 0x9a6a3c : 0xbfe6ff, bask && !weave ? (rnd() - .5) * .1 : 0);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

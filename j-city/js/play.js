@@ -261,6 +261,30 @@ window.G = window.G || {};
       }
     },
     {
+      // 🦕 그림 맞추기 (J12/22-1): 풀밭 + 나무 마루 틀 자리. 조각·틀·흐릿한 그림은 jigsaw.js 가 그려요
+      k: 'jig', e: '🦕', n: '그림 맞추기', s: '바닥 그림 조각을 들어서 틀에 착! 다 맞추면 그림이 살아나요', b: B.JIG, make() {
+        const L = [];
+        for (let f = 0; f <= 16; f++) for (let r = -8; r <= 8; r++) {
+          const edge = f === 16 || r === -8 || r === 8, frame = f >= 8 && f <= 15 && Math.abs(r) <= 5;
+          L.push([f, 0, r, edge ? B.COBBLE : frame ? B.PLANK : B.GRASS]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 7, B.JIG]); return L;
+      }
+    },
+    {
+      // 🍎 사과나무 마당 (J12/22-2): 풀밭 + 나무 밑동 흙. 사과나무·사과·바구니·파이 상은 apple.js 가 그려요
+      k: 'apple', e: '🍎', n: '사과나무 마당', s: '나무를 흔들면 사과가 우수수! 바구니로 받아 파이 만들기', b: B.APL, make() {
+        const L = [];
+        for (let f = 0; f <= 14; f++) for (let r = -7; r <= 7; r++) {
+          const edge = f === 14 || r === -7 || r === 7, dirt = Math.hypot(f - 8, Math.abs(r) - 3.8) <= 1.2;
+          L.push([f, 0, r, edge ? B.COBBLE : dirt ? B.DIRT : B.GRASS]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 6, B.APL]); return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -345,7 +369,7 @@ window.G = window.G || {};
     const [fx, fz] = facing();
     return { x: t.x + t.n[0], y: t.y + t.n[1], z: t.z + t.n[2], fx, fz };
   }
-  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE]); // 값에 마당 방향 4가지가 들어가는 시작 블록
+  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE, B.JIG, B.APL]); // 값에 마당 방향 4가지가 들어가는 시작 블록
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
     for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, DIR4.has(b) ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
@@ -445,7 +469,9 @@ window.G = window.G || {};
     if (was.k === 'frog') G.toastOnce('froghelp', '🐸 오른쪽 시작 블록을 바라보고 [🐸 개구리 연못]! 연잎 두 개를 밟아 합이 10!', 60);
     if (was.k === 'relay') G.toastOnce('relayhelp', '🏃 오른쪽 시작 블록을 바라보고 [🏃 이어달리기]! 바통을 들고 트랙을 달려요', 60);
     if (was.k === 'mole') G.toastOnce('molehelp', '🔨 오른쪽 시작 블록을 바라보고 [🔨 두더지 밭]! 두더지가 쏙 나오면 뿅!', 60);
-    if (was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'jig') G.toastOnce('jighelp', '🦕 오른쪽 시작 블록을 바라보고 [🦕 그림 맞추기]! 조각을 들어 틀에 착!', 60);
+    if (was.k === 'apple') G.toastOnce('aplhelp', '🍎 오른쪽 시작 블록을 바라보고 [🍎 사과나무]! 나무를 흔들어 사과를 받아요', 60);
+    if (was.k === 'jig' || was.k === 'apple' || was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };
