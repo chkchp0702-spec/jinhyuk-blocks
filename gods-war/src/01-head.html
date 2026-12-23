@@ -978,6 +978,30 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 .lbl .plv.t5{color:#2a1440;text-shadow:0 1px 0 rgba(255,255,255,.6);background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),linear-gradient(90deg,#ff6a8a,#ffcf4a,#6aff9a,#5fd0ff,#c08aff);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 1px 0 rgba(255,255,255,.6),0 0 12px rgba(255,120,220,.7)}
 .lbl .pwg{display:inline-block;width:9px;height:9px;margin-left:5px;vertical-align:1px;transform:rotate(45deg);border-radius:2px;background:linear-gradient(135deg,#fff 0%,var(--wc) 38%,var(--wc) 62%,rgba(0,0,0,.35) 100%);box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.35)}
 .lbl .pwg.g2{box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.4),0 0 7px var(--wc)} .lbl .pwg.g3{width:10px;height:10px;box-shadow:0 0 0 1.5px #1a0d2e,inset 0 0 0 1px rgba(255,255,255,.5),0 0 9px var(--wc),0 0 3px #fff}
+/* v296 잠긴 기술: 쇠사슬 + 금속 자물쇠, 풀릴 때 자물쇠가 열리며 금빛 고리 */
+.act.skl.lock{filter:none;background:radial-gradient(circle at 35% 30%,#8a8794,#3a3842 72%)!important}
+.act.skl.lock>*:not(.sklk):not(.skunl){filter:grayscale(1) brightness(.62)}
+.sklk{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:5;font-style:normal}
+.sklk::before{content:"";position:absolute;inset:2px;border-radius:50%;opacity:.78;
+ background:repeating-linear-gradient(-45deg,#e4e6ee 0 2px,#9a9caa 2px 4px,#4a4b55 4px 5px,#20212a 5px 6px,#b8bac6 6px 8px,#6a6c78 8px 10px);
+ -webkit-mask:linear-gradient(45deg,transparent 43%,#000 45%,#000 55%,transparent 57%);mask:linear-gradient(45deg,transparent 43%,#000 45%,#000 55%,transparent 57%);
+ filter:drop-shadow(0 1px 1px rgba(0,0,0,.8));transition:opacity .35s,transform .35s}
+.sklk em{position:absolute;right:1px;top:-9px;width:9px;height:9px;border:3px solid #d9dce6;border-bottom:none;border-radius:7px 7px 0 0;box-shadow:inset 0 1px 0 #6a6c78,0 -1px 0 #3a3b44;transform-origin:2px 100%;transition:transform .22s cubic-bezier(.3,1.8,.5,1)}
+.sklk b{position:absolute;right:-3px;top:-1px;width:19px;height:15px;border-radius:4px;border:1px solid #3a2208;
+ background:radial-gradient(circle at 50% 40%,#2a1604 0 2px,transparent 2.5px),linear-gradient(#2a1604,#2a1604) 50% 70%/2px 5px no-repeat,linear-gradient(170deg,#fff3b8,#f0c050 35%,#b87a20 70%,#6a400c);
+ box-shadow:0 2px 3px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 2px rgba(80,40,0,.5)}
+.sklk em,.sklk b{display:block}
+@media (max-height:640px){ .sklk b{width:16px;height:13px;right:-4px} .sklk em{width:8px;height:8px;top:-8px;right:0;border-width:2.5px} }
+.sklk.open em{transform:translateY(-3px) rotate(-38deg)}
+.sklk.open{animation:skLkOff 1.1s .28s ease-in forwards}
+.sklk.open::before{opacity:0;transform:scale(1.25) rotate(20deg)}
+@keyframes skLkOff{0%{transform:none;opacity:1}25%{transform:translate(4px,-6px) rotate(14deg) scale(1.15)}100%{transform:translate(14px,-34px) rotate(40deg) scale(.7);opacity:0}}
+.act.skl.unlk{animation:skUnF 1s ease-out}
+@keyframes skUnF{0%{filter:brightness(2.2) saturate(1.4)}100%{filter:none}}
+.skunl{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;z-index:6;border:3px solid #ffe27a;box-shadow:0 0 12px 3px rgba(255,210,90,.9),inset 0 0 10px rgba(255,240,170,.9);animation:skUnR .9s .15s ease-out both}
+.skunl::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:repeating-conic-gradient(rgba(255,236,150,.95) 0 6deg,transparent 6deg 30deg);-webkit-mask:radial-gradient(circle,transparent 38%,#000 46%,transparent 70%);mask:radial-gradient(circle,transparent 38%,#000 46%,transparent 70%);animation:skUnS .9s .15s ease-out both}
+@keyframes skUnR{0%{transform:scale(.7);opacity:0}20%{opacity:1}100%{transform:scale(1.75);opacity:0}}
+@keyframes skUnS{0%{transform:scale(.6) rotate(0);opacity:0}25%{opacity:1}100%{transform:scale(1.3) rotate(50deg);opacity:0}}
 </style>
 </head>
 <body>
