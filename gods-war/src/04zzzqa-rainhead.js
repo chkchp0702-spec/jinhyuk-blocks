@@ -45,6 +45,6 @@ const RAINHEAD=(()=>{ let HEADUP=2.36, im=null, N=0, i0=0, accP=0, accM=0, wasOn
       im.setColorAt(k,C.copy(col).multiplyScalar(.6+.4*d.op*(1-q*q))); }
     im.material.opacity=.92; im.visible=live; if(live||wasOn){ im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; } wasOn=live; }
   XTICK.push(tick);
-  return {tick,burst,get n(){ return N; },get im(){ return im; },get D(){ return D; },set up(v){ HEADUP=v; }};
+  return {tick,burst,top,get n(){ return N; },get im(){ return im; },get D(){ return D; },set up(v){ HEADUP=v; }};
 })();
 </script>
