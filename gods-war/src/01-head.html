@@ -845,6 +845,30 @@ body.eco .mbtn.newdot,body.eco .mbtn.newdot::before{animation:none!important}
 @keyframes sknIn{0%{opacity:0;transform:translate(-50%,-50%) scaleX(.25)}14%{opacity:1;transform:translate(-50%,-50%) scaleX(1.06)}24%{transform:translate(-50%,-50%) scaleX(1)}78%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,calc(-50% - 10px))}}
 @keyframes sknSh{to{left:110%}}
 @media (orientation:portrait){#skname{top:58%}}
+/* v294 기술 버튼 꾹 → 게임다운 기술 설명 창 */
+#sktip{position:fixed;z-index:8;pointer-events:none;min-width:168px;padding:8px 10px 8px;border-radius:12px;color:#fff;opacity:0;transform:translateX(8px) scale(.96);transform-origin:right center;transition:opacity .14s,transform .14s;--sc:#ffd34a;--tc:#d9dde6;--ay:50%;
+ background:linear-gradient(160deg,rgba(52,36,86,.96),rgba(22,14,40,.96) 60%),#1b1030;border:2px solid var(--tc);
+ box-shadow:0 0 0 2px rgba(10,6,20,.9),0 0 0 3px rgba(255,236,190,.35),0 6px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 18px color-mix(in srgb,var(--tc) 22%,transparent)}
+#sktip.on{opacity:1;transform:none}
+#sktip::after{content:"";position:absolute;right:-9px;top:var(--ay);margin-top:-8px;border:8px solid transparent;border-left-color:var(--tc);border-right:0}
+#sktip::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--tc),#fff8d8,var(--tc),transparent);border-radius:2px}
+#sktip .hd{display:flex;align-items:center;gap:8px}
+#sktip .ic{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;background:radial-gradient(circle at 35% 30%,#fff6,transparent 55%),radial-gradient(circle,color-mix(in srgb,var(--sc) 85%,#fff),color-mix(in srgb,var(--sc) 70%,#000));border:2px solid var(--tc);box-shadow:0 0 8px var(--sc),inset 0 -3px 5px rgba(0,0,0,.3)}
+#sktip .nm{min-width:0}
+#sktip b{display:block;font-weight:400;font-size:16px;line-height:1.15;color:#fff;text-shadow:0 0 8px var(--sc),0 1px 0 #000;word-break:keep-all}
+#sktip .tg{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+#sktip em{font-style:normal;font-size:10.5px;line-height:1;padding:2px 6px 3px;border-radius:999px}
+#sktip .tr{color:#1b1030;background:linear-gradient(#fff,var(--tc));box-shadow:0 0 6px color-mix(in srgb,var(--tc) 60%,transparent)}
+#sktip .ty{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)}
+#sktip.ult .ty{color:#1b1030;background:linear-gradient(#fff3b0,#ffc43a);border-color:#ffe48a}
+#sktip .ds{margin:6px 0 5px;font-size:12px;line-height:1.35;color:#efe6ff;word-break:keep-all}
+#sktip .st{display:flex;gap:4px;flex-wrap:wrap}
+#sktip .st span{font-size:11px;line-height:1;padding:3px 6px;border-radius:6px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.14);color:#fff3cf}
+#sktip .rd{margin-top:6px;padding-top:5px;border-top:1px dashed rgba(255,255,255,.2);font-size:12px;line-height:1.1}
+#sktip .rd.ok{color:#8dffb0;text-shadow:0 0 6px rgba(80,255,140,.5)} #sktip .rd.cd{color:#ffd98a} #sktip .rd.lk{color:#ff9e9e}
+#sktip.pop .ic{animation:sktPop .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes sktPop{0%{transform:scale(.5) rotate(-12deg)}100%{transform:none}}
+@media (max-height:420px){#sktip{padding:6px 9px}#sktip .ic{width:32px;height:32px;font-size:19px}#sktip b{font-size:14.5px}#sktip .ds{font-size:11.5px;margin:4px 0}}
 @media (prefers-reduced-motion: reduce){#skname.on{animation:sknFade .85s forwards}#skname.on .sh{animation:none}@keyframes sknFade{0%,80%{opacity:1}100%{opacity:0}}}
 /* v142 보스 마무리 영화 띠 */
 #kcBars{position:fixed;inset:0;z-index:29;pointer-events:none}

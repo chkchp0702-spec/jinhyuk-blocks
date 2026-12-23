@@ -845,6 +845,30 @@ body.eco .mbtn.newdot,body.eco .mbtn.newdot::before{animation:none!important}
 @keyframes sknIn{0%{opacity:0;transform:translate(-50%,-50%) scaleX(.25)}14%{opacity:1;transform:translate(-50%,-50%) scaleX(1.06)}24%{transform:translate(-50%,-50%) scaleX(1)}78%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,calc(-50% - 10px))}}
 @keyframes sknSh{to{left:110%}}
 @media (orientation:portrait){#skname{top:58%}}
+/* v294 기술 버튼 꾹 → 게임다운 기술 설명 창 */
+#sktip{position:fixed;z-index:8;pointer-events:none;min-width:168px;padding:8px 10px 8px;border-radius:12px;color:#fff;opacity:0;transform:translateX(8px) scale(.96);transform-origin:right center;transition:opacity .14s,transform .14s;--sc:#ffd34a;--tc:#d9dde6;--ay:50%;
+ background:linear-gradient(160deg,rgba(52,36,86,.96),rgba(22,14,40,.96) 60%),#1b1030;border:2px solid var(--tc);
+ box-shadow:0 0 0 2px rgba(10,6,20,.9),0 0 0 3px rgba(255,236,190,.35),0 6px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 18px color-mix(in srgb,var(--tc) 22%,transparent)}
+#sktip.on{opacity:1;transform:none}
+#sktip::after{content:"";position:absolute;right:-9px;top:var(--ay);margin-top:-8px;border:8px solid transparent;border-left-color:var(--tc);border-right:0}
+#sktip::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--tc),#fff8d8,var(--tc),transparent);border-radius:2px}
+#sktip .hd{display:flex;align-items:center;gap:8px}
+#sktip .ic{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;background:radial-gradient(circle at 35% 30%,#fff6,transparent 55%),radial-gradient(circle,color-mix(in srgb,var(--sc) 85%,#fff),color-mix(in srgb,var(--sc) 70%,#000));border:2px solid var(--tc);box-shadow:0 0 8px var(--sc),inset 0 -3px 5px rgba(0,0,0,.3)}
+#sktip .nm{min-width:0}
+#sktip b{display:block;font-weight:400;font-size:16px;line-height:1.15;color:#fff;text-shadow:0 0 8px var(--sc),0 1px 0 #000;word-break:keep-all}
+#sktip .tg{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+#sktip em{font-style:normal;font-size:10.5px;line-height:1;padding:2px 6px 3px;border-radius:999px}
+#sktip .tr{color:#1b1030;background:linear-gradient(#fff,var(--tc));box-shadow:0 0 6px color-mix(in srgb,var(--tc) 60%,transparent)}
+#sktip .ty{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)}
+#sktip.ult .ty{color:#1b1030;background:linear-gradient(#fff3b0,#ffc43a);border-color:#ffe48a}
+#sktip .ds{margin:6px 0 5px;font-size:12px;line-height:1.35;color:#efe6ff;word-break:keep-all}
+#sktip .st{display:flex;gap:4px;flex-wrap:wrap}
+#sktip .st span{font-size:11px;line-height:1;padding:3px 6px;border-radius:6px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.14);color:#fff3cf}
+#sktip .rd{margin-top:6px;padding-top:5px;border-top:1px dashed rgba(255,255,255,.2);font-size:12px;line-height:1.1}
+#sktip .rd.ok{color:#8dffb0;text-shadow:0 0 6px rgba(80,255,140,.5)} #sktip .rd.cd{color:#ffd98a} #sktip .rd.lk{color:#ff9e9e}
+#sktip.pop .ic{animation:sktPop .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes sktPop{0%{transform:scale(.5) rotate(-12deg)}100%{transform:none}}
+@media (max-height:420px){#sktip{padding:6px 9px}#sktip .ic{width:32px;height:32px;font-size:19px}#sktip b{font-size:14.5px}#sktip .ds{font-size:11.5px;margin:4px 0}}
 @media (prefers-reduced-motion: reduce){#skname.on{animation:sknFade .85s forwards}#skname.on .sh{animation:none}@keyframes sknFade{0%,80%{opacity:1}100%{opacity:0}}}
 /* v142 보스 마무리 영화 띠 */
 #kcBars{position:fixed;inset:0;z-index:29;pointer-events:none}
@@ -1011,7 +1035,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v293";
+const VER="v294";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -16578,7 +16602,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="8d9a0175";
+(function(){ var CUR="5affa5b7";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
@@ -16836,6 +16860,50 @@ const SKRANGE=(()=>{ let mesh=null, on=-1, hold=-1, holdT=0, a=0, t=0, ready=0, 
     const gy=(P.gy!=null?P.gy:hAt(P.x,P.z)); mesh.position.set(P.x,gy+.12,P.z); mesh.rotation.y=rot+Math.PI; mesh.visible=true; tickTg(dt,rot,want); }
   XTICK.push(tick);
   return {tick,down,up,get mesh(){ return mesh; },get U(){ return U; },get tg(){ return tg; }};
+})();
+</script>
+<script>
+/* ================= v294 그래픽: 기술 버튼 꾹 누르면 게임다운 기술 설명 창 =================
+   기술 버튼을 0.28초 넘게 누르고 있으면(바닥 범위 v164 와 같은 때) 버튼들 왼쪽에 설명 창이 스르르 나타남:
+   기술 색 아이콘 칸 + 이름 + 등급(배울 수 있는 계급 순서) 색 테두리·딱지 + 종류 + 설명 + 쿨타임·위력·범위 작은 칸 +
+   「✅ 준비됨 / ⏳ n초 / 🔒 ○○부터」. 손 떼면 사라짐. 기술은 누르는 순간 그대로 나감(sklPress 그대로).
+   DOM 하나를 다시 쓰고, 위치는 나타날 때 한 번만 잼. 무한 애니메이션·그리기 호출 0. 모습만. */
+const SKTIP=(()=>{ let el=null, hold=-1, holdT=0, shown=-1, acc=0, lastSt="";
+  const TIER=[["#d9dde6","보통"],["#5fe08a","고급"],["#4fb0ff","희귀"],["#c07bff","영웅"],["#ff9d3c","전설"],["#ffd34a","신화"],["#ff6fae","신성"]];
+  const TYPE={aoe:"둘레 공격",bolt:"번개 공격",dash:"돌진",heal:"회복",line:"앞으로 베기",orbit:"몸 둘레 회전",rage:"힘 올리기",freeze:"얼리기",meteor:"하늘에서 떨어짐",multi:"여러 개 던지기",pull:"끌어당기기",shield:"보호막",summon:"소환",team:"친구와 함께",ult:"궁극기"};
+  function hex(c){ return "#"+(c>>>0&0xffffff).toString(16).padStart(6,"0"); }
+  function mk(){ el=document.createElement("div"); el.id="sktip"; el.innerHTML='<div class="hd"><i class="ic"></i><div class="nm"><b></b><span class="tg"><em class="tr"></em><em class="ty"></em></span></div></div><p class="ds"></p><div class="st"></div><div class="rd"></div>'; document.body.appendChild(el); }
+  function skillOf(i){ try{ const si=skSlot(i); return {si,S:RM().skills[si]}; }catch(e){ return null; } }
+  function state(k){ const S=k.S; if(G.rank<S.rank){ let r=""; try{ r=RM().ranks[S.rank]; }catch(e){} return ["lk","🔒 "+r+"부터 배울 수 있어요"]; }
+    const left=P.sklCd[k.si]||0; return left>0?["cd","⏳ "+Math.ceil(left)+"초 뒤에 다시"]:["ok","✅ 지금 쓸 수 있어요"]; }
+  function show(i){ const k=skillOf(i); if(!k||!k.S) return; if(!el) mk(); const S=k.S;
+    let col=S.color!=null?hex(S.color):"#ffd34a"; if(/^#f{5,6}/i.test(col)){ try{ col=RM().c1||col; }catch(e){} }
+    const t=TIER[Math.max(0,Math.min(TIER.length-1,S.rank|0))];
+    el.style.setProperty("--sc",col); el.style.setProperty("--tc",t[0]);
+    el.classList.toggle("ult",S.type==="ult");
+    el.querySelector(".ic").textContent=(typeof SKICON!=="undefined"&&SKICON.icon)?SKICON.icon(S):(typeof skIcon==="function"?skIcon(S):"✨");
+    el.querySelector("b").textContent=S.n;
+    el.querySelector(".tr").textContent=t[1]; el.querySelector(".ty").textContent=TYPE[S.type]||"기술";
+    el.querySelector(".ds").textContent=S.desc||"";
+    const st=['<span>⏱ '+S.cd+'초</span>']; if(S.mult) st.push('<span>💥 ×'+(+S.mult).toFixed(1)+'</span>'); if(S.r) st.push('<span>📏 '+S.r+'m</span>'); if(S.cnt) st.push('<span>🎯 '+S.cnt+'개</span>');
+    el.querySelector(".st").innerHTML=st.join("");
+    lastSt=""; upd(k);
+    try{ const b=$("bSkill"+i), a=document.querySelector(".acts"); const br=b.getBoundingClientRect(), ar=a.getBoundingClientRect(); const W=innerWidth, H=innerHeight;
+      const right=Math.max(8,W-ar.left+10); el.style.right=right+"px";
+      const maxW=Math.max(160,Math.min(250,W-right-12)); el.style.maxWidth=maxW+"px";
+      el.style.top="0px"; el.style.visibility="hidden"; el.classList.add("on"); const h=el.offsetHeight; el.style.visibility="";
+      el.style.top=Math.max(6,Math.min(H-h-6,br.top+br.height/2-h/2))+"px"; el.style.setProperty("--ay",Math.max(14,Math.min(h-14,br.top+br.height/2-parseFloat(el.style.top)))+"px");
+    }catch(e){ el.classList.add("on"); }
+    el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); shown=i; }
+  function upd(k){ const s=state(k); if(s[1]===lastSt) return; lastSt=s[1]; const r=el.querySelector(".rd"); r.className="rd "+s[0]; r.textContent=s[1]; }
+  function hide(){ if(el) el.classList.remove("on","pop"); shown=-1; }
+  [0,1,2,3,4,5].forEach(i=>{ const b=$("bSkill"+i); if(!b) return; b.addEventListener("pointerdown",()=>{ hold=i; holdT=0; }); ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>{ if(hold===i) hold=-1; })); });
+  function tick(dt){ if(typeof P==="undefined") return; if(hold>=0) holdT+=dt;
+    const want=hold>=0&&holdT>.28&&!P.dead&&!layerOpen;
+    if(want&&shown!==hold) show(hold); else if(!want&&shown>=0) hide();
+    if(shown>=0){ acc+=dt; if(acc>.1){ acc=0; const k=skillOf(shown); if(k&&k.S) upd(k); } } }
+  XTICK.push(tick);
+  return {tick,show,hide,press(i){ hold=i; holdT=1; },release(){ hold=-1; }};
 })();
 </script>
 <script>
