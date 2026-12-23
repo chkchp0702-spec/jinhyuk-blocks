@@ -304,6 +304,11 @@
 | 287 | 추운 곳(아스가르드·눈 날씨)에서 내 캐릭터·괴물 입에서 하얀 입김이 후— 퍼짐 | 04zzzzzz-breath.js BREATH · 04zzzqa-rainhead.js top | ✅ v297 |
 | 288 | 아스가르드 수도 집 지붕 끝 고드름(반짝임) | 04zzzzzza-icicle.js ICICLE · 건물 자리(PLACED) | ✅ v299 |
 | 289 | 승급하면 새 기술 칸까지 금빛 빛줄기가 날아가 자물쇠를 깸(v296 잇기) | 06p-sklock.js skBeam·skShatter · 01-head.html | ✅ v298 |
+| 290 | 낮에 고드름 끝에서 물방울이 똑 떨어져 눈밭에 작은 점(v299 잇기) | 04zzzzzza-icicle.js ICICLE list 끝점 | ⏳ |
+| 291 | 아스가르드 성·교회·탑 지붕 처마에도 고드름(높이 지도 방식 그대로) | 04zzzzzza-icicle.js build — kind castle·church | ⏳ |
+| 292 | 얼음 기술에 맞은 괴물 몸에 하얀 서리가 끼었다 녹음(모습만) | 03i-hitfeel.js hitTint · 04-game.js damageMob 기술 속성 | ⏳ |
+| 293 | 미궁 입구 문 안쪽에 천천히 도는 소용돌이 빛(셰이더 판 1장) | 04i-dungeon.js 입구 · 새 파일 | ⏳ |
+| 294 | 전쟁 시작하면 하늘에 우리·상대 진영 색 빛 띠가 잠깐 흐름 | 04ba-warfx.js · 03e-atmo.js | ⏳ |
 
 ## 기록
 ### 12/24 02시 v299 — 아스가르드 수도 집 지붕 끝 고드름(반짝임) (후보 288)
