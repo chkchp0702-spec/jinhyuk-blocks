@@ -1,5 +1,5 @@
 // J-City — 무지개 열기구 경주(토끼·곰·개구리가 탄 열기구 셋이 하늘에서 앞서거니 뒤서거니, 1등 머리 위엔 금빛 왕관 별 — 세 세계 낮)
-//          · 언덕 위 꼬마 천문대(별무늬 돔이 밤이면 쩍 열리고 망원경이 쑥 올라와 별빛 줄기, 옆에서 부엉이가 꼬마 망원경으로 하늘 구경 — 왕국·창조)
+//          · 언덕 위 꼬마 천문대(별무늬 돔이 밤이면 쩍 열리고 망원경이 쑥 올라와 별빛 줄기 — 끝에서 가끔 별똥별이 퐁, 옆에서 부엉이가 꼬마 망원경으로 하늘 구경 — 왕국·창조)
 //          · 전쟁 세상: 기사 말이 달리면 발굽 먼지 뭉게뭉게 · 기사 창에 편 색 깃발(war.js) · 성이 무너지면 풍선과 별이 우르르
 //            · 이긴 편 성 위 꼬마 대포 둘이 번갈아 펑! 사탕과 색종이를 뿜어요
 // 모두 블록이 아닌 장식이라 저장·함께하기·싸움 규칙과 상관없어요(내 화면에서만, 성 체력과 기사 위치를 보고 그리기만 해요).
@@ -89,10 +89,17 @@ window.G = window.G || {};
       const P = cg.attributes.position.array; for (let i = 0; i < P.length; i += 3) { const t = (P[i + 1] - 2) / 30; pos.push(P[i], P[i + 1], P[i + 2]); const b = (1 - t) * (1 - t); col.push(0.55 * b, 0.6 * b, 0.4 * b); at.push(0); }
       for (let i = 0; i < cg.index.count; i++) idx.push(cg.index.array[i]); cg.dispose();
       for (let k = 0; k < 16; k++) { const og = new THREE.OctahedronGeometry(0.22), Q = og.attributes.position.array, b0 = pos.length / 3; for (let i = 0; i < Q.length; i += 3) { pos.push(Q[i], Q[i + 1], Q[i + 2]); col.push(1, 0.95, 0.6); at.push(k + 1); } for (let i = 0; i < Q.length / 3; i++) idx.push(b0 + i); og.dispose(); }
+      // 🌠 별빛 줄기 끝에서 가끔 별똥별이 퐁 (12/23 (2)): 머리 별 + 꼬리 알갱이 12개, 셋이 번갈아
+      const SC = [[1, 0.95, 0.6], [0.7, 0.95, 1], [1, 0.7, 0.9]];
+      for (let s = 0; s < 3; s++) for (let j = 0; j <= 12; j++) { const og = new THREE.OctahedronGeometry(j ? 0.5 * (1 - j / 16) : 1.0), Q = og.attributes.position.array, b0 = pos.length / 3, c = SC[s], f = j ? 0.85 - j * 0.05 : 1.3;
+        for (let i = 0; i < Q.length; i += 3) { pos.push(Q[i], j ? Q[i + 1] : Q[i + 1] * 1.25, Q[i + 2]); col.push(c[0] * f, c[1] * f, c[2] * f); at.push(100 + s * 20 + j); } for (let i = 0; i < Q.length / 3; i++) idx.push(b0 + i); og.dispose(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(at, 1)); g.setIndex(idx);
       const mt = new THREE.ShaderMaterial({ uniforms: { uTime: K.uTime, uOp: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         vertexShader: `attribute vec3 color; attribute float aS; uniform float uTime; varying vec3 vC; void main(){ vec3 p = position; vC = color;
           if (aS > 0.5) { float t = fract(uTime * 0.12 + aS * 0.137); p *= (0.6 + fract(aS * 0.618)) * (1.0 - t * 0.6); p += vec3(sin(aS * 2.4 + t * 5.0) * (0.3 + t * 2.0), 2.5 + t * 26.0, cos(aS * 2.4 + t * 5.0) * (0.3 + t * 2.0)); vC *= 1.0 - t; }
+          if (aS > 99.5) { float q = aS - 100.0, id = floor(q / 20.0), j = q - id * 20.0, cy = uTime * 0.16 + id * 0.333, t = fract(cy) * 6.25 - j * 0.045, on = step(0.0, t) * step(t, 1.7);
+            float a = id * 2.1 + floor(cy) * 1.9; if (j < 0.5) { float r = uTime * 6.0, c = cos(r), s = sin(r); p.xz = vec2(p.x * c - p.z * s, p.x * s + p.z * c); }
+            p *= on * (1.0 + 0.3 * sin(uTime * 20.0)); p += vec3(cos(a) * t * 11.0, 16.0 + t * 8.0 - t * t * 4.0, sin(a) * t * 11.0); vC *= 1.0 - smoothstep(1.1, 1.7, t); }
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
         fragmentShader: `uniform float uOp; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * uOp, 1.0); }` });
       ray = new THREE.Mesh(g, mt); ray.frustumCulled = false; ray.visible = false; ray.renderOrder = 3; scene.add(ray); }
