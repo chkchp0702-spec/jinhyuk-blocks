@@ -1,7 +1,7 @@
 // 블록 왕국 — 픽셀 블록 무늬(텍스처 아틀라스) 직접 그리기
 window.G = window.G || {};
 (function (G) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; // 16칸 × 8줄 (12/16: 4줄 → 8줄로 늘림)
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 144; // 16칸 × 9줄 (12/16: 4줄 → 8줄, 12/23: 9줄)
   const g = cv.getContext('2d');
   let s = 1234;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -477,6 +477,22 @@ window.G = window.G || {};
   T(127, p => each((x, y) => {
     const fold = x % 4 === 0, tass = y >= 13 && (x % 4 === 2), top = y <= 1;
     p(x, y, top || tass ? 0xffd23f : 0xc0392b, top || tass ? 0 : fold ? -.28 : (rnd() - .5) * .08);
+  }));
+
+  // ===== 12/23: 🚂 무늬 기차(128 위) · ⚖ 흔들 저울(129 위) · 130 두 마당 옆면(하늘색 판 + 노란 테) — 9번째 줄 =====
+  T(128, p => each((x, y) => {
+    const body = x >= 2 && x <= 13 && y >= 5 && y <= 10, win = body && y >= 6 && y <= 8 && (x === 4 || x === 5 || x === 10 || x === 11), wheel = (Math.hypot(x - 4.5, y - 12) < 1.8) || (Math.hypot(x - 11.5, y - 12) < 1.8);
+    const chim = x >= 3 && x <= 5 && y >= 2 && y <= 4, puff = Math.hypot(x - 8, y - 1.5) < 1.6 || Math.hypot(x - 11, y - 2) < 1.3;
+    p(x, y, wheel ? 0x2a2a3a : win ? 0xbfe6ff : body ? 0xe2453c : chim ? 0x3b2414 : puff ? 0xffffff : 0x3b8fd6, body || wheel || win ? 0 : (rnd() - .5) * .12);
+  }));
+  T(129, p => each((x, y) => {
+    const post = x >= 7 && x <= 8 && y >= 4 && y <= 13, beam = y === 4 && x >= 2 && x <= 13, base = y >= 13 && x >= 4 && x <= 11;
+    const panL = y === 8 && x >= 1 && x <= 5, panR = y === 9 && x >= 10 && x <= 14, strL = (x === 2 || x === 4) && y > 4 && y < 8, strR = (x === 11 || x === 13) && y > 4 && y < 9;
+    p(x, y, post || beam || base ? 0x8b5a2b : panL || panR ? 0xffd23f : strL || strR ? 0x3b2414 : 0x8fd18a, post || beam || base || panL || panR ? 0 : (rnd() - .5) * .12);
+  }));
+  T(130, p => each((x, y) => {
+    const top = y <= 1 || y >= 14, dot = (x + y * 3) % 7 === 0 && !top;
+    p(x, y, top ? 0xffd23f : dot ? 0xffffff : 0x4aa8e8, top || dot ? 0 : (rnd() - .5) * .1);
   }));
 
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)

@@ -114,6 +114,12 @@
     ding(i, vol) { const f = (NOTE[i] || NOTE[0]) * 2, v = (vol ?? 1) * 0.12; tone(f, 0, 0.6, 'sine', v); tone(f * 2.76, 0, 0.25, 'sine', v * 0.4); tone(f * 5.4, 0, 0.1, 'sine', v * 0.2); },
     jingle() { [2, 2, 2, -1, 2, 2, 2, -1, 2, 4, 0, 1, 2].forEach((n, k) => { if (n < 0) return; const f = NOTE[n] * 2; tone(f, k * 0.24, 0.4, 'triangle', 0.13); tone(f * 2.76, k * 0.24, 0.18, 'sine', 0.04); }); },
     chime(n) { for (let k = 0; k < (n || 3); k++) { tone(523.25, k * 0.7, 1.2, 'sine', 0.2, 515); tone(1046.5, k * 0.7, 0.5, 'triangle', 0.06); } },
+    // 🚂 무늬 기차 칙칙 · 뿌웅 / ⚖ 저울 쿵 · 🌀 순간이동 문 뿅 / 🎉 집들이 빰빠밤 (12/23)
+    chug() { [0, 0.13].forEach(t => tone(2200, t, 0.07, 'triangle', 0.05, 900)); tone(110, 0, 0.12, 'sine', 0.12, 70); },
+    toot() { [[0, 0.32], [0.4, 0.55]].forEach(([t, d]) => { tone(587, t, d, 'square', 0.05); tone(740, t, d, 'square', 0.045); tone(880, t, d, 'triangle', 0.04); }); },
+    thud() { tone(90, 0, 0.35, 'sine', 0.36, 45); tone(180, 0, 0.1, 'triangle', 0.1, 90); },
+    warp() { tone(300, 0, 0.32, 'sine', 0.16, 1500); tone(1500, 0.18, 0.25, 'triangle', 0.08, 700); },
+    fanfare() { [[0, 0.16], [2, 0.16], [4, 0.16], [7, 0.5]].forEach(([n, d], i) => { const f = (NOTE[n % 7] || NOTE[0]) * (n >= 7 ? 4 : 2); tone(f, i * 0.17, d, 'square', 0.06); tone(f, i * 0.17, d, 'triangle', 0.12); }); },
     crackle() { const f = 1300 + Math.random() * 900; tone(f, 0, 0.03, 'square', 0.025, f * 0.6); },
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };

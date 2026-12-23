@@ -69,7 +69,7 @@
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
     G.Egg && G.Egg.init(w, m);
-    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock']) G[k] && G[k].init(w, m);
+    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock', 'Pattern', 'Scale', 'Housewarm']) G[k] && G[k].init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -513,7 +513,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyE') G.War.turtle(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyP') G.War.gate(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyE') G.War.turtle(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -766,10 +766,10 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic', 'Pattern', 'Scale']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
     if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); G.Detective && G.Detective.update(run ? dt : 0, { time, cityView }); G.Mail && G.Mail.update(run ? dt : 0, { time, cityView }); }
-    if (started && G.Xmas) { G.Xmas.update(run ? dt : 0, { time, cityView }); G.Clock && G.Clock.update(run ? dt : 0, { time, cityView }); }
+    if (started && G.Xmas) { G.Xmas.update(run ? dt : 0, { time, cityView }); G.Clock && G.Clock.update(run ? dt : 0, { time, cityView }); G.Housewarm && G.Housewarm.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Trick) G.Trick.update(run ? dt : 0, { time, cityView });
     if (started && G.Frisbee) G.Frisbee.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
@@ -949,6 +949,10 @@
       if (tb.textContent !== t) tb.textContent = t;
       tb.classList.toggle('wait', ti.left <= 0 || !ti.ok || st.coins < ti.cost);
     }
+    // 🌀 순간이동 문 (컴퓨터랑·연합군만)
+    const gi = WR.gateInfo ? WR.gateInfo() : { on: false }, gb = $('warGate');
+    gb.hidden = !gi.on;
+    if (gi.on) { if (gb.textContent !== gi.label) gb.textContent = gi.label; gb.classList.toggle('wait', !!gi.wait); }
     const sv = ti.on && !cityView && (ti.top || ti.near);
     sb.hidden = !sv;
     if (sv) { const t = ti.top ? (ti.shootCd > 0 ? '🏹 장전 중…' : '🏹 쏘기') : '🏹 탑에 올라가기'; if (sb.textContent !== t) sb.textContent = t; sb.classList.toggle('wait', ti.top && ti.shootCd > 0); }
@@ -970,6 +974,7 @@
   $('warFix').addEventListener('click', e => { e.stopPropagation(); WR.repair(); G.warHud(); });
   $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
   $('warTower').addEventListener('click', e => { e.stopPropagation(); WR.tower(); G.warHud(); });
+  $('warGate').addEventListener('click', e => { e.stopPropagation(); WR.gate(); G.warHud(); });
   for (const [id, f] of [['warRide', () => WR.ride()], ['warRideOff', () => WR.rideOff()]]) { $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => { e.stopPropagation(); f(); G.warHud(); }); }
   $('warMelon').addEventListener('pointerdown', e => e.stopPropagation());
   $('warMelon').addEventListener('click', e => { e.stopPropagation(); WR.melon(); G.warHud(); });

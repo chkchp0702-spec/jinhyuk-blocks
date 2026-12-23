@@ -333,7 +333,7 @@
     fences.slice().forEach(f => dropFence(f, false)); fenN = 0; fenCd = 0;
     towers.slice().forEach(t => dropTower(t, false)); towN = 0; towCd = 0;
     for (const k in flags) delete flags[k]; flagArm = false;
-    merging = []; gone = []; melonReset(); rideReset(); ttReset();
+    merging = []; gone = []; melonReset(); rideReset(); ttReset(); gateReset();
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
     if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
     G.warEnd && G.warEnd(null);
@@ -614,6 +614,128 @@
       if (!ttBlock(best)) hurt(best, 7 + 2 * S[t.w].lv.weapon, t.w);
     }
   }
+
+  // ---------- 🌀 우리 편 순간이동 문 (J12/23-3 · 컴퓨터랑·연합군) ----------
+  // [🌀 문] → 처음엔 우리 성 쪽에 🔵 파란 문(50원, 한 판 한 쌍), 한 번 더 누르면 바라보는 들판에 🟠 주황 문.
+  //   [돌격] 중인 우리 병사가 파란 문 가까이(6칸) 지나가면 문으로 쏙 들어가서 주황 문에서 뿅! 튀어나와요([후퇴] 땐 주황 → 파랑).
+  //   적 병사는 문에 부딪히면 통 튕겨요. 주황 문은 적 성 12칸 안·언덕 위엔 못 놓아요.
+  //   둘 다 놓은 뒤엔 [🌀 문 옮기기] — 내가 놓은 문만, 놓고 10초 뒤부터 (형제 문은 못 옮겨서 다툼이 없어요)
+  // 연합군: 형이 파란 문, 동생이 주황 문을 놓아 둘이 같이 쓰는 문! 방장이 계산하고 문 자리는 방장 신호(gt)로 맞춰요. 형제 대결엔 없어요
+  const GT = { cost: 50, near: 6, in: 1.3, lock: 10, ucd: 8, min: 10 };
+  let gates = [], gatePaid = {}, gid = 1 + Math.floor(Math.random() * 1e6);
+  const GCOL = [0x3f7bff, 0xff8a2a];
+  const gateOf = k => gates.find(g => g.k === k) || null;
+  function gateSpot(k) {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const x = Math.round((P.x + fx * 3) * 2) / 2, z = Math.max(4, Math.min(W.SZ - 5, Math.round((P.z + fz * 3) * 2) / 2));
+    const mc = castleC(me), ec = castleC(foe), dm = (x - mc.x) * dirOf(me), h = hillC();
+    let ok = dm > 6 && Math.hypot(x - ec.x, z - ec.z) > 12 && Math.hypot(x - h.x, z - h.z) > 5 && x > 2 && x < W.SX - 3;
+    if (k === 0) ok = ok && (x < W.SX / 2) === (me === 0); // 파란 문은 우리 쪽 들판
+    const other = gateOf(1 - k); if (ok && other && Math.hypot(other.x - x, other.z - z) < GT.min) ok = false;
+    return { x, z, ok };
+  }
+  function makeGate(id, k, x, z, w) {
+    const old = gateOf(k); if (old) dropGate(old, true);
+    const y = groundAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.PI / 2; // 고리가 들판 쪽(±x)을 봐요
+    const col = GCOL[k], ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.2, 10, 28), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.45 }));
+    ring.position.y = 1.45; g.add(ring);
+    const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.0, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    swirl.position.y = 1.45; g.add(swirl);
+    const dots = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 5, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+    dots.position.set(0, 1.45, 0.01); g.add(dots);
+    g.add(new THREE.Mesh(Y3.merge([[0.5, 0.3, 0.5, 0x6b6b70, -1.15, 0.15, 0], [0.5, 0.3, 0.5, 0x6b6b70, 1.15, 0.15, 0], [0.3, 0.3, 0.3, SIDE_COL[w] ?? col, 0, 2.85, 0]]), Y3.VC));
+    G.scene.add(g);
+    if (G.FX && G.FX.pop) G.FX.pop(x, y + 1.5, z, col, 22, 3);
+    G.Snd && G.Snd.warp && G.Snd.warp();
+    const o = { id, k, x, z, y, w, g, swirl, dots, ring, at: performance.now(), cd: 0, pulse: 0 };
+    gates.push(o); return o;
+  }
+  function dropGate(o, quiet) {
+    const i = gates.indexOf(o); if (i < 0) return;
+    gates.splice(i, 1); G.scene.remove(o.g);
+    o.g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
+    if (!quiet && G.Mon) G.Mon.puff(o.x, o.y + 1.4, o.z, GCOL[o.k], 10);
+  }
+  function gateReset() { gates.slice().forEach(o => dropGate(o, true)); gatePaid = {}; }
+  // 지금 누르면 무엇을 하나: 'blue' · 'orange' · 'move' · null(못 해요)
+  function gateNext(w) {
+    const b = gateOf(0), o = gateOf(1);
+    if (!b) return { k: 0, act: 'blue' };
+    if (!o) return { k: 1, act: 'orange' };
+    const mine = [o, b].find(g => g.w === w); if (!mine) return null;
+    return { k: mine.k, act: 'move', wait: Math.max(0, GT.lock - (performance.now() - mine.at) / 1000) };
+  }
+  Wr.gateInfo = () => {
+    if (pvp || !Wr.on || !S.length) return { on: false };
+    const n = gateNext(myW), paid = gatePaid[myW] || (coop && Object.keys(gatePaid).length);
+    if (!n) return { on: true, label: '🌀 형제 문', wait: true };
+    const sp = gateSpot(n.k), cost = paid ? 0 : GT.cost;
+    const label = n.act === 'blue' ? '🌀 파란 문' : n.act === 'orange' ? '🌀 주황 문' : n.wait > 0 ? '🌀 ' + Math.ceil(n.wait) + '초' : '🌀 문 옮기기';
+    return { on: true, label, wait: !sp.ok || (n.wait > 0) || S[myW].coins < cost };
+  };
+  // 연합군 방장: 문 놓기·옮기기 (w 지갑의 사람이 눌렀어요)
+  function gatePlace(w, k, x, z, act, from) {
+    if (ended) return false;
+    if (act === 'move') { const g = gateOf(k); if (!g || g.w !== w || performance.now() - g.at < GT.lock * 1000 - 300) return false; }
+    else if (gateOf(k)) return false;
+    const payer = coop ? 'all' : w;
+    if (!gatePaid[payer]) { if (S[w].coins < GT.cost) return false; S[w].coins -= GT.cost; gatePaid[payer] = 1; if (coop) gatePaid[w] = 1; }
+    makeGate(gid++, k, x, z, w);
+    if (from) G.toastOnce('gateby' + k, '🌀 ' + G.Net.name(from) + '가 ' + (k ? '🟠 주황' : '🔵 파란') + ' 문을 ' + (act === 'move' ? '옮겼어요!' : '놓았어요!'), 2);
+    return true;
+  }
+  Wr.gate = function () {
+    if (pvp || ended || !S.length) return;
+    const n = gateNext(myW);
+    if (!n) { G.toastOnce('gatefam', '🌀 두 문 다 ' + G.Net.name(G.Net.other(G.Net.me())) + '가 놓은 문이에요. 형제 문은 옮길 수 없어요', 2); return; }
+    if (n.wait > 0) { G.toastOnce('gatelock', '🌀 문을 놓은 지 얼마 안 됐어요. ' + Math.ceil(n.wait) + '초 뒤에 옮겨요', 1.5); return; }
+    const sp = gateSpot(n.k);
+    if (!sp.ok) { G.toastOnce('gatefar', n.k === 0 ? '🌀 파란 문은 우리 성 쪽 들판에 놓아요 (성 바로 앞·언덕은 안 돼요)' : '🌀 주황 문은 들판에 놓아요 (적 성 가까이·언덕 위·파란 문 바로 옆은 안 돼요)', 2); return; }
+    const paid = gatePaid[myW] || (coop && gatePaid.all);
+    if (!paid && S[myW].coins < GT.cost) { G.toastOnce('gatepoor', '🌀 돈이 ' + Math.ceil(GT.cost - S[myW].coins) + ' 모자라요', 1.5); return; }
+    if (coop && !host) { if (notReady(myW)) return; coopSend({ c: 'gate', k: n.k, x: sp.x, z: sp.z, a: n.act }); if (!paid) { S[myW].coins -= GT.cost; gatePaid[myW] = 1; } G.Snd && G.Snd.warp && G.Snd.warp(); }
+    else if (!gatePlace(myW, n.k, sp.x, sp.z, n.act)) return;
+    G.toast(n.act === 'blue' ? '🌀 뿅! 🔵 파란 문! 이제 들판 앞쪽을 보고 한 번 더 누르면 🟠 주황 문' + (coop ? ' (' + G.Net.name(G.Net.other(G.Net.me())) + '가 놓아도 돼요)' : '')
+      : n.act === 'orange' ? '🌀 뿅! 🟠 주황 문! 우리 병사가 파란 문에 쏙 들어가면 여기서 뿅 나와요' : '🌀 슝~ 문을 옮겼어요!');
+  };
+  // 병사(우리 편)가 문 가까이면 문 쪽으로 가고, 문에 닿으면 순간이동 — stepUnit 이 물어봐요
+  function gateSteer(u) {
+    if (gates.length < 2 || u.side !== me || u.gcd > 0 || u.T.big || u.king) return null;
+    const s = S[u.w], back = s.order === 'retreat', a = gateOf(back ? 1 : 0), b = gateOf(back ? 0 : 1);
+    if (s.order !== 'charge' && !back) return null; // 돌격할 땐 앞으로, 후퇴할 땐 뒤로만 (전진·언덕·깃발은 그 자리를 지켜요)
+    const gain = (b.x - a.x) * dirOf(me) * (back ? -1 : 1);
+    if (gain < 4) return null; // 문으로 가면 오히려 멀어지면 그냥 걸어요
+    const d = Math.hypot(a.x - u.x, a.z - u.z), ahead = (a.x - u.x) * dirOf(me) * (back ? -1 : 1);
+    if (d > GT.near || ahead < -1.5) return null;
+    if (d < GT.in) { gateJump(u, a, b); return 'jump'; }
+    return a;
+  }
+  function gateJump(u, a, b) {
+    const dx = dirOf(me) * (a.k === 0 ? 1 : -1);
+    u.x = b.x + dx * 1.4 + (Math.random() - 0.5) * 0.8; u.z = b.z + (Math.random() - 0.5) * 1.2; u.y = groundAt(u.x, u.z); u.gcd = GT.ucd; u.hop = 0;
+    a.pulse = b.pulse = 0.5;
+    if (G.FX && G.FX.pop) { G.FX.pop(a.x, a.y + 1.4, a.z, GCOL[a.k], 8, 1.5); G.FX.pop(u.x, u.y + 1.2, u.z, GCOL[b.k], 10, 1.8); }
+    if (Math.hypot(P.x - u.x, P.z - u.z) < 40 && (!a.snd || performance.now() - a.snd > 600)) { a.snd = performance.now(); G.Snd && G.Snd.warp && G.Snd.warp(); }
+  }
+  // 적 병사는 문에 부딪히면 통!
+  function gateBump(u) {
+    if (!gates.length || u.side === me || u.kb || u.stun > 0) return false;
+    for (const g of gates) {
+      const dx = u.x - g.x, dz = u.z - g.z, d = Math.hypot(dx, dz);
+      if (d < 1.2) { const k = d || 1, p = 2.4 / 0.5; u.kb = { x: dx / k * p, z: dz / k * p, t: 0.5, T: 0.5, sit: 0.15 }; g.pulse = 0.4; if (G.FX && G.FX.pop) G.FX.pop(g.x, g.y + 1.2, g.z, 0xffffff, 6, 1.2); return true; }
+    }
+    return false;
+  }
+  function gateTick(dt, time) {
+    for (const u of units) if (u.gcd > 0) u.gcd -= dt;
+    for (const g of gates) {
+      g.swirl.rotation.z = time * 2.5; g.dots.rotation.z = -time * 4;
+      g.pulse = Math.max(0, g.pulse - dt);
+      const s = 1 + g.pulse * 0.4 + Math.sin(time * 3 + g.k) * 0.03; g.ring.scale.set(s, s, 1); g.swirl.material.opacity = 0.45 + g.pulse;
+    }
+  }
+  Wr.gates = () => gates.map(g => ({ k: g.k, x: g.x, z: g.z, w: g.w }));
+  const Y3 = { VC: new THREE.MeshLambertMaterial({ vertexColors: true }), merge: list => (G.Yard ? G.Yard.merge(list) : new THREE.BoxGeometry(0.1, 0.1, 0.1)) };
 
   // ---------- ✨ 병사 합체! 왕검병 (J12/18-3 · 컴퓨터랑·연합군) ----------
   // 내 검병이 5명 모이면 [✨ 합체]가 나타나요 → 가장 가까이 모인 5명이 뱅글뱅글 돌다 펑! 커다란 왕검병 1명
@@ -1173,6 +1295,7 @@
     if (u.tt > 0 && u.tg) { ttStep(u, dt); return; } // 🐢 방패 거북이 안에서는 같이 엉금엉금
     if (u.rd && performance.now() - u.rd.at > 1500) u.rd = null;
     if (u.rd) { driveGolem(u, dt); return; }
+    if (gates.length && gateBump(u)) return; // 🌀 적은 문에 통!
     // 가장 가까운 적
     let tgt = null, td = Math.max(u.T.rng + 6, 9);
     for (const v of units) { if (v.side === u.side) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
@@ -1202,6 +1325,7 @@
       const lineX = s.order === 'advance' ? W.SX / 2 - dir * 14 : castleC(u.side).x + dir * 10;
       if (Math.abs(lineX - u.x) < 1.2) stop = true; else { gx = lineX; gz = u.z; }
     }
+    if (!stop) { const gs = gates.length > 1 && !tgt && !tw ? gateSteer(u) : null; if (gs === 'jump') return; if (gs) { gx = gs.x; gz = gs.z; stop = false; } } // 🌀 우리 편 순간이동 문
     if (!stop) {
       let dx = gx - u.x, dz = gz - u.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       // 같은 편끼리 겹치지 않게
@@ -1284,7 +1408,7 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
-    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; melonReset(); }
+    if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; melonReset(); gateReset(); }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
     const seen = new Set();
@@ -1298,6 +1422,7 @@
       u.stun = st === 1 ? 1 : 0; u.fall = st === 2; u.tt = tt ? 1 : 0;
       if (u.bn !== undefined && (bn | 0) > u.bn) ttBounce(u); u.bn = bn | 0;
       if ((sn | 0) > (u.sn || 0)) { if (u.sn !== undefined) stompFx(u); } u.sn = Math.max(u.sn || 0, sn | 0);
+      if (gates.length > 1 && Math.hypot(x - u.x, z - u.z) > 6) { if (G.FX && G.FX.pop) { G.FX.pop(u.x, u.y + 1.2, u.z, GCOL[0], 6, 1.2); G.FX.pop(x, groundAt(x, z) + 1.2, z, GCOL[1], 8, 1.5); } u.x = x; u.z = z; u.y = groundAt(x, z); } // 🌀 문으로 뿅 → 미끄러지지 않고 바로
       u.remote = true; u.tx = x; u.tz = z; u.hp = hp; u.maxhp = mx; if (sw) u.swing = 0.25;
     }
     const mgd = new Set(Array.isArray(d.mg) ? d.mg : []); // 합쳐진 병사는 쓰러지지 않고 쏙 사라져요
@@ -1326,6 +1451,17 @@
         t.hp = hp;
       }
       for (const t of towers.slice()) if (!ts.has(t.id)) dropTower(t, t.hp < TOW.hp * 0.3);
+    }
+    // 🌀 순간이동 문: 방장이 보낸 그대로
+    if (Array.isArray(d.gt)) {
+      const gs = new Set();
+      for (const [id, k, x, z, w] of d.gt) {
+        if (!Number.isFinite(+x) || !Number.isFinite(+z) || (k !== 0 && k !== 1)) continue;
+        gs.add(id); const g = gates.find(v => v.id === id);
+        if (!g) { makeGate(id, k, +x, +z, S[w] ? w : 0); if (w !== myW) G.toastOnce('gateby' + k, '🌀 ' + G.Net.name(G.Net.other(G.Net.me())) + '가 ' + (k ? '🟠 주황' : '🔵 파란') + ' 문을 놓았어요!', 2); }
+      }
+      for (const g of gates.slice()) if (!gs.has(g.id)) dropGate(g, true);
+      gatePaid = {}; for (const g of gates) { gatePaid.all = 1; gatePaid[g.w] = 1; }
     }
     // 🪂 보급 상자: 방장이 보낸 그대로
     if ('k' in d) {
@@ -1366,6 +1502,11 @@
       const free = towerCells(x0, z0, base).every(([x, y, z]) => y < W.SY && !W.get(x, y, z));
       if (free && x0 + 0.5 - c.x > 7 && x0 + 0.5 < W.SX / 2 - 10 && z0 >= 4 && z0 <= W.SZ - 5 && s.coins >= TOW.cost && towers.filter(t => t.w === w).length < TOW.max) { s.coins -= TOW.cost; makeTower(tid++, x0, z0, 0, w); G.toastOnce('towby', '🏹 ' + G.Net.name(from) + '가 궁수탑을 세웠어요!', 2); }
     }
+    else if (d.c === 'gate') {
+      const k = d.k === 1 ? 1 : 0, x = +d.x, z = +d.z, c = castleC(0), ec = castleC(1), h = hillC();
+      if (!Number.isFinite(x) || !Number.isFinite(z) || z < 4 || z > W.SZ - 5 || x - c.x < 6 || Math.hypot(x - ec.x, z - ec.z) <= 12 || Math.hypot(x - h.x, z - h.z) <= 5 || (k === 0 && x >= W.SX / 2)) return;
+      gatePlace(w, k, x, z, d.a === 'move' ? 'move' : 'new', from);
+    }
     else if (d.c === 'crate') { if (crate && crate.id === d.id && crate.fall <= 0 && !ended) pickCrate(0, w, from); }
     else if (d.c === 'fix') { if (applyFix(0)) { const c = castleC(0); if (G.FX && G.FX.pop) G.FX.pop(c.x, W.topSolid(Math.floor(c.x), Math.floor(c.z)) + 1.5, c.z, 0xffd23f, 16, 3); G.toastOnce('fixby', '🔨 ' + G.Net.name(from) + '가 우리 성을 고쳤어요! +' + FIX.hp, 2); } }
   }
@@ -1387,6 +1528,7 @@
         mg: gone.map(a => a[0]),
         f: fences.map(f => [f.id, f.x, f.z, Math.round(f.hp), +f.t.toFixed(1)]),
         tw: towers.map(t => [t.id, t.x0, t.z0, Math.round(t.hp), t.w]),
+        gt: gates.map(g => [g.id, g.k, g.x, g.z, g.w]),
         k: crate ? [crate.id, +crate.x.toFixed(1), +crate.z.toFixed(1), +crate.fall.toFixed(1)] : 0,
         kl: crLast ? [crLast.id, crLast.side, crLast.by || ''] : 0
       }, false);
@@ -1408,6 +1550,7 @@
     if (coop) coopTick(dt);
     fenceTick(dt);
     towerTick(dt, !ended && (host || !coop));
+    gateTick(dt, time);
     if (merging.length || gone.length) mergeTick(dt);
     rideTick(dt);
     hillTick(dt, time);
