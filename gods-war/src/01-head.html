@@ -998,6 +998,21 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 @keyframes skLkOff{0%{transform:none;opacity:1}25%{transform:translate(4px,-6px) rotate(14deg) scale(1.15)}100%{transform:translate(14px,-34px) rotate(40deg) scale(.7);opacity:0}}
 .act.skl.unlk{animation:skUnF 1s ease-out}
 @keyframes skUnF{0%{filter:brightness(2.2) saturate(1.4)}100%{filter:none}}
+.skbm{position:fixed;height:5px;margin-top:-2.5px;transform-origin:0 50%;pointer-events:none;z-index:60;border-radius:3px;
+  background:linear-gradient(90deg,rgba(255,220,120,0),rgba(255,226,122,.85) 40%,#fff6d0);box-shadow:0 0 10px 2px rgba(255,200,80,.8);
+  animation:skBmL var(--fl) cubic-bezier(.5,0,.8,.6) both}
+@keyframes skBmL{0%{clip-path:inset(0 100% 0 0);opacity:.6}100%{clip-path:inset(0 0 0 55%);opacity:1}}
+.skbo{position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;pointer-events:none;z-index:61;
+  background:radial-gradient(circle,#fff 0 25%,#ffe27a 45%,rgba(255,170,40,0) 72%);box-shadow:0 0 16px 6px rgba(255,210,90,.75);
+  animation:skBoF var(--fl) cubic-bezier(.5,0,.8,.6) both}
+@keyframes skBoF{0%{transform:translate(0,0) scale(.4);opacity:0}12%{opacity:1;transform:translate(calc(var(--dx)*.08),calc(var(--dy)*.08 - 14px)) scale(1.2)}
+  100%{transform:translate(var(--dx),var(--dy)) scale(1.5);opacity:1}}
+.skbk{position:absolute;inset:0;pointer-events:none;z-index:7}
+.skbk::before{content:"";position:absolute;inset:-12px;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,rgba(255,240,180,.7) 45%,transparent 70%);animation:skBkF .35s ease-out both}
+.skbk em{position:absolute;right:2px;top:2px;width:7px;height:5px;background:linear-gradient(#f4f5fa,#8d909c);border:1px solid #3a3b44;border-radius:1px;animation:skBkS .8s cubic-bezier(.2,.7,.5,1) both}
+.skbk em:nth-child(odd){background:linear-gradient(#ffe9a0,#b07c20);border-color:#4a2e08;width:6px;height:6px;clip-path:polygon(0 0,100% 30%,60% 100%)}
+@keyframes skBkF{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.4);opacity:0}}
+@keyframes skBkS{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--x),calc(var(--y) + 18px)) rotate(var(--r));opacity:0}}
 .skunl{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;z-index:6;border:3px solid #ffe27a;box-shadow:0 0 12px 3px rgba(255,210,90,.9),inset 0 0 10px rgba(255,240,170,.9);animation:skUnR .9s .15s ease-out both}
 .skunl::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:repeating-conic-gradient(rgba(255,236,150,.95) 0 6deg,transparent 6deg 30deg);-webkit-mask:radial-gradient(circle,transparent 38%,#000 46%,transparent 70%);mask:radial-gradient(circle,transparent 38%,#000 46%,transparent 70%);animation:skUnS .9s .15s ease-out both}
 @keyframes skUnR{0%{transform:scale(.7);opacity:0}20%{opacity:1}100%{transform:scale(1.75);opacity:0}}
