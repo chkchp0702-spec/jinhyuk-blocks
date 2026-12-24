@@ -1074,7 +1074,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v303";
+const VER="v304";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -3953,6 +3953,16 @@ const WARFX=(function(){
       else { float e=vB.w; a=pow(e,1.6)*(1.-smoothstep(.35,.68,k))*.9; c=mix(sat*.85,vec3(1.,.97,.85),smoothstep(.78,.96,e)*.7); }
       if(a<.01) discard; gl_FragColor=vec4(c,a); }`}));
   beams.userData.noOutline=true; beams.userData.noLod=true; beams.frustumCulled=false; beams.visible=false; beams.renderOrder=4; root.add(beams);
+  /* v304: 전투 개시 때 하늘(화면 위쪽)에 공격 진영 색 띠는 왼쪽에서, 수비 진영 색 띠는 오른쪽에서 물결치며 흘러와 엇갈렸다 사라짐 — 화면 좌표 판 2장(3D 그림 안, 겹 div 아님) */
+  const SBD=3.4, sbU={sT:{value:-1}};
+  const sbG=new THREE.PlaneGeometry(2,1,48,1);
+  function sbMat(dir,y0,ph){ return new THREE.ShaderMaterial({uniforms:{sT:sbU.sT,c:{value:new THREE.Color(0xffffff)}},transparent:true,depthTest:false,depthWrite:false,fog:false,
+    vertexShader:`uniform float sT; varying vec2 vU; varying float vX; void main(){ float X=position.x*1.15; float t=max(sT,0.); float yc=${y0}+.09*sin(X*3.1+t*2.6+${ph})+.04*sin(X*7.3-t*4.+${ph}*2.); float th=.17*(.8+.2*sin(X*5.+t*3.)); vU=vec2(position.x*.5+.5,position.y+.5); vX=X*${dir}.; gl_Position=vec4(X,yc+position.y*th,0.,1.); }`,
+    fragmentShader:`uniform float sT; uniform vec3 c; varying vec2 vU; varying float vX; void main(){ float t=sT; float fr=-1.25+t*2.1; float rev=smoothstep(fr+.02,fr-.25,vX); float tail=smoothstep(fr-2.9,fr-1.5,vX); float fade=smoothstep(0.,.2,t)*(1.-smoothstep(SBD-1.1,SBD,t)); float v=abs(vU.y-.5)*2.; float body=1.-smoothstep(.62,1.,v); float core=1.-smoothstep(0.,.22,v); float edge=smoothstep(.45,.75,v)*body; float st=.8+.2*sin(vX*26.-t*14.); float a=body*rev*tail*fade*(.82+.18*st); if(a<.01) discard; vec3 col=mix(c*1.05,c*.45,edge); col=mix(col,vec3(1.,.98,.9),core*.6*st+smoothstep(fr-.12,fr,vX)*.55); gl_FragColor=vec4(col,a); }`.replace(/SBD/g,SBD.toFixed(1))}); }
+  const sbA=new THREE.Mesh(sbG,sbMat(1,".5","0.")), sbD=new THREE.Mesh(sbG,sbMat(-1,".3","2.1"));
+  [sbA,sbD].forEach(m=>{ m.frustumCulled=false; m.renderOrder=999; m.visible=false; m.userData.noOutline=true; m.userData.noLod=true; scene.add(m); });
+  function skyBand(ac,dc){ sbA.material.uniforms.c.value.set(ac||"#ff6a3d"); sbD.material.uniforms.c.value.set(dc||"#4aa8ff"); sbU.sT.value=0; sbA.visible=sbD.visible=true; }
+  function sbTick(dt){ if(sbU.sT.value<0) return; sbU.sT.value+=dt; if(sbU.sT.value>SBD){ sbU.sT.value=-1; sbA.visible=sbD.visible=false; } }
   function burst(){ mU.uB.value=0; beams.visible=true; }
   /* 배너 */
   const st=document.createElement("style"); st.textContent=`
@@ -3987,14 +3997,14 @@ const WARFX=(function(){
     for(let l=0;l<3;l++){ const d=laneDir(l); place(l+2,A.g.x+d.x*36,A.g.z+d.z*36,Math.atan2(-d.x,-d.z)+Math.PI/2); }
     for(let i=0;i<5;i++) poolAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); for(let i=0;i<5;i++) motesAt(i,cloths[i].position.x,cloths[i].position.z,i<2?6.5:5.5,i<2?s.dc:s.ac); for(let i=0;i<5;i++){ colU.fp.value[i].set(cloths[i].position.x,cloths[i].position.y,cloths[i].position.z,i<2?6.5:5.5); colU.fc.value[i].set(i<2?s.dc:s.ac); } poolG.attributes.position.needsUpdate=true; poolG.attributes.color.needsUpdate=true; moteG.attributes.position.needsUpdate=true; moteG.attributes.mcl.needsUpdate=true;
     poles.instanceMatrix.needsUpdate=true; tips.instanceMatrix.needsUpdate=true; }
-  function tick(dt){ const ev=WAR.cur; const on=!!(ev&&!ev.none&&!ev.resolved&&warActive());
+  function tick(dt){ sbTick(dt); const ev=WAR.cur; const on=!!(ev&&!ev.none&&!ev.resolved&&warActive());
     if(!on){ if(root.visible) root.visible=false; F.ev=ev; return; }
     const g=TERR_RINGS[ev.rg].position; const near=WAR.joined||Math.hypot(g.x-P.x,g.z-P.z)<90;
     if(F.ev!==ev){ F.ev=ev; F.fought=Date.now()>=ev.start+4000; setup(ev); }
     root.visible=near; if(!near) return; uT.value+=dt; mU.uH.value=renderer.domElement.height; mU.uE.value=ECO()?1:0;
     if(mU.uB.value>=0){ mU.uB.value+=dt; if(mU.uB.value>BD){ mU.uB.value=-1; beams.visible=false; } }
     if(!F.fought&&Date.now()>=ev.start){ F.fought=true; const s=warSides(ev);
-      banner("⚔ 전투 개시!",`<b style="color:${s.ac}">${s.an}</b> <span style="color:#fff">⚔</span> <b style="color:${s.dc}">${s.dn}</b>`); horn(); burst(); P.shake=Math.max(P.shake||0,.7); buzz([120,60,120]);
+      banner("⚔ 전투 개시!",`<b style="color:${s.ac}">${s.an}</b> <span style="color:#fff">⚔</span> <b style="color:${s.dc}">${s.dn}</b>`); horn(); burst(); skyBand(s.ac,s.dc); P.shake=Math.max(P.shake||0,.7); buzz([120,60,120]);
       fxFlash(g.x,2,g.z,0xffb050,6,.5); }
     /* 고리: 가까운 병사만 */
     let n=0; const ca=hex(warSides(ev).ac), cd=hex(warSides(ev).dc);
@@ -4002,7 +4012,7 @@ const WARFX=(function(){
       const sc=(u.captain?1.7:1)*(1+.08*Math.sin(uT.value*4+n)); const da=Math.hypot(u.x-g.x,u.z-g.z); dm.position.set(u.x,hAt(u.x,u.z)+(da<4.3?.78:.2),u.z); /* 제단 받침돌 위에 선 병사 */ dm.rotation.set(0,uT.value*(u.side==="att"?.8:-.8),0); dm.scale.set(sc,1,sc); dm.updateMatrix(); rings.setMatrixAt(n,dm.matrix);
       _c.setHex(u.side==="att"?ca:cd); if(u.hit>0) _c.lerp(new THREE.Color(1,1,1),.6); rings.setColorAt(n,_c); n++; }
     rings.count=n; if(n){ rings.instanceMatrix.needsUpdate=true; if(rings.instanceColor) rings.instanceColor.needsUpdate=true; } }
-  return {tick,banner,bannerNow,ban,root,burst,uB:mU.uB};
+  return {tick,banner,bannerNow,ban,root,burst,uB:mU.uB,skyBand};
 })();
 </script>
 <script>
@@ -16839,7 +16849,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="c37f5a1e";
+(function(){ var CUR="3398ca09";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
