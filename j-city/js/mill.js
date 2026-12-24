@@ -16,7 +16,7 @@ window.G = window.G || {};
 
   M.init = function (scene) {
     K = G.Carnival.kit; const { bx, sph, cyl, mtx, merge, place, scaleM, animLambert, RB, buddy } = K, beam = G.Parade.beam, tri2 = G.Parade.tri2;
-    const WH = 0xffffff, BK = 0x221a1a, GD = 0xffcf3a, WD = 0x9a6a3a, WD2 = 0x7a4a22;
+    const WH = 0xffffff, BK = 0x221a1a, GD = 0xffcf3a, WD = 0x9a6a3a, WD2 = 0x7a4a22, PKM = 0xffa0b8;
 
     // ---------- 🌊⚙️ 물레방아 오두막 (오두막 가운데 0, 물 쪽 +x, 물레 가운데 높이 WY) ----------
     const o = [], WX = 2.05, WY = 0.95, WR = 1.25, WL = { aWh: 1 };
@@ -49,15 +49,29 @@ window.G = window.G || {};
     o.push(...place(scaleM(buddy('bear', { aBr: 1 }), 0.95), mtx(0.75, 0.65, 1.5)));
     o.push(bx(0.5, 0.08, 0.5, 0.75, 1.68, 1.52, 0xffffff, { aBr: 1 }), cyl(0.2, 0.24, 0.24, 0.75, 1.82, 1.52, 0xffffff, { aBr: 1 }, 8)); // 하얀 방앗간 모자
     for (const [x, z] of [[-1.0, 1.55], [-0.72, 1.7]]) o.push(sph(0.26, x, 0.32, z, 1, 1.2, 1, 0xf4ecd8, null, 7, 5), cyl(0.06, 0.1, 0.14, x, 0.68, z, 0xd8c8a0, null, 6));
-    const mm = animLambert('watermill', `attribute float aGl, aWh, aWn, aFw, aSp, aBr; varying float vGl;`, `vGl = aGl + aWn * smoothstep(0.3, 0.6, uNight) * 1.7;`, `
+    // 🐭 꼬마 생쥐가 밀가루 자루를 영차영차 (왼쪽 자루 더미 → 문 옆 자루 더미, 갈 땐 자루를 지고 올 땐 빈손)
+    for (const [x, z, k] of [[-2.75, 1.8, 0], [-2.6, 2.15, 1], [-2.7, 2.0, 2]]) o.push(sph(0.2, x, k === 2 ? 0.5 : 0.22, z, 1, 1.15, 1, 0xf4ecd8, null, 7, 5), cyl(0.05, 0.08, 0.1, x, k === 2 ? 0.76 : 0.48, z, 0xd8c8a0, null, 6));
+    { const A = { aMs: 1 }, GY = 0xb8b8c4;
+      o.push(sph(0.2, 0, 0.2, 0, 1.3, 1, 1, GY, A, 8, 6), sph(0.15, 0.25, 0.3, 0, 1.1, 1, 1, GY, A, 8, 6), sph(0.04, 0.42, 0.29, 0, 1, 1, 1, PKM, A, 5, 4));
+      for (const s of [-1, 1]) o.push(sph(0.1, 0.2, 0.46, s * 0.12, 0.5, 1, 1, GY, A, 7, 5), sph(0.065, 0.225, 0.46, s * 0.12, 0.3, 1, 1, PKM, A, 5, 4), sph(0.028, 0.36, 0.35, s * 0.07, 1, 1.2, 1, BK, A, 4, 3), bx(0.08, 0.1, 0.07, 0.05, 0.05, s * 0.12, PKM, A));
+      o.push(beam([-0.24, 0.18, 0], [-0.45, 0.32, 0], 0.025, PKM, A), beam([-0.45, 0.32, 0], [-0.55, 0.5, 0], 0.02, PKM, A));
+      o.push(bx(0.06, 0.24, 0.06, 0.12, 0.45, 0.12, GY, A), bx(0.06, 0.24, 0.06, 0.12, 0.45, -0.12, GY, A)); // 자루를 받친 두 팔
+      o.push(bx(0.18, 0.05, 0.3, 0.24, 0.42, 0, 0xff4a4a, A)); // 빨간 머리띠
+      o.push(sph(0.2, 0.03, 0.66, 0, 1.15, 0.8, 1, 0xf4ecd8, { aMs: 1, aSk: 1 }, 7, 5), cyl(0.04, 0.07, 0.08, 0.03, 0.83, 0, 0xd8c8a0, { aMs: 1, aSk: 1 }, 6)); }
+    const mm = animLambert('watermill', `attribute float aGl, aWh, aWn, aFw, aSp, aBr, aMs, aSk; varying float vGl;`, `vGl = aGl + aWn * smoothstep(0.3, 0.6, uNight) * 1.7;`, `
         if (aWh > 0.5) { float a = -uTime * 1.1, c = cos(a), s = sin(a); vec2 q = transformed.yz - vec2(${WY.toFixed(2)}, 0.0); transformed.yz = vec2(${WY.toFixed(2)}, 0.0) + vec2(q.x * c - q.y * s, q.x * s + q.y * c); }
         if (aFw > 1.5) { transformed.z += sin(uTime * 9.0 + transformed.y * 6.0) * 0.03; transformed.x *= 1.0 + sin(uTime * 13.0 + transformed.y * 9.0) * 0.06; }
         if (aSp > 0.5) { float k = aSp, side = mod(k, 2.0) * 2.0 - 1.0, t = fract(uTime * 0.9 + k * 0.173);
           transformed *= (1.0 - t) * smoothstep(0.0, 0.08, t);
           transformed += vec3(${WX.toFixed(2)} + (fract(k * 0.37) - 0.5) * 0.7, -0.05 + t * (1.6 + fract(k * 0.61)) - t * t * 2.0, side * (0.9 + t * (0.6 + fract(k * 0.29) * 0.8))); }
+        if (aMs > 0.5) { float t = fract(uTime * 0.11), go = step(t, 0.5), p = t < 0.5 ? t * 2.0 : 2.0 - t * 2.0, e = smoothstep(0.0, 0.1, p) * (1.0 - smoothstep(0.9, 1.0, p));
+          if (aSk > 0.5) transformed *= max(0.001, go * smoothstep(0.0, 0.12, p) * (1.0 - smoothstep(0.92, 1.0, p)) + 0.0);
+          transformed.y += abs(sin(uTime * 13.0)) * 0.04 * e; if (aSk > 0.5) transformed.y += abs(sin(uTime * 13.0)) * 0.03;
+          if (go < 0.5) transformed.xz = -transformed.xz;
+          transformed += vec3(mix(-2.0, -1.3, smoothstep(0.08, 0.92, p)), 0.0, 1.98); }
         if (aBr > 0.5 && transformed.x > 1.0 && transformed.y > 0.85 && transformed.y < 1.5) { float a = sin(uTime * 3.0) * 0.5 * step(0.0, sin(uTime * 0.6)); transformed.y += a * (transformed.x - 1.0) * 0.8; }`,
       ['varying float vGl;', 'totalEmissiveRadiance += vColor * (0.04 + min(vGl, 2.0) * 0.18 + uNight * min(vGl, 2.0) * 0.4);']);
-    mill = new THREE.Mesh(merge(o, ['aGl', 'aWh', 'aWn', 'aFw', 'aSp', 'aBr']), mm); cull(mill, 1.3); mill.visible = false; scene.add(mill);
+    mill = new THREE.Mesh(merge(o, ['aGl', 'aWh', 'aWn', 'aFw', 'aSp', 'aBr', 'aMs', 'aSk']), mm); cull(mill, 1.3); mill.visible = false; scene.add(mill);
 
     // ---------- ✈️ 종이비행기 편대 (앞이 +x, 다섯 대가 V자) ----------
     const PC = [0xff8ac0, 0xffe03a, 0x6ac8ff, 0x7ae0a0, 0xc89aff], q = [];
