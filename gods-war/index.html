@@ -1074,7 +1074,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v302";
+const VER="v303";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -2634,6 +2634,8 @@ const LOOT=(()=>{ let G0=null;
   return {drop}; })();
 </script>
 <script>
+/* v303: 불 기술인지(이름·설명에 불·화염·태양…) — 맞은 괴물 몸이 달아올랐다 그을리는 모습용 */
+function skIsFire(S){ return !!S&&/불|화염|용암|태양|아그니|불꽃|화산|작열/.test((S.n||"")+(S.desc||"")); }
 /* ================= 타격 손맛 (v34) =================
    - 맞은 괴물: 맞은 반대쪽으로 휙 밀렸다 돌아옴 + 뒤로 젖혀짐 + 살짝 들썩 (모습만 — 실제 자리·규칙은 그대로)
    - 짧은 멈춤(히트스톱): 맞는 순간 0.05초(치명타 0.09초) 동작이 딱 멈춤 → "콱" 박히는 느낌
@@ -3609,7 +3611,7 @@ function tickMobs(dt){
     const tnow=performance.now(); m.mesh.position.set(m.x,hAt(m.x,m.z)+(m.mesh.userData.float?Math.sin(tnow/400+m.x)*.3+.2:0)+(m.mesh.userData.lunge>0?.4:0)+(m.state==="chase"?Math.abs(Math.sin(tnow/90+m.x))*.25:0),m.z); if(m.mesh.userData.lunge>0) m.mesh.userData.lunge-=dt; m.mesh.rotation.x=m.state==="chase"&&!m.mesh.userData.float?Math.sin(tnow/90+m.x)*.08:0; if(m.aura){ m.aura.rotation.z+=dt*2; m.aura.scale.setScalar(1+Math.sin(tnow/250)*.12); }
     if(m._lk){ m.mesh.rotation.y-=m._lk; m._ryp-=m._lk; m._lk=0; } let dr=m.rot-m.mesh.rotation.y; while(dr>Math.PI) dr-=Math.PI*2; while(dr<-Math.PI) dr+=Math.PI*2; m.mesh.rotation.y+=dr*Math.min(1,dt*8);
     if(m.mesh.userData.gl){ animState(m.mesh,m.hit>0&&m.hp>0?"hit":m.state==="chase"?(d>(m.boss?3.4:2.3)?"run":"idle"):m.state==="wander"?"walk":"idle"); if(m.mesh.userData.lunge>.2) animState(m.mesh,"attack"); m.mesh.rotation.x=0; }
-    if(m.frost>0){ m.frost-=dt; } /* v300 그래픽: 얼음 기술에 맞으면 몸에 하얀 서리(옅은 얼음빛)가 끼었다 천천히 녹음 — 모습만 */ if(m.hit>0||!(m.frost>0)) hitTint(m.mesh,m.hit/.15); else hitTint(m.mesh,Math.min(.62,m.frost*.42)*(.9+Math.sin(tnow/90+m.x)*.1),0xcfeeff); const sc=m.scale*(m.hit>0&&!m.sq?1.12:1); m.mesh.scale.set(sc*(1+Math.sin(tnow/600+m.x)*.02),sc*(1+Math.sin(tnow/600+m.x+1)*.03),sc); try{ MOBANIM.apply(m,dt,tnow,d); }catch(e){} HITF.apply(m,dt); try{ MOBSHADE.apply(m,d); }catch(e){} WARN.tick(m,aggro&&d<=(m.boss?3.4:2.3),dt);
+    if(m.frost>0){ m.frost-=dt; } if(m.burn>0){ m.burn-=dt; } /* v303 그래픽: 불 기술에 맞으면 몸이 주황으로 달아올라 지글지글 깜박이다 검게 그을렸다 원래 색으로 — 모습만 */ /* v300 그래픽: 얼음 기술에 맞으면 몸에 하얀 서리(옅은 얼음빛)가 끼었다 천천히 녹음 — 모습만 */ if(m.hit<=0&&m.burn>0&&!(m.frost>0)){ const bu=m.burn; if(bu>1.35) hitTint(m.mesh,.5+.2*Math.sin(tnow/45+m.x*3)+.1*Math.sin(tnow/23),0xff5a14); else hitTint(m.mesh,Math.min(.55,bu*.42),0x24160e); } else if(m.hit>0||!(m.frost>0)) hitTint(m.mesh,m.hit/.15); else hitTint(m.mesh,Math.min(.62,m.frost*.42)*(.9+Math.sin(tnow/90+m.x)*.1),0xcfeeff); const sc=m.scale*(m.hit>0&&!m.sq?1.12:1); m.mesh.scale.set(sc*(1+Math.sin(tnow/600+m.x)*.02),sc*(1+Math.sin(tnow/600+m.x+1)*.03),sc); try{ MOBANIM.apply(m,dt,tnow,d); }catch(e){} HITF.apply(m,dt); try{ MOBSHADE.apply(m,d); }catch(e){} WARN.tick(m,aggro&&d<=(m.boss?3.4:2.3),dt);
     if(d<48){ const h=m.mesh.userData.h||4; placeLabel(m.lbl,m.x,h*m.scale,m.z,mobTag(m)); hpBar(m.lbl,m.hp/m.mhp); } else m.lbl.style.display="none";
   }
   WARN.end();
@@ -3648,7 +3650,7 @@ function attack(){ if(P.dead||P.atkCd>0||layerOpen) return; const wk=(typeof myW
   net.send({t:"a",k:"atk"}); }
 function drama(color,amt,dur){ P.tintC=new THREE.Color(color); P.tintA=amt; P.tintD=dur||1.2; }
 function useSkill(i){ i=i||0; if(P.dead||layerOpen) return; const S=RM().skills[i]; if(!S) return; if(G.rank<S.rank){ toast(`${RM().ranks[S.rank]}부터 쓸 수 있어요`,S.n,1.4); return; } if(P.sklCd[i]>0) return; autoFace(S.type==="line"||S.type==="dash"?Math.max(8,S.r||8):6); const st=stat(); P.sklCd[i]=S.cd; P.atkAnim=.4; P.combat=4; if(player.userData.gl) animState(player,"skill"); net.send({t:"a",k:"skl"}); try{ comboOnSkill(i); }catch(e){} drama(S.color,i===2?.7:i===1?.4:.45,i===2?2:1); try{ SFX.runeAt(P.x,P.z,S.color,i===2?10:6.5,i===2?1.2:.85); }catch(e){} P.shake=Math.max(P.shake||0,i===2?1:.5); if(i===2){ try{ SFX.shock(P.x,P.z,S.color,17,1.1); }catch(e){ fxRing(P.x,P.z,S.color,30,1.6); } for(let k=0;k<6;k++) setTimeout(()=>fxBolt(P.x+rnd(-14,14),P.z+rnd(-14,14),S.color),k*120); }
-  const hitMob=(m,mult)=>{ const crit=Math.random()<st.crit; if(/서리|얼음|눈보라|냉기|빙/.test(S.n||"")) m.frost=1.8; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
+  const hitMob=(m,mult)=>{ const crit=Math.random()<st.crit; if(/서리|얼음|눈보라|냉기|빙/.test(S.n||"")) m.frost=1.8; else if(skIsFire(S)) m.burn=2.3; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
   const hitPl=(o,id,mult)=>{ if(o.realm===G.realm||o.dead||inCapital(o.x,o.z)||inCapital(P.x,P.z)) return; const dmg=Math.round(st.atk*mult*.55); net.send({t:"hit",to:id,d:dmg}); floatDmg(o.x,4,o.z,"-"+fmt(dmg)); };
   const aoe=(r,mult)=>{ try{ SFX.shock(P.x,P.z,S.color,r,.55); }catch(e){ fxRing(P.x,P.z,S.color,r*1.6,.5); } fxFlash(P.x,2,P.z,S.color,r*.8,.4); fxSpark(P.x,2,P.z,S.color,40); mobs.forEach(m=>{ if(Math.hypot(m.x-P.x,m.z-P.z)<r) hitMob(m,mult); }); for(const id in PEERS){ const o=PEERS[id]; if(Math.hypot(o.x-P.x,o.z-P.z)<r) hitPl(o,id,mult); } };
   if(S.type==="aoe"){ aoe(S.r,S.mult); if(S.heal){ P.hp=Math.min(st.mhp,P.hp+st.mhp*S.heal); } jingle([784,1046,1318]); buzz(30); }
@@ -6394,7 +6396,7 @@ const SKS={sum:[],bub:null};
 function skStun(m,t){ if(!m||m.titan||m.hp<=0) return; t=m.boss?t*.5:t; m.frz=Math.max(m.frz||0,t); m.fx=m.x; m.fz=m.z; m.cd=Math.max(m.cd||0,t); }
 function skUseX(si,S){ const st=stat(); P.sklCd[si]=S.cd; autoFace(S.type==="meteor"?14:S.type==="multi"?S.r:8); P.atkAnim=.4; P.combat=4; if(player.userData.gl) animState(player,"skill"); try{ net.send({t:"a",k:"skl"}); }catch(e){}
   const big=S.type==="ult"; try{ drama(S.color,big?.8:.45,big?2.2:1); }catch(e){} try{ SFX.runeAt(P.x,P.z,S.color,big?12:6.5,big?1.3:.85); }catch(e){} P.shake=Math.max(P.shake||0,big?1.2:.5); G.sklN=(G.sklN||0)+1;
-  const hitMob=(m,mult)=>{ if(m.hp<=0) return; const crit=Math.random()<st.crit; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
+  const hitMob=(m,mult)=>{ if(m.hp<=0) return; if(skIsFire(S)) m.burn=2.3; const crit=Math.random()<st.crit; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
   const hitPl=(o,id,mult)=>{ if(o.realm===G.realm||o.dead||inCapital(o.x,o.z)||inCapital(P.x,P.z)) return; const dmg=Math.round(st.atk*mult*.55); net.send({t:"hit",to:id,d:dmg}); floatDmg(o.x,4,o.z,"-"+fmt(dmg)); };
   const area=(x,z,r,mult,stun)=>{ try{ SFX.shock(x,z,S.color,r,.6); }catch(e){ fxRing(x,z,S.color,r*1.6,.5); } fxFlash(x,2,z,S.color,r*.8,.4); fxSpark(x,2,z,S.color,HIGH()?44:22); mobs.slice().forEach(m=>{ if(Math.hypot(m.x-x,m.z-z)<r){ if(mult) hitMob(m,mult); if(stun) skStun(m,stun); } }); if(mult) for(const id in PEERS){ const o=PEERS[id]; if(Math.hypot(o.x-x,o.z-z)<r) hitPl(o,id,mult); } };
   if(S.type==="multi"){ const tgt=mobs.filter(m=>m.hp>0&&Math.hypot(m.x-P.x,m.z-P.z)<S.r).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0]; const base=tgt?Math.atan2(tgt.x-P.x,tgt.z-P.z):P.rot; P.rot=base;
@@ -16837,7 +16839,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="b3446ee4";
+(function(){ var CUR="c37f5a1e";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
