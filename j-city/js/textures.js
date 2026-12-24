@@ -495,6 +495,17 @@ window.G = window.G || {};
     p(x, y, top ? 0xffd23f : dot ? 0xffffff : 0x4aa8e8, top || dot ? 0 : (rnd() - .5) * .1);
   }));
 
+  // ===== 12/24: 🃏 카드 마당(131 위) · 🏰 모래성 바닷가(132 위) =====
+  T(131, p => each((x, y) => {
+    const cA = x >= 1 && x <= 7 && y >= 3 && y <= 13, cB = x >= 8 && x <= 14 && y >= 2 && y <= 12, edgeA = cA && (x === 1 || x === 7 || y === 3 || y === 13), edgeB = cB && (x === 8 || x === 14 || y === 2 || y === 12);
+    const q = cA && !edgeA && ((x === 4 && y >= 6 && y <= 10) || (y === 6 && x >= 3 && x <= 5)), heart = cB && Math.hypot(x - 10, y - 6) < 1.6 || cB && Math.hypot(x - 12.4, y - 6) < 1.6 || (cB && y >= 6 && y <= 9 && Math.abs(x - 11.2) < 10 - y);
+    p(x, y, edgeA || edgeB ? 0x3b2414 : q ? 0xffffff : heart ? 0xe2453c : cA ? 0x3f7bd6 : cB ? 0xfffaf0 : 0x8fd18a, edgeA || edgeB || q || heart || cA || cB ? 0 : (rnd() - .5) * .12);
+  }));
+  T(132, p => each((x, y) => {
+    const sea = y <= 3, wave = y === 4 && (x % 4 < 2), tower = (x >= 3 && x <= 5 && y >= 6 && y <= 12) || (x >= 10 && x <= 12 && y >= 6 && y <= 12), wall = x >= 5 && x <= 10 && y >= 9 && y <= 12, cren = (x === 3 || x === 5 || x === 10 || x === 12) && y === 5, flagc = x >= 7 && x <= 9 && y >= 4 && y <= 5, pole = x === 7 && y >= 6 && y <= 8;
+    p(x, y, sea ? 0x4fb3ff : wave ? 0xffffff : flagc ? 0xff5a7a : pole ? 0x3b2414 : tower || wall || cren ? 0xd9b46a : 0xf2dc9b, sea || wave || flagc || pole ? 0 : (rnd() - .5) * .14);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

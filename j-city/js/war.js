@@ -38,7 +38,7 @@
   const castleX = s => (s === 0 ? 6 : W.SX - 17);
   const castleC = s => ({ x: castleX(s) + 5.5, z: W.SZ / 2 - 5 + 5.5 });
   const dirOf = s => (s === 0 ? 1 : -1);
-  function newSide() { return { coins: 100, lv: { mine: 0, weapon: 0, armor: 0, age: 1 }, order: 'advance', hp: CASTLE_HP }; }
+  function newSide() { return { coins: 100, lv: { mine: 0, weapon: 0, armor: 0, age: 1 }, order: 'advance', hp: CASTLE_HP, br: 0 }; }
   Wr.mySide = () => me; Wr.myWallet = () => myW; Wr.S = () => S; Wr.units = () => units; Wr.shots = () => shots; /* 마법 꼬리 그림용 (battle.js) */ Wr.melons = () => mlFly; /* 수박 꼬리 그림용 (runes.js) */ Wr.pvp = () => pvp; Wr.coop = () => coop; Wr.host = () => host;
   Wr.maxHp = side => (coop && side === 1 ? COOP_HP : CASTLE_HP);
   const sideOfW = w => (w === 2 ? 0 : w);
@@ -303,10 +303,13 @@
     pvp = !!opts.pvp && !opts.coop; coop = !!opts.coop; Wr.on = true;
     me = coop ? 0 : opts.who === 'jy' ? 1 : 0; foe = 1 - me; myW = coop ? wOf(opts.who) : me;
     host = !coop || !!G.Net.off; hostSeen = 0; coopT0 = performance.now();
+    riv = false; rivSnap.clear(); hillSnap.clear(); // 새 땅이에요 (🏞 강은 아래에서 깎아요)
     for (const s of [0, 1]) { const r = G.Bld.plan('castle', castleX(s), W.SZ / 2 - 5); r.ops.forEach(o => W.setBlock(o[0], o[1], o[2], o[3])); }
     // 성 앞 깃발
     for (const s of [0, 1]) { const c = castleC(s), x = Math.round(c.x + dirOf(s) * 3), z = Math.round(c.z) + 9, y = W.topSolid(x, z) + 1; for (let k = 0; k < 4; k++) W.setBlock(x, y + k, z, W.B.LOG); W.setBlock(x, y + 4, z, s === 0 ? W.B.GLASS : W.B.BRICK); }
     buildHill();
+    let want = false; try { want = localStorage.getItem('jc-warmap') === 'river'; } catch (e) { }
+    if (want) setMap(true); // 🏞 강과 다리 전쟁터 (형제 대결·연합군은 진혁이·방장 쪽으로 다시 맞춰요)
     if (!pvp) buildMelon();
     reset(false);
     if (pvp) {
@@ -335,7 +338,7 @@
     for (const k in flags) delete flags[k]; flagArm = false;
     merging = []; gone = []; melonReset(); rideReset(); ttReset(); gateReset();
     dropCrate(false); crT = CR.first; crLast = null; crShown = 0;
-    if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); }
+    if (coop) { S[1].hp = COOP_HP; mid = Math.random().toString(36).slice(2, 8); S[2].br = 1; } // 🏞 연합군: 진혁이는 노란 다리, 진율이는 보라 다리부터
     G.warEnd && G.warEnd(null);
     if (send && pvp) G.Net.pub('warctl', { t: 'reset', w: G.Net.me() });
   }
@@ -1092,14 +1095,14 @@
     for (let dx = -9; dx <= 9; dx++) for (let dz = -9; dz <= 9; dz++) {
       const d = Math.hypot(dx + 0.5, dz + 0.5); if (d <= R2 || d > R2 + 1.8) continue;
       const x = Math.floor(h.x + dx), z = Math.floor(h.z + dz);
-      for (let y = 1; y <= hillY - 2; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) W.setBlock(x, y, z, y === hillY - 2 ? W.B.GRASS : W.B.DIRT);
+      for (let y = 1; y <= hillY - 2; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) hput(x, y, z, y === hillY - 2 ? W.B.GRASS : W.B.DIRT);
     }
     for (let dx = -7; dx <= 7; dx++) for (let dz = -7; dz <= 7; dz++) {
       const d = Math.hypot(dx + 0.5, dz + 0.5); if (d > R2) continue;
       const x = Math.floor(h.x + dx), z = Math.floor(h.z + dz);
-      for (let y = 1; y <= hillY - 1; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) W.setBlock(x, y, z, y === hillY - 1 ? (d > HILL.top - 0.9 ? W.B.GOLD : W.B.GRASS) : W.B.DIRT);
-      if (d > HILL.top - 0.9) W.setBlock(x, hillY - 1, z, W.B.GOLD);
-      for (let y = hillY; y < W.SY; y++) if (W.get(x, y, z)) W.setBlock(x, y, z, 0);
+      for (let y = 1; y <= hillY - 1; y++) if (!W.get(x, y, z) || W.get(x, y, z) === W.B.LEAF || W.get(x, y, z) === W.B.LOG) hput(x, y, z, y === hillY - 1 ? (d > HILL.top - 0.9 ? W.B.GOLD : W.B.GRASS) : W.B.DIRT);
+      if (d > HILL.top - 0.9) hput(x, hillY - 1, z, W.B.GOLD);
+      for (let y = hillY; y < W.SY; y++) if (W.get(x, y, z)) hput(x, y, z, 0);
     }
     // 깃대·깃발·바닥 빛 고리 (블록이 아닌 장식)
     if (hillG) G.scene.remove(hillG);
@@ -1116,6 +1119,7 @@
     G.scene.add(hillG);
   }
   function hillTick(dt, time) {
+    if (riv) { hillOwner = -1; hillN = [0, 0]; return; } // 🏞 강 전쟁터엔 언덕이 없어요
     if (hillG) {
       // 깃발 펄럭펄럭 (끝으로 갈수록 크게)
       const p = hillFlag.geometry.attributes.position;
@@ -1146,6 +1150,76 @@
   }
   Wr.hillInfo = () => ({ owner: hillOwner, n: hillN.slice(), coin: HILL.coin, me });
   Wr._hill = () => ({ c: hillC(), y: hillY });
+
+  // ---------- 🏞 강과 다리 전쟁터 (J12/24-2) ----------
+  // 들어가기 전 전쟁 카드에서 [🌿 풀밭 / 🏞 강과 다리]를 골라요(jc-warmap). 강 전쟁터는 가운데에 폭 6칸 강이 흐르고
+  //   🟡 노란 다리(북쪽)·🟣 보라 다리(남쪽) 두 개로만 건너요. 가운데 언덕은 없어요(강이 지나가는 자리라서)
+  // [🌉 노란 다리] 단추를 누를 때마다 내 병사가 건널 다리가 바뀌어요. 컴퓨터 병사는 두 다리로 나눠 와요
+  // 칼·창 병사는 강 건너 적을 못 때리고(같은 다리 위면 싸워요), 궁수·마법사는 강 너머로도 쏴요
+  // 형제 대결은 진혁이가 고른 전쟁터로, 연합군은 방장이 고른 전쟁터로 맞춰요. 땅은 기기마다 똑같이 깎아요(블록 신호 없음)
+  //   바꿀 때 되돌릴 수 있게 깎기 전 블록을 적어 둬요(rivSnap · 언덕은 hillSnap)
+  const hillSnap = new Map(), rivSnap = new Map(), RV = { half: 2.4 };
+  let riv = false, rvDY = 12;
+  function snapPut(m, x, y, z, v) { if (x < 0 || z < 0 || x >= W.SX || z >= W.SZ || y < 0 || y >= W.SY) return; const k = x + ',' + y + ',' + z; if (!m.has(k)) m.set(k, W.get(x, y, z)); W.setBlock(x, y, z, v); }
+  const hput = (x, y, z, v) => snapPut(hillSnap, x, y, z, v), rput = (x, y, z, v) => snapPut(rivSnap, x, y, z, v);
+  function unsnap(m) { for (const [k, v] of m) { const [x, y, z] = k.split(',').map(Number); W.setBlock(x, y, z, v); } m.clear(); }
+  const rvX0 = () => W.SX / 2 - 3, rvX1 = () => W.SX / 2 + 2, rvMid = () => W.SX / 2 + 0.5; // 물 칸 x: rvX0 ~ rvX1 (6칸)
+  const BRZ = () => [Math.round(W.SZ * 0.25), Math.round(W.SZ * 0.75)];
+  const BRN = ['🟡 노란 다리', '🟣 보라 다리'], BRC = [3, 7]; // 난간 색 블록: 노랑 · 보라
+  const inRiv = x => x > rvX0() - 0.45 && x < rvX1() + 1.45;
+  const brAt = z => { const b = BRZ(); for (let i = 0; i < 2; i++) if (Math.abs(z - b[i] - 0.5) < RV.half) return i; return -1; };
+  const across = (a, b) => Math.sign(a.x - rvMid()) !== Math.sign(b.x - rvMid()) && !(brAt(a.z) >= 0 && brAt(a.z) === brAt(b.z));
+  function carve() {
+    const B = W.B, x0 = rvX0(), x1 = rvX1(), bz = BRZ();
+    // 강가 나무는 치워요
+    for (let x = x0 - 3; x <= x1 + 3; x++) for (let z = 0; z < W.SZ; z++) for (let y = 9; y < W.SY; y++) { const v = W.get(x, y, z); if (v === B.LOG || v === B.LEAF) rput(x, y, z, 0); }
+    const hs = []; for (const z of bz) for (const x of [x0 - 3, x1 + 3]) hs.push(W.topSolid(x, z));
+    rvDY = Math.max(11, Math.min(13, Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))); // 다리 바닥 높이
+    // 강물: 바닥 모래(7~8) · 물(9~11) · 위는 비워요
+    for (let x = x0; x <= x1; x++) for (let z = 0; z < W.SZ; z++) for (let y = 7; y < W.SY; y++) { const v = y <= 8 ? B.SAND : y <= 11 ? B.WATER : 0; if (W.get(x, y, z) !== v) rput(x, y, z, v); }
+    // 강둑은 모래
+    for (const x of [x0 - 1, x1 + 1]) for (let z = 0; z < W.SZ; z++) { const t = W.topSolid(x, z); if (t > 0 && W.get(x, t, z) === B.GRASS) rput(x, t, z, B.SAND); }
+    bz.forEach((b, i) => {
+      // 다리 앞 비탈: 낮은 땅은 한 칸씩 높여서 주인공도 걸어 올라가요
+      for (let k = 1; k <= 3; k++) for (const x of [x0 - 1 - k, x1 + 1 + k]) for (let dz = -2; dz <= 2; dz++) {
+        const z = b + dz, t = W.topSolid(x, z), want = rvDY - k;
+        if (t < want) { for (let y = t + 1; y <= want; y++) rput(x, y, z, y === want ? B.GRASS : B.DIRT); if (W.get(x, t, z) === B.GRASS) rput(x, t, z, B.DIRT); }
+      }
+      for (let x = x0 - 1; x <= x1 + 1; x++) {
+        for (let dz = -2; dz <= 2; dz++) { rput(x, rvDY, b + dz, B.PLANK); for (let y = rvDY + 1; y <= rvDY + 4; y++) if (W.get(x, y, b + dz)) rput(x, y, b + dz, 0); }
+        for (const dz of [-3, 3]) { rput(x, rvDY, b + dz, B.PLANK); rput(x, rvDY + 1, b + dz, (x - x0) % 2 === 0 || x === x1 + 1 ? B.COLOR + BRC[i] : 0); for (let y = rvDY + 2; y <= rvDY + 4; y++) if (W.get(x, y, b + dz)) rput(x, y, b + dz, 0); }
+      }
+    });
+  }
+  function unbuildHill() { unsnap(hillSnap); if (hillG) { G.scene.remove(hillG); hillG = null; } hillOwner = -1; hillN = [0, 0]; }
+  // 전쟁터 바꾸기 (why: 형제 화면에 알릴 글)
+  function setMap(on, why) {
+    on = !!on; if (on === riv) return;
+    if (on) { unbuildHill(); carve(); } else { unsnap(rivSnap); buildHill(); }
+    riv = on;
+    for (const s of S) if (s && s.order === 'hill') s.order = 'advance';
+    if (why) G.toast(why);
+  }
+  // 강 건너편으로 가야 하면 다리 쪽 목표를 돌려줘요 (chase: 적을 쫓는 중이면 가까운 다리)
+  function riverRoute(u, gx, gz, chase) {
+    const m = rvMid(), us = Math.sign(u.x - m) || 1, gs = Math.sign(gx - m) || 1;
+    if (us === gs) return null;
+    const b = BRZ(); let bi = brAt(u.z);
+    if (bi < 0 || !inRiv(u.x)) bi = chase ? (Math.abs(u.z - b[0]) < Math.abs(u.z - b[1]) ? 0 : 1) : (u.w === 1 ? u.id % 2 : (S[u.w] && S[u.w].br) | 0);
+    const bz = b[bi] + 0.5 + Math.max(-1.2, Math.min(1.2, (u.ph % 1 - 0.5) * 2.4)); // 다리 위에서 살짝 흩어져서 걸어요
+    if (Math.abs(u.z - bz) < 1.1 || (inRiv(u.x) && brAt(u.z) === bi)) return { x: m - us * 6.5, z: bz }; // 다리 위로 쭉 건너요
+    return { x: m + us * 6.5, z: bz }; // 먼저 다리 앞으로
+  }
+  Wr.river = () => riv;
+  Wr.bridgeInfo = () => ({ on: riv, b: (S[myW] && S[myW].br) | 0, name: BRN[(S[myW] && S[myW].br) | 0] });
+  Wr.bridge = function () {
+    if (!riv || !S[myW] || notReady(myW)) return;
+    const b = S[myW].br = 1 - (S[myW].br | 0);
+    if (coop && !host) coopSend({ c: 'br', b });
+    G.toast('🌉 ' + (coop ? '내 병사는 ' : '우리 병사는 ') + BRN[b] + '로 건너요!');
+    G.Snd && G.Snd.click && G.Snd.click();
+  };
+  Wr._river = () => ({ riv, x0: rvX0(), x1: rvX1(), bz: BRZ(), dy: rvDY, snap: rivSnap.size, setMap });
 
   // ---------- 🪂 하늘 보급 상자 (J12/15-3) ----------
   // 가끔(처음 35초 뒤, 그다음 60초마다) 가운데 들판에 낙하산 상자가 8초 동안 흔들흔들 내려와요.
@@ -1298,11 +1372,12 @@
     if (gates.length && gateBump(u)) return; // 🌀 적은 문에 통!
     // 가장 가까운 적
     let tgt = null, td = Math.max(u.T.rng + 6, 9);
-    for (const v of units) { if (v.side === u.side) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
+    const melee = riv && !u.T.shot; // 🏞 칼·창은 강 건너 적을 못 때려요
+    for (const v of units) { if (v.side === u.side || (melee && across(u, v))) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d < td) { td = d; tgt = v; } }
     const ec = castleC(1 - u.side), cd = Math.hypot(ec.x - u.x, ec.z - u.z);
     let gx = u.x, gz = u.z, stop = false;
     let tw = null; // 🏹 가까운 적 궁수탑도 때려요
-    if (towers.length) for (const t of towers) { if (t.side === u.side) continue; const d = Math.hypot(t.x - u.x, t.z - u.z) - 0.6; if (d < td) { td = d; tw = t; tgt = null; } }
+    if (towers.length) for (const t of towers) { if (t.side === u.side || (melee && across(u, t))) continue; const d = Math.hypot(t.x - u.x, t.z - u.z) - 0.6; if (d < td) { td = d; tw = t; tgt = null; } }
     u.fight = (!!tgt || !!tw) && td <= u.T.rng + 1;
     if (tw) {
       if (td <= u.T.rng + 0.4) { stop = true; if (u.cd <= 0) hitTower(u, tw); }
@@ -1317,7 +1392,7 @@
       // 🚩 깃발 둘레에 둥글게 모여요
       const a = u.ph * 1.05, rr = 0.9 + (u.ph % 1) * 2.6, fx = s.flag.x + Math.cos(a) * rr, fz = s.flag.z + Math.sin(a) * rr;
       if (Math.hypot(fx - u.x, fz - u.z) < 0.7) stop = true; else { gx = fx; gz = fz; }
-    } else if (s.order === 'hill') {
+    } else if (s.order === 'hill' && !riv) {
       // 언덕 위 둥글게 퍼져서 지켜요
       const h = hillC(), a = u.ph * 1.05, rr = 1.2 + (u.ph % 1) * 2.4, hx = h.x + Math.cos(a) * rr, hz = h.z + Math.sin(a) * rr;
       if (Math.hypot(hx - u.x, hz - u.z) < 0.7) stop = true; else { gx = hx; gz = hz; }
@@ -1326,12 +1401,14 @@
       if (Math.abs(lineX - u.x) < 1.2) stop = true; else { gx = lineX; gz = u.z; }
     }
     if (!stop) { const gs = gates.length > 1 && !tgt && !tw ? gateSteer(u) : null; if (gs === 'jump') return; if (gs) { gx = gs.x; gz = gs.z; stop = false; } } // 🌀 우리 편 순간이동 문
+    if (!stop && riv) { const rr = riverRoute(u, gx, gz, !!tgt || !!tw); if (rr) { gx = rr.x; gz = rr.z; } } // 🏞 다리로 돌아가요
     if (!stop) {
       let dx = gx - u.x, dz = gz - u.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       // 같은 편끼리 겹치지 않게
       for (const v of units) { if (v === u || v.side !== u.side) continue; const ex = u.x - v.x, ez = u.z - v.z, e = ex * ex + ez * ez; if (e < 0.8 && e > 0.0001) { dx += ex / e * 0.25; dz += ez / e * 0.25; } }
       const l2 = Math.hypot(dx, dz) || 1, sp = u.T.spd * dt;
       let nx = Math.max(1, Math.min(W.SX - 2, u.x + dx / l2 * sp)), nz = Math.max(2, Math.min(W.SZ - 3, u.z + dz / l2 * sp));
+      if (riv && inRiv(nx) && !inRiv(u.x) && brAt(nz) < 0) nx = u.x; // 🏞 다리가 아닌 곳으로는 강에 안 들어가요
       // 앞이 높으면 폴짝 뛰어넘어요 (4칸까지). 더 높으면 옆으로 돌아가요
       let ng = groundAt(nx, nz);
       if (ng - u.y > 4.2 && !(u.hop > 0)) {
@@ -1377,13 +1454,14 @@
     const open = UT.map((T, i) => i).filter(i => UT[i].age <= s.lv.age);
     const pick = open[Math.floor(Math.pow(Math.random(), 0.7) * open.length)];
     if (s.coins >= UT[pick].cost) Wr.make(foe, pick);
-    s.order = mine >= 6 + s.lv.age * 2 ? 'charge' : (mine < them * 0.6 && them > 3) ? 'retreat' : mine >= 4 ? 'hill' : 'advance';
+    s.order = mine >= 6 + s.lv.age * 2 ? 'charge' : (mine < them * 0.6 && them > 3) ? 'retreat' : mine >= 4 && !riv ? 'hill' : 'advance';
   }
   // 형제 대결: 상대 기기가 보낸 병사 상태
   function foeState(d) {
     foeSeen = performance.now();
     if (!S.length) return;
     S[foe].hp = d.c; S[foe].order = d.o; S[foe].lv.age = d.a || 1;
+    if (G.Net.me() === 'jy' && d.rv !== undefined && !!d.rv !== riv) setMap(!!d.rv, (d.rv ? '🏞 ' : '🌿 ') + G.Net.name('jh') + '가 고른 ' + (d.rv ? '강과 다리' : '풀밭') + ' 전쟁터로 맞췄어요');
     if (d.c <= 0) finish('win');
     const seen = new Set();
     for (const [id, t, x, z, hp, mx, sw] of d.u || []) {
@@ -1408,6 +1486,7 @@
       if (G.Net.me() !== 'jy') return;
       host = false; while (units.length) removeUnit(units[0], false); G.toast(G.Net.name(from) + '의 연합군에 합류했어요!');
     }
+    if (d.rv !== undefined && !!d.rv !== riv) setMap(!!d.rv, (d.rv ? '🏞 ' : '🌿 ') + G.Net.name(from) + '가 고른 ' + (d.rv ? '강과 다리' : '풀밭') + ' 전쟁터로 맞췄어요');
     if (d.m !== mid) { mid = d.m; crShown = -1; dropCrate(false); while (units.length) removeUnit(units[0], false); ended = false; G.warEnd && G.warEnd(null); fixN = 0; fixCd = 0; hitAt = [0, 0]; fences.slice().forEach(f => dropFence(f, false)); fenN = 0; towers.slice().forEach(t => dropTower(t, false)); towN = 0; melonReset(); gateReset(); }
     (d.s || []).forEach((a, i) => { const s = S[i]; if (!s || !a) return; s.coins = a[0]; s.lv.mine = a[1]; s.lv.weapon = a[2]; s.lv.armor = a[3]; s.lv.age = a[4] || 1; s.order = ORD[a[5]] ? a[5] : s.order; });
     if (d.h) { if (d.h[0] < S[0].hp - (fixCd > FIX.cd - 1 ? FIX.hp : 0)) hitAt[0] = performance.now(); S[0].hp = d.h[0]; S[1].hp = d.h[1]; }
@@ -1480,6 +1559,7 @@
     if (d.c === 'make' && UT[d.t | 0]) Wr.make(w, d.t | 0);
     else if (d.c === 'up' && UP[d.k]) Wr.upgrade(w, d.k);
     else if (d.c === 'merge') mergeStart(w);
+    else if (d.c === 'br' && S[w]) S[w].br = d.b ? 1 : 0; // 🏞 건널 다리
     else if (d.c === 'turtle') ttStart(w);
     else if (d.c === 'rd' || d.c === 'stomp') {
       const u = units.find(v => v.id === d.id && v.w === w && v.T.big); if (!u || ended) return;
@@ -1522,7 +1602,7 @@
     if (host) {
       if (G.Net.off) return;
       G.Net.pub('coop/st/' + G.Net.me(), {
-        m: mid, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
+        m: mid, rv: riv ? 1 : 0, h: [Math.round(S[0].hp), Math.round(S[1].hp)],
         s: S.map(s => [Math.floor(s.coins), s.lv.mine, s.lv.weapon, s.lv.armor, s.lv.age, s.order]),
         u: units.map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0, u.w, u.king ? 1 : u.mini ? 2 : 0, u.stun > 0 ? 1 : u.kb ? 2 : 0, u.sn | 0, u.tt > 0 ? 1 : 0, u.bn | 0]),
         mg: gone.map(a => a[0]),
@@ -1594,7 +1674,7 @@
       sendT -= dt;
       if (sendT <= 0) {
         sendT = 0.2;
-        G.Net.pub('war/' + G.Net.me(), { c: S[me].hp, o: S[me].order, a: S[me].lv.age, u: units.filter(u => u.side === me).map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0]) }, false);
+        G.Net.pub('war/' + G.Net.me(), { c: S[me].hp, o: S[me].order, a: S[me].lv.age, rv: riv ? 1 : 0, u: units.filter(u => u.side === me).map(u => [u.id, u.t, +u.x.toFixed(1), +u.z.toFixed(1), Math.round(u.hp), u.maxhp, u.swing > 0.2 ? 1 : 0]) }, false);
         if (hitQ.h.length || hitQ.c) { G.Net.pub('warhit/' + G.Net.other(G.Net.me()), { h: hitQ.h, c: hitQ.c }, false); hitQ = { h: [], c: 0 }; }
       }
     }

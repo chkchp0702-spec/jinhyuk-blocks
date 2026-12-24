@@ -69,7 +69,7 @@
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
     G.Egg && G.Egg.init(w, m);
-    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock', 'Pattern', 'Scale', 'Housewarm']) G[k] && G[k].init(w, m);
+    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock', 'Pattern', 'Scale', 'Housewarm', 'Cards', 'Sand']) G[k] && G[k].init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -405,6 +405,7 @@
     inv[ik(b)]++; G.toastOnce('dig' + b, INFO[b].name + ' +1', 0.6); renderBar(); queueSave();
   }
   function place() {
+    if (G.Sand && G.Sand.busy()) { G.Sand.place(target()); return; } // 🏰 모래성: 놓기 = 모래 (조개 테두리 안에만)
     if (G.Yard && G.Yard.busy()) return;
     if (build) {
       if (!fpGhost) { G.toast('땅을 바라봐요'); return; }
@@ -513,7 +514,7 @@
     if (!started) return;
     keys[e.code] = true;
     const n = parseInt(e.key, 10);
-    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') G.War.order(G.War.myWallet(), 'hill'); if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyP') G.War.gate(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyE') G.War.turtle(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
+    if (mode === 'war') { if (n >= 1 && n <= 6) G.War.make(G.War.myWallet(), n - 1); if (e.code === 'KeyR') G.War.repair(); if (e.code === 'KeyH') { if (G.War.river()) G.War.bridge(); else G.War.order(G.War.myWallet(), 'hill'); } if (e.code === 'KeyG') G.War.fence(); if (e.code === 'KeyT') G.War.tower(); if (e.code === 'KeyP') G.War.gate(); if (e.code === 'KeyV') G.War.merge(); if (e.code === 'KeyB') G.War.melon(); if (e.code === 'KeyX') G.War.ride(); if (e.code === 'KeyE') G.War.turtle(); if (e.code === 'KeyF') { const i = G.War.towerInfo(); if (i.top) G.War.towerShoot(); else if (i.near) G.War.climb(); } }
     else if (n >= 1 && n <= 9 && barList[n - 1]) { sel = barList[n - 1]; renderBar(); }
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && mode !== 'war') $('shop').hidden ? openShop() : closeShop();
@@ -637,6 +638,10 @@
   showStart();
   document.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => { who = b.dataset.who; try { localStorage.setItem('jc-who', who); } catch (e) { } showStart(); }));
   $('whoChange').addEventListener('click', () => { who = null; $('who').hidden = false; $('worlds').hidden = true; });
+  // 🏞 전쟁터 고르기 (풀밭 / 강과 다리) — 전쟁 카드 아래 줄
+  const wmapSync = () => { let m = 'grass'; try { m = localStorage.getItem('jc-warmap') || 'grass'; } catch (e) { } document.querySelectorAll('[data-wmap]').forEach(b => b.classList.toggle('on', b.dataset.wmap === m)); };
+  document.querySelectorAll('[data-wmap]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem('jc-warmap', b.dataset.wmap); } catch (er) { } wmapSync(); G.Snd && G.Snd.click && G.Snd.click(); }));
+  wmapSync();
   document.querySelectorAll('[data-world]').forEach(b => b.addEventListener('click', () => { init(who, b.dataset.world, { pvp: b.dataset.pvp === '1', coop: b.dataset.pvp === '2' }); begin(); }));
   $('toWorlds').addEventListener('click', () => { doSave(); location.reload(); });
   // 마을 오가기
@@ -766,7 +771,7 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic', 'Pattern', 'Scale']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic', 'Pattern', 'Scale', 'Cards', 'Sand']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); document.body.classList.toggle('sanding', !!(G.Sand && G.Sand.busyBuild())); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
     if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); G.Detective && G.Detective.update(run ? dt : 0, { time, cityView }); G.Mail && G.Mail.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Xmas) { G.Xmas.update(run ? dt : 0, { time, cityView }); G.Clock && G.Clock.update(run ? dt : 0, { time, cityView }); G.Housewarm && G.Housewarm.update(run ? dt : 0, { time, cityView }); }
@@ -912,6 +917,7 @@
   $('warUpList').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (!b) return; WR.upgrade(WR.myWallet(), b.dataset.up); warUp(); warPanel(); });
   // ⛰ 깃발 언덕: 누가 차지했나요
   function hillLine() {
+    if (WR.river && WR.river()) { const bi = WR.bridgeInfo(); return `<small class="hill">🏞 강과 다리 전쟁터 · ${WR.coop() ? '내' : '우리'} 병사는 ${bi.name}로 건너요</small>`; }
     const h = WR.hillInfo(), mine = h.owner === h.me, foeN = WR.pvp() ? G.Net.name(G.Net.other(who)) : '컴퓨터';
     const t = h.owner < 0 ? (h.n[0] + h.n[1] ? '⛰ 언덕: 비겼어요 ' + h.n[h.me] + ' : ' + h.n[1 - h.me] : '⛰ 언덕: 아직 아무도 없어요 · [언덕]을 눌러요')
       : mine ? '⛰ 언덕: ' + (WR.coop() ? '우리' : '내') + ' 편! +' + h.coin + '원/초 (' + h.n[h.me] + ' : ' + h.n[1 - h.me] + ')' : '⛰ 언덕: ' + foeN + ' 편 (' + h.n[h.me] + ' : ' + h.n[1 - h.me] + ')';
@@ -926,6 +932,10 @@
     $('warMid').innerHTML = (WR.pvp() ? `<small>${G.Net.state}</small>` : '') + `<b>${Math.floor(st.coins)}원</b> <small>+${4 + 3 * st.lv.mine}/초 · ${WR.AGES[st.lv.age]} · ${cnt}</small>` + (WR.waiting() ? `<small class="wait">${G.Net.name(G.Net.other(who))}가 전쟁 세상 → 형제 대결로 들어오길 기다리는 중</small>` : '') + (WR.coop() ? `<small class="wait">🤝 ${WR.coopInfo()}</small>` : '') + hillLine();
     warPanel();
     if (!$('warUp').hidden) warUp();
+    // 🏞 강과 다리 전쟁터: [⛰ 언덕] 대신 [🌉 다리] 단추
+    const bi = WR.bridgeInfo ? WR.bridgeInfo() : { on: false }, bb = $('warBridge'), hb = document.querySelector('.wo[data-o=hill]');
+    bb.hidden = !bi.on; if (hb) hb.hidden = bi.on;
+    if (bi.on) { const t = '🌉 ' + (bi.b ? '보라' : '노랑'); if (bb.textContent !== t) bb.textContent = t; bb.dataset.b = bi.b; }
     // 🔨 성 고치기 단추 (컴퓨터랑·연합군만)
     const f = WR.fixInfo(), fb = $('warFix');
     fb.hidden = !f.on; fb.parentNode.classList.toggle('fix', f.on);
@@ -977,6 +987,7 @@
   $('warFence').addEventListener('click', e => { e.stopPropagation(); WR.fence(); G.warHud(); });
   $('warTower').addEventListener('click', e => { e.stopPropagation(); WR.tower(); G.warHud(); });
   $('warGate').addEventListener('click', e => { e.stopPropagation(); WR.gate(); G.warHud(); });
+  $('warBridge').addEventListener('click', e => { e.stopPropagation(); WR.bridge(); G.warHud(); });
   for (const [id, f] of [['warRide', () => WR.ride()], ['warRideOff', () => WR.rideOff()]]) { $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => { e.stopPropagation(); f(); G.warHud(); }); }
   $('warMelon').addEventListener('pointerdown', e => e.stopPropagation());
   $('warMelon').addEventListener('click', e => { e.stopPropagation(); WR.melon(); G.warHud(); });
