@@ -506,6 +506,21 @@ window.G = window.G || {};
     p(x, y, sea ? 0x4fb3ff : wave ? 0xffffff : flagc ? 0xff5a7a : pole ? 0x3b2414 : tower || wall || cren ? 0xd9b46a : 0xf2dc9b, sea || wave || flagc || pole ? 0 : (rnd() - .5) * .14);
   }));
 
+  // ===== 12/24 저녁: 🔍 다른 곳 찾기(133 위) · 🧊 얼음땡(134 위) · 🔮 구슬 길(135 위) =====
+  T(133, p => each((x, y) => {
+    const hA = x >= 1 && x <= 6 && y >= 7 && y <= 12, hB = x >= 9 && x <= 14 && y >= 7 && y <= 12, rA = y >= 4 && y <= 6 && Math.abs(x - 3.5) <= y - 3, rB = y >= 4 && y <= 6 && Math.abs(x - 11.5) <= y - 3;
+    const winA = x >= 2 && x <= 3 && y >= 8 && y <= 9, winB = x >= 10 && x <= 11 && y >= 8 && y <= 9, door = (x === 5 || x === 13) && y >= 10 && y <= 12, ring = Math.abs(Math.hypot(x - 10.5, y - 8.5) - 2.2) < 0.6;
+    p(x, y, ring ? 0xffd23f : winA ? 0x8fd3ff : winB ? 0xffd23f : door ? 0x9b5a2b : rA || rB ? 0xd9534f : hA || hB ? 0xf6e7c8 : 0x8fd18a, ring || winA || winB || door || rA || rB || hA || hB ? 0 : (rnd() - .5) * .12);
+  }));
+  T(134, p => each((x, y) => {
+    const ice = x >= 2 && x <= 7 && y >= 3 && y <= 13, shine = ice && (x - y === -3 || x - y === -2), gol = x >= 9 && x <= 14 && y >= 5 && y <= 13, face = gol && y === 8 && (x === 10 || x === 13), mouth = gol && y === 10 && x >= 11 && x <= 12;
+    p(x, y, shine ? 0xffffff : ice ? 0xbfe9ff : face || mouth ? 0x3b2c20 : gol ? 0xcfeaff : 0x5aa0e0, shine || ice || face || mouth || gol ? 0 : (rnd() - .5) * .1);
+  }));
+  T(135, p => each((x, y) => {
+    const tower = x >= 2 && x <= 4 && y >= 6 && y <= 14, ball = Math.hypot(x - 3, y - 3.5) < 2.2, step = (x >= 5 && x <= 7 && y === 9) || (x >= 7 && x <= 9 && y === 11) || (x >= 9 && x <= 11 && y === 13), cup = x >= 12 && x <= 14 && y >= 12 && y <= 14 && !(x === 13 && y === 12), dot = y === 7 && x % 2 === 0 && x >= 6;
+    p(x, y, ball ? 0x9b59d6 : tower ? 0x8a8a8f : step ? 0xc8a165 : cup ? 0xffd23f : dot ? 0xffffff : 0x7bc96f, ball || tower || step || cup || dot ? 0 : (rnd() - .5) * .12);
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {

@@ -69,7 +69,7 @@
     G.Bath && G.Bath.init(w, m);
     G.Ducks && G.Ducks.init(w, m);
     G.Egg && G.Egg.init(w, m);
-    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock', 'Pattern', 'Scale', 'Housewarm', 'Cards', 'Sand']) G[k] && G[k].init(w, m);
+    for (const k of ['Tower', 'Rope', 'Face', 'Cake', 'Stars', 'Frog', 'Relay', 'Mole', 'Detective', 'Frisbee', 'Jigsaw', 'Apple', 'Mail', 'Carol', 'Magic', 'Xmas', 'Clock', 'Pattern', 'Scale', 'Housewarm', 'Cards', 'Sand', 'Diff', 'Tag', 'Marble']) G[k] && G[k].init(w, m);
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
@@ -381,6 +381,7 @@
   };
   const guard = (x, y, z) => { const w = G.isProtected(x, y, z); if (w) G.toastOnce('guard', G.Net.name(w) + '가 만든 거라 부술 수 없어요', 1.5); return !!w; };
   function dig() {
+    if (G.Marble && G.Marble.busy()) { G.Marble.dig(target()); return; } // 🔮 구슬 길: 내가 놓은 블록만 캐요
     if (G.Yard && G.Yard.busy()) return; // 🐻·🧽 노는 동안엔 마당을 안 부숴요
     cam.getWorldDirection(dir);
     if (mode === 'war') { G.War.playerAttack(P.eye(), dir); return; }
@@ -406,6 +407,7 @@
   }
   function place() {
     if (G.Sand && G.Sand.busy()) { G.Sand.place(target()); return; } // 🏰 모래성: 놓기 = 모래 (조개 테두리 안에만)
+    if (G.Marble && G.Marble.busy()) { G.Marble.place(target()); return; } // 🔮 구슬 길: 마당 안 내 쪽에만
     if (G.Yard && G.Yard.busy()) return;
     if (build) {
       if (!fpGhost) { G.toast('땅을 바라봐요'); return; }
@@ -771,7 +773,7 @@
     if (started && G.Tug) G.Tug.update(run ? dt : 0, { time, cityView });
     if (started && G.Piggy) G.Piggy.update(run ? dt : 0, { time, cityView });
     if (started && G.Paint) G.Paint.update(run ? dt : 0, { time, cityView });
-    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic', 'Pattern', 'Scale', 'Cards', 'Sand']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); document.body.classList.toggle('sanding', !!(G.Sand && G.Sand.busyBuild())); }
+    if (started && G.Mugung) { G.Mugung.update(run ? dt : 0, { time, cityView }); G.Sponge.update(run ? dt : 0, { time, cityView }); G.Robot.update(run ? dt : 0, { time, cityView }); G.Bowl.update(run ? dt : 0, { time, cityView }); G.Pizza.update(run ? dt : 0, { time, cityView }); G.Tower.update(run ? dt : 0, { time, cityView }); G.Rope.update(run ? dt : 0, { time, cityView }); G.Face.update(run ? dt : 0, { time, cityView }); for (const k of ['Stars', 'Frog', 'Relay', 'Mole', 'Jigsaw', 'Apple', 'Carol', 'Magic', 'Pattern', 'Scale', 'Cards', 'Sand', 'Diff', 'Tag', 'Marble']) G[k] && G[k].update(run ? dt : 0, { time, cityView }); G.Yard.ui(cityView); document.body.classList.toggle('sanding', !!(G.Sand && G.Sand.busyBuild())); document.body.classList.toggle('marbling', !!(G.Marble && G.Marble.busy())); }
     if (started && G.Rescue) G.Rescue.update(run ? dt : 0, { time, cityView });
     if (started && G.Bath) { G.Bath.update(run ? dt : 0, { time, cityView }); G.Ducks.update(run ? dt : 0, { time, cityView }); G.Egg.update(run ? dt : 0, { time, cityView }); G.Cake.update(run ? dt : 0, { time, cityView }); G.Detective && G.Detective.update(run ? dt : 0, { time, cityView }); G.Mail && G.Mail.update(run ? dt : 0, { time, cityView }); }
     if (started && G.Xmas) { G.Xmas.update(run ? dt : 0, { time, cityView }); G.Clock && G.Clock.update(run ? dt : 0, { time, cityView }); G.Housewarm && G.Housewarm.update(run ? dt : 0, { time, cityView }); }
@@ -1007,7 +1009,7 @@
   $('warAgain').addEventListener('click', () => { WR.restart(); $('warEnd').hidden = true; });
 
   // 새 놀이(fun.js)가 쓰는 것들
-  G.ui = { syncMove, renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who, stopBuild: () => setBuild(null), target: () => target() };
+  G.ui = { syncMove, renderBar, queueSave, updateHud, isCity: () => cityView, mode: () => mode, who: () => who, stopBuild: () => setBuild(null), target: () => target(), sel: () => sel };
 
   // ---------- 채팅 ----------
   const QUICK = ['안녕!', '이리 와!', '도와줘!', '최고야!', '같이 짓자', '공격해!', '후퇴!', 'ㅋㅋㅋ', '고마워', '잘 자'];

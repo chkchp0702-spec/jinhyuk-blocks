@@ -357,6 +357,43 @@ window.G = window.G || {};
       }
     },
     {
+      // 🔍 다른 곳 찾기 (J12/24-4): 풀밭 + 조약돌 길. 집 두 채는 diff.js 가 그려요
+      k: 'diff', e: '🔍', n: '다른 곳 찾기', s: '똑같아 보이는 집 두 채! 다른 곳을 찾아요', b: B.DIFF, make() {
+        const L = [];
+        for (let f = 0; f <= 14; f++) for (let r = -9; r <= 9; r++) {
+          const edge = f === 14 || r === -9 || r === 9, path = f >= 1 && f <= 6 && Math.abs(r) <= 1;
+          L.push([f, 0, r, edge ? B.COBBLE : path ? B.COBBLE : B.GRASS]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 6, B.DIFF]); return L;
+      }
+    },
+    {
+      // 🧊 얼음땡 (J12/24-5): 나무 마루 마당. 골렘·얼음 기둥은 tag.js 가 그려요
+      k: 'tag', e: '🧊', n: '얼음땡 마당', s: '골렘이 술래! 얼음 되면 형제가 땡!', b: B.TAG, make() {
+        const L = [];
+        for (let f = 0; f <= 14; f++) for (let r = -8; r <= 8; r++) {
+          const edge = f === 14 || r === -8 || r === 8;
+          L.push([f, 0, r, edge ? B.COBBLE : (f + r) % 2 ? B.PLANK : B.SAND]);
+          if (edge && (f + r) % 2 === 0) L.push([f, 1, r, B.HEDGE]);
+        }
+        L.push([0, 1, 6, B.TAG]); return L;
+      }
+    },
+    {
+      // 🔮 구슬 길 (J12/24-6): 생울타리로 둘러싼 풀밭 + 구슬 탑(5칸). 구슬·컵·별·점선은 marble.js 가 그려요
+      k: 'marble', e: '🔮', n: '구슬 길 마당', s: '블록으로 길을 놓아 구슬을 컵에 쏙!', b: B.MRB, make() {
+        const L = [];
+        for (let f = 0; f <= 15; f++) for (let r = -8; r <= 8; r++) {
+          const ring = f >= 1 && (f === 1 || f === 15 || r === -8 || r === 8);
+          L.push([f, 0, r, ring ? B.COBBLE : f === 0 ? B.COBBLE : B.GRASS]);
+          if (ring) L.push([f, 1, r, B.HEDGE]);
+        }
+        for (let y = 1; y <= 5; y++) L.push([2, y, 0, y === 5 ? B.PLANK : B.COBBLE]);
+        L.push([0, 1, 6, B.MRB]); return L;
+      }
+    },
+    {
       k: 'notes', e: '🎹', n: '도레미 계단', s: '한 칸씩 올라가면 도레미파솔라시~', b: 26, make() {
         const L = [];
         for (let r = -1; r <= 1; r++) for (let i = 0; i < 7; i++) fillUnder(L, i, i, r, B.NOTE + i, B.WALL);
@@ -441,7 +478,7 @@ window.G = window.G || {};
     const [fx, fz] = facing();
     return { x: t.x + t.n[0], y: t.y + t.n[1], z: t.z + t.n[2], fx, fz };
   }
-  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE, B.JIG, B.APL, B.CAROL, B.MAGIC, B.PAT, B.SCL, B.CRD, B.SNDC]); // 값에 마당 방향 4가지가 들어가는 시작 블록
+  const DIR4 = new Set([B.TUG, B.MUG, B.SPG, B.ROB, B.BOWL, B.PIZ, B.TWR, B.ROPE, B.FACE, B.STAR, B.FROG, B.RELAY, B.MOLE, B.JIG, B.APL, B.CAROL, B.MAGIC, B.PAT, B.SCL, B.CRD, B.SNDC, B.DIFF, B.TAG, B.MRB]); // 값에 마당 방향 4가지가 들어가는 시작 블록
   function cellsAt(st, o) {
     const rx = -o.fz, rz = o.fx, out = [];
     for (const [f, y, r, b] of st.cells) out.push([o.x + f * o.fx + r * rx, o.y + y, o.z + f * o.fz + r * rz, DIR4.has(b) ? b + (o.fx > 0 ? 0 : o.fx < 0 ? 1 : o.fz > 0 ? 2 : 3) : b]);
@@ -549,7 +586,10 @@ window.G = window.G || {};
     if (was.k === 'scl') G.toastOnce('sclhelp', '⚖ 오른쪽 시작 블록을 바라보고 [⚖ 흔들 저울]! 내려갈 것 같은 쪽 발판에 서요', 60);
     if (was.k === 'card') G.toastOnce('crdhelp', '🃏 오른쪽 시작 블록을 바라보고 [🃏 짝 찾기]! 카드 위로 걸어가면 휙 뒤집혀요', 60);
     if (was.k === 'sand') G.toastOnce('sndhelp', '🏖 오른쪽 시작 블록을 바라보고 [🏰 모래성 쌓기]! 파도가 오기 전에 높이높이', 60);
-    if (was.k === 'card' || was.k === 'sand' || was.k === 'pat' || was.k === 'scl' || was.k === 'carol' || was.k === 'magic' || was.k === 'jig' || was.k === 'apple' || was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
+    if (was.k === 'diff') G.toastOnce('difhelp', '🔍 오른쪽 시작 블록을 바라보고 [🔍 다른 곳 찾기]! 오른쪽 집에서 다른 곳을 찾아요', 60);
+    if (was.k === 'tag') G.toastOnce('taghelp', '🧊 오른쪽 시작 블록을 바라보고 [🧊 얼음땡]! 골렘한테 잡히면 얼음, 형제가 닿으면 땡', 60);
+    if (was.k === 'marble') G.toastOnce('mrbhelp', '🔮 오른쪽 시작 블록을 바라보고 [🔮 구슬 길]! 블록으로 길을 놓아 구슬을 컵으로', 60);
+    if (was.k === 'diff' || was.k === 'tag' || was.k === 'marble' || was.k === 'card' || was.k === 'sand' || was.k === 'pat' || was.k === 'scl' || was.k === 'carol' || was.k === 'magic' || was.k === 'jig' || was.k === 'apple' || was.k === 'mole' || was.k === 'stars' || was.k === 'frog' || was.k === 'relay' || was.k === 'tower' || was.k === 'rope' || was.k === 'face' || was.k === 'bowl' || was.k === 'pizza' || was.k === 'robot' || was.k === 'mugung' || was.k === 'sponge' || was.k === 'board' || was.k === 'tune' || was.k === 'tug' || was.k === 'paint') Pl.stampStop(); // 말판은 하나면 충분해요 → 바로 [🎲 굴리기] 할 수 있게
     G.ui && G.ui.queueSave && G.ui.queueSave();
     return true;
   };
