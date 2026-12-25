@@ -16,6 +16,7 @@ local evChoose = remotes:WaitForChild("Choose")
 local evAttack = remotes:WaitForChild("Attack")
 local evReset = remotes:WaitForChild("Reset")
 local evChangeJob = remotes:WaitForChild("ChangeJob")
+local evBag = remotes:WaitForChild("Bag")
 
 local VILLAGE_R = 48
 local GOLD = Color3.fromRGB(243, 207, 107)
@@ -36,6 +37,7 @@ local JOB_CARDS = {
 	{ id = "archer", icon = "🏹", name = "궁수", desc = "가장 멀리서 빠르게 쏨", tip = "활 · 사거리가 가장 김" },
 	{ id = "assassin", icon = "🗡️", name = "암살자", desc = "아주 빠른 근접 공격", tip = "단검 · 25% 확률로 치명타 2배" },
 }
+local GRADE_COLORS = { Color3.fromRGB(223, 227, 238), Color3.fromRGB(127, 212, 122), Color3.fromRGB(91, 176, 255), Color3.fromRGB(192, 139, 255), Color3.fromRGB(243, 207, 107) }
 local JOB_ICON = { warrior = "⚔️", mage = "🔮", archer = "🏹", assassin = "🗡️" }
 
 ---------------------------------------------------------------- 화면 만들기
@@ -141,7 +143,46 @@ cdCover.BorderSizePixel = 0
 cdCover.Active = false
 cdCover.Parent = atkBtn
 corner(cdCover, 48)
-local atkHint = label(hud, "공격: 버튼 · 마우스 왼쪽 · F", UDim2.new(0, 220, 0, 20), UDim2.new(1, -352, 1, -58), DIM, 14)
+local atkHint = label(hud, "공격: 마우스 왼쪽·F · 물약: Q · 가방: B", UDim2.new(0, 220, 0, 20), UDim2.new(1, -352, 1, -58), DIM, 14)
+
+-- 물약 버튼 (공격 버튼 왼쪽) · 가방 버튼 (메뉴 버튼 왼쪽)
+local potBtn = button(hud, "🧪", UDim2.new(0, 64, 0, 64), UDim2.new(1, -366, 1, -130), Color3.fromRGB(178, 58, 58), PALE, 28)
+corner(potBtn, 32)
+local potCount = label(potBtn, "0", UDim2.new(0, 26, 0, 20), UDim2.new(1, -18, 0, -6), PALE, 15)
+potCount.BackgroundTransparency = 0
+potCount.BackgroundColor3 = INK
+corner(potCount, 10)
+local bagBtn = button(hud, "🎒", UDim2.new(0, 46, 0, 46), UDim2.new(1, -110, 0, 64), INK, PALE, 24)
+bagBtn.BackgroundTransparency = 0.25
+
+-- 가방·상점 창
+local bag = Instance.new("Frame")
+bag.Size = UDim2.new(0, 520, 0.84, 0)
+bag.Position = UDim2.new(0.5, -260, 0.08, 0)
+bag.BackgroundColor3 = PANEL
+bag.Visible = false
+bag.Active = true
+bag.Parent = gui
+corner(bag, 18)
+local bagTitle = label(bag, "", UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 6), GOLD, 28)
+local bagGold = label(bag, "", UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 0, 40), DIM, 15)
+local tabBuy = button(bag, "사기", UDim2.new(0, 90, 0, 32), UDim2.new(0.5, -200, 0, 64), INK, PALE, 17)
+local tabSell = button(bag, "팔기", UDim2.new(0, 90, 0, 32), UDim2.new(0.5, -100, 0, 64), INK, PALE, 17)
+local tabBag = button(bag, "내 장비·가방", UDim2.new(0, 190, 0, 32), UDim2.new(0.5, 0, 0, 64), INK, PALE, 17)
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, -24, 1, -160)
+list.Position = UDim2.new(0, 12, 0, 104)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 8
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = bag
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 4)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = list
+local bagClose = button(bag, "닫기", UDim2.new(1, -24, 0, 42), UDim2.new(0, 12, 1, -50), GOLD, INK, 22)
 
 -- 다친 화면
 local flash = Instance.new("Frame")
@@ -231,6 +272,9 @@ local resetBtn = button(menu, "캐릭터 새로 만들기", UDim2.new(0, 190, 0,
 
 ---------------------------------------------------------------- 상태
 local state = nil
+local bagMode = "bag" -- buy · sell · bag
+local shopOpen = false
+local lastPotion = 0
 local lastAttack = 0
 local holding = false
 
@@ -277,11 +321,151 @@ local function refresh()
 		.. "\n버전 " .. tostring(state.version)
 end
 
+-- 가방·상점 목록 그리기 (내용은 서버가 보내 준 그대로)
+local rowOrder = 0
+local function addRow(title, titleColor, sub, btnText, enabled, onClick)
+	rowOrder = rowOrder + 1
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -10, 0, 50)
+	row.BackgroundColor3 = INK
+	row.BackgroundTransparency = 0.5
+	row.LayoutOrder = rowOrder
+	row.Parent = list
+	corner(row, 10)
+	local t = label(row, title, UDim2.new(1, -150, 0, 24), UDim2.new(0, 10, 0, 3), titleColor, 18)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextWrapped = false
+	local d = label(row, sub, UDim2.new(1, -150, 0, 18), UDim2.new(0, 10, 0, 28), DIM, 13)
+	d.TextXAlignment = Enum.TextXAlignment.Left
+	d.TextWrapped = false
+	if btnText then
+		local b = button(row, btnText, UDim2.new(0, 126, 0, 36), UDim2.new(1, -134, 0, 7), enabled and GOLD or Color3.fromRGB(42, 48, 104), enabled and INK or DIM, 15)
+		if enabled and onClick then
+			b.Activated:Connect(onClick)
+		end
+	end
+end
+
+local function renderBag()
+	if not state or state.none or not bag.Visible then
+		return
+	end
+	for _, ch in ipairs(list:GetChildren()) do
+		if ch:IsA("Frame") then
+			ch:Destroy()
+		end
+	end
+	rowOrder = 0
+	bagTitle.Text = shopOpen and "🛒 상점" or "🎒 가방"
+	bagGold.Text = "🪙 " .. state.gold .. " · 🧪 " .. state.pot .. "/" .. state.potMax .. " · 가방 " .. #state.inv .. "/" .. state.invMax
+	tabBuy.Visible = shopOpen
+	tabSell.Visible = shopOpen
+	tabBuy.BackgroundColor3 = bagMode == "buy" and GOLD or INK
+	tabBuy.TextColor3 = bagMode == "buy" and INK or PALE
+	tabSell.BackgroundColor3 = bagMode == "sell" and GOLD or INK
+	tabSell.TextColor3 = bagMode == "sell" and INK or PALE
+	tabBag.BackgroundColor3 = bagMode == "bag" and GOLD or INK
+	tabBag.TextColor3 = bagMode == "bag" and INK or PALE
+	if bagMode == "buy" then
+		local why = state.pot >= state.potMax and "가득 참" or state.gold < state.potPrice and "골드 부족" or nil
+		addRow("🧪 체력 물약", Color3.fromRGB(255, 138, 138), "체력을 절반 채움 · 최대 " .. state.potMax .. "개", why or ("사기 " .. state.potPrice .. "🪙"), why == nil, function()
+			evBag:FireServer("buyPot")
+		end)
+		for _, it in ipairs(state.shop) do
+			local no = it.why ~= "" and it.why or state.gold < it.price and "골드 부족" or #state.inv >= state.invMax and "가방 가득" or nil
+			addRow("[" .. it.gradeName .. "] " .. it.name, GRADE_COLORS[it.t + 1], it.slotName .. " · " .. it.desc .. " · Lv." .. it.lv .. "부터", no or ("사기 " .. it.price .. "🪙"), no == nil, function()
+				evBag:FireServer("buy", it.id)
+			end)
+		end
+	elseif bagMode == "sell" then
+		if #state.inv == 0 then
+			addRow("가방에 팔 물건이 없음", DIM, "몬스터를 잡으면 가끔 장비를 떨어뜨림", nil, false, nil)
+		end
+		for k, it in ipairs(state.inv) do
+			addRow("[" .. it.gradeName .. "] " .. it.name, GRADE_COLORS[it.t + 1], it.slotName .. " · " .. it.desc, "팔기 +" .. it.sell .. "🪙", true, function()
+				evBag:FireServer("sell", k)
+			end)
+		end
+	else
+		addRow("입고 있는 장비", GOLD, "무기 · 갑옷 · 장신구", nil, false, nil)
+		for _, it in ipairs(state.eq) do
+			if it.empty then
+				addRow(it.slotName .. " 없음", DIM, "상점에서 사거나 몬스터에게서 얻기", nil, false, nil)
+			else
+				addRow("[" .. it.gradeName .. "] " .. it.name, GRADE_COLORS[it.t + 1], it.slotName .. " · " .. it.desc, "벗기", true, function()
+					evBag:FireServer("off", it.slot)
+				end)
+			end
+		end
+		addRow("가방 속 (" .. #state.inv .. "/" .. state.invMax .. ")", GOLD, #state.inv == 0 and "비어 있음" or "입기를 누르면 바로 장착", nil, false, nil)
+		for k, it in ipairs(state.inv) do
+			addRow("[" .. it.gradeName .. "] " .. it.name, GRADE_COLORS[it.t + 1], it.slotName .. " · " .. it.desc, it.why ~= "" and it.why or "입기", it.why == "", function()
+				evBag:FireServer("on", k)
+			end)
+		end
+	end
+end
+
+local function openBag(shop)
+	if not state or state.none then
+		return
+	end
+	shopOpen = shop
+	bagMode = shop and "buy" or "bag"
+	menu.Visible = false
+	bag.Visible = true
+	renderBag()
+end
+tabBuy.Activated:Connect(function()
+	bagMode = "buy"
+	renderBag()
+end)
+tabSell.Activated:Connect(function()
+	bagMode = "sell"
+	renderBag()
+end)
+tabBag.Activated:Connect(function()
+	bagMode = "bag"
+	renderBag()
+end)
+bagClose.Activated:Connect(function()
+	bag.Visible = false
+end)
+bagBtn.Activated:Connect(function()
+	if bag.Visible then
+		bag.Visible = false
+	else
+		openBag(false)
+	end
+end)
+
+local function usePotion()
+	if not state or state.none then
+		return
+	end
+	if state.pot <= 0 then
+		showMsg("🧪 물약이 없음 · 마을 상점에서 살 수 있음", 2)
+		return
+	end
+	if os.clock() - lastPotion < state.potCd then
+		return
+	end
+	lastPotion = os.clock()
+	evBag:FireServer("potion")
+end
+potBtn.Activated:Connect(usePotion)
+
 local first = true
 evState.OnClientEvent:Connect(function(s)
 	local had = state and not state.none
 	state = s
 	refresh()
+	if s and not s.none then
+		potCount.Text = tostring(s.pot)
+		renderBag()
+	else
+		bag.Visible = false
+	end
 	if s and not s.none and (first or not had) then
 		showMsg("🏘️ 초보자 마을\n문 밖으로 나가 몬스터를 사냥해 보기", 4)
 	end
@@ -324,7 +508,7 @@ local function flat(v)
 end
 
 local function tryAttack()
-	if not state or state.none or menu.Visible or jobFrame.Visible then
+	if not state or state.none or menu.Visible or jobFrame.Visible or bag.Visible then
 		return
 	end
 	local now = os.clock()
@@ -383,6 +567,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.F or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		holding = true
 		tryAttack()
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		usePotion()
+	elseif input.KeyCode == Enum.KeyCode.B then
+		if bag.Visible then
+			bag.Visible = false
+		else
+			openBag(false)
+		end
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -428,6 +620,16 @@ evFx.OnClientEvent:Connect(function(kind, data)
 		end
 	elseif kind == "exp" then
 		floatText(data.pos + Vector3.new(0, 2, 0), "+" .. data.exp .. " 경험치 · +" .. data.gold .. "🪙", Color3.fromRGB(159, 220, 255), 19)
+	elseif kind == "shop" then
+		openBag(true)
+	elseif kind == "drop" then
+		showMsg(data.text, 3.2)
+	elseif kind == "heal" then
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			floatText(hrp.Position, "+" .. data.n, Color3.fromRGB(159, 220, 255), 22)
+		end
 	elseif kind == "job" then
 		showMsg("🔄 직업을 " .. data.name .. "(으)로 바꿨음\n레벨·골드는 그대로", 3)
 	elseif kind == "lvup" then

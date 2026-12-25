@@ -43,6 +43,20 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 #atk{position:fixed;right:max(26px,env(safe-area-inset-right));bottom:30px;width:104px;height:104px;border-radius:50%;font-size:44px;background:radial-gradient(circle at 35% 30%,#ffe9a8,#c9932c);color:#2b1a02;box-shadow:0 6px 0 #6b4c12,0 0 26px rgba(243,207,107,.5);display:none}
 #atk:active,#atk.on{transform:translateY(4px);box-shadow:0 2px 0 #6b4c12}
 #atk i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.45) var(--cd,0deg),transparent 0);pointer-events:none}
+#pot{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 122px);bottom:26px;width:66px;height:66px;border-radius:50%;font-size:28px;background:radial-gradient(circle at 35% 30%,#ffb3b3,#b23a3a);box-shadow:0 5px 0 #5a1c1c;display:none}
+#pot b{position:absolute;right:-4px;top:-6px;background:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:14px;font-weight:400;padding:1px 7px;color:var(--pale)}
+#pot i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.5) var(--cd,0deg),transparent 0);pointer-events:none}
+#bShop{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);font-size:22px;padding:11px 26px;border-radius:16px;background:linear-gradient(#ffe08a,#c9932c);color:#2b1a02;box-shadow:0 5px 0 #6b4c12,0 0 24px rgba(243,207,107,.5);display:none}
+.panel.wide{width:min(640px,96vw);display:flex;flex-direction:column}
+.tabs{display:flex;gap:6px;justify-content:center;margin:4px 0 8px}
+.tabs button{font-size:16px;padding:7px 14px;border-radius:12px;background:#1d2455;border:1px solid var(--line)}
+.tabs button.sel{background:var(--gold);color:#2b1a02;border-color:var(--gold)}
+#bagL{overflow:auto;flex:1;min-height:90px;max-height:52vh;text-align:left;margin-bottom:10px;touch-action:pan-y}
+#bagL p.sec{color:var(--gold);margin:8px 0 2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid rgba(58,69,144,.6)}
+.row span{flex:1;min-width:0}.row b{font-weight:400;font-size:17px;display:block}.row i{font-style:normal;font-size:13px;color:var(--dim);display:block}
+.rb{font-size:15px;padding:8px 12px;border-radius:11px;background:linear-gradient(#ffe08a,#c9932c);color:#2b1a02;white-space:nowrap}
+.rb.off{background:#2a3068;color:var(--dim)}
 #joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(238,240,255,.3);background:rgba(238,240,255,.07);left:max(40px,env(safe-area-inset-left));bottom:34px;pointer-events:none;opacity:.6;display:none}
 #joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(238,240,255,.45)}
 #flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.7) 100%);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -66,7 +80,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 .panel p{font-size:16px;line-height:1.55;color:var(--dim);margin:6px 0}
 @media (max-width:620px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:430px){.card em{font-size:36px}.card{font-size:12.5px;padding:6px}.card b{font-size:18px}#atk{width:88px;height:88px;font-size:36px}}
-@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
+@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
@@ -83,23 +97,26 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
   <div class="bar" id="xpB"><u></u><span></span></div>
 </div>
 <div class="hud" id="zone" style="display:none"></div>
-<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
+<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bBag">🎒</button><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
 <div class="hud chip" id="net" style="display:none"></div>
 <div class="hud" id="msg"></div>
 <button id="atk"><span id="atkE">⚔️</span><i></i></button>
+<button id="pot">🧪<b id="potN">0</b><i></i></button>
+<button id="bShop">🛒 상점 열기</button>
 
 <div class="screen on" id="title">
   <h1>LEGENDS OF FANTASY<small>네 종족의 인정을 받고, 마왕에게서 세계를 구할 영웅의 이야기</small></h1>
   <p class="sub" id="titleSub"></p>
   <button class="big" id="bStart">모험 시작</button>
-  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 버튼: 공격<br>💻 WASD 이동 · 마우스 끌기 둘러보기 · 스페이스/J 공격<br><span id="ver"></span></p>
+  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 둘러보기 · 스페이스/J 공격 · Q 물약 · B 가방<br><span id="ver"></span></p>
 </div>
 <div class="screen" id="race"><h2>종족 고르기</h2><p class="sub">어느 종족으로 모험을 시작할지 고르기</p><div class="cards" id="raceC"></div></div>
 <div class="screen" id="job"><h2>직업 고르기</h2><p class="sub">직업마다 무기와 싸우는 방법이 다름</p><div class="cards" id="jobC"></div><button class="ghostbtn" id="bBackRace">← 종족 다시 고르기</button></div>
+<div class="screen" id="bag"><div class="panel wide"><h2 id="bagT"></h2><p id="bagG"></p><div class="tabs"><button id="tabBuy">사기</button><button id="tabSell">팔기</button><button id="tabBag">내 장비·가방</button></div><div id="bagL"></div><button class="big" id="bBagX">닫기</button></div></div>
 <div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='0d923a87ee';
+(function(){var LFV='7eafc116a8';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;

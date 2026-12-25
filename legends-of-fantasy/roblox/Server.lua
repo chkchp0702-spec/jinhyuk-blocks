@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v0.2"
+local VERSION = "v0.3"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -41,16 +41,82 @@ local function expNeed(lv)
 	return math.floor(50 * (lv ^ 1.4))
 end
 
+---------------------------------------------------------------- 아이템 (개발 3단계: 장비·인벤토리·상점)
+-- 등급: 일반 → 고급 → 희귀 → 영웅 → 전설. 전설은 상점에서 팔지 않음(기획서의 최종 무기 자리)
+local GRADE_NAMES = { "일반", "고급", "희귀", "영웅", "전설" }
+local GRADE_COLORS = { Color3.fromRGB(223, 230, 242), Color3.fromRGB(111, 224, 122), Color3.fromRGB(79, 168, 255), Color3.fromRGB(176, 112, 255), Color3.fromRGB(243, 207, 107) }
+local TIERS = { { lv = 1, price = 50 }, { lv = 5, price = 200 }, { lv = 10, price = 700 }, { lv = 20, price = 2500 } }
+local W_NAMES = {
+	warrior = { "낡은 검", "강철 검", "기사의 검", "용사의 대검" },
+	mage = { "나무 지팡이", "수정 지팡이", "현자의 지팡이", "별빛 지팡이" },
+	archer = { "사냥꾼의 활", "강화 활", "바람의 활", "달빛 활" },
+	assassin = { "녹슨 단검", "강철 단검", "그림자 단검", "밤의 송곳니" },
+}
+local W_ATK = { 3, 8, 16, 30 }
+local A_NAMES = { "천 옷", "가죽 갑옷", "강철 갑옷", "영웅의 갑옷" }
+local A_DEF = { 2, 5, 10, 18 }
+local A_HP = { 10, 30, 70, 150 }
+local R_NAMES = { "구리 반지", "은 반지", "금 반지", "영웅의 목걸이" }
+local R_SPD = { 3, 6, 9, 12 }
+local POTION = { price = 30, heal = 0.5, max = 10, cd = 5 }
+local INV_MAX = 30
+local DROP_RATE = 0.08
+local SLOT_NAME = { w = "무기", a = "갑옷", c = "장신구" }
+local SHOP_POS = Vector3.new(19, 0, 19)
+local DROP_T = { slime = { 0, 0, 0, 1 }, goblin = { 0, 0, 1, 1, 1, 2 }, wolf = { 0, 1, 1, 2, 2, 3 } }
+
+-- 아이템 번호는 웹 버전과 같은 글자: "w:직업:등급", "a:등급", "c:등급" (등급 0~3)
+local function item(id)
+	if type(id) ~= "string" then
+		return nil
+	end
+	local parts = string.split(id, ":")
+	local t = tonumber(parts[#parts])
+	if not t or t ~= math.floor(t) or not TIERS[t + 1] then
+		return nil
+	end
+	local o
+	if parts[1] == "w" and #parts == 3 and W_NAMES[parts[2]] then
+		o = { slot = "w", job = parts[2], name = W_NAMES[parts[2]][t + 1], desc = "공격력 +" .. W_ATK[t + 1] .. " · " .. JOBS[parts[2]].name .. " 전용" }
+	elseif parts[1] == "a" and #parts == 2 then
+		o = { slot = "a", name = A_NAMES[t + 1], desc = "방어력 +" .. A_DEF[t + 1] .. " · 체력 +" .. A_HP[t + 1] }
+	elseif parts[1] == "c" and #parts == 2 then
+		o = { slot = "c", name = R_NAMES[t + 1], desc = "이동 속도 +" .. R_SPD[t + 1] .. "%" }
+	else
+		return nil
+	end
+	o.id = id
+	o.t = t
+	o.lv = TIERS[t + 1].lv
+	o.price = TIERS[t + 1].price
+	o.sell = math.floor(TIERS[t + 1].price * 0.4)
+	o.gradeName = GRADE_NAMES[t + 1]
+	return o
+end
+
 local function calcStats(c)
 	local r = RACES[c.race]
 	local j = JOBS[c.job]
 	local g = c.lv - 1
+	local eq = c.eq or {}
+	local w, a, ac = item(eq.w), item(eq.a), item(eq.c)
+	if w and w.job ~= c.job then
+		w = nil
+	end
 	return {
-		maxHp = math.floor(j.hp * r.hp * (1 + 0.10 * g) + 0.5),
-		atk = j.atk * r.atk * (1 + 0.08 * g),
-		def = j.def * r.def + 0.6 * g,
-		spd = BASE_SPEED * r.spd,
+		maxHp = math.floor(j.hp * r.hp * (1 + 0.10 * g) + 0.5) + (a and A_HP[a.t + 1] or 0),
+		atk = j.atk * r.atk * (1 + 0.08 * g) + (w and W_ATK[w.t + 1] or 0),
+		def = j.def * r.def + 0.6 * g + (a and A_DEF[a.t + 1] or 0),
+		spd = BASE_SPEED * r.spd * (1 + (ac and R_SPD[ac.t + 1] or 0) / 100),
 	}
+end
+
+local function weaponTier(c)
+	local w = item(c.eq and c.eq.w)
+	if w and w.job == c.job then
+		return w.t
+	end
+	return 0
 end
 
 ---------------------------------------------------------------- 통신
@@ -69,6 +135,7 @@ local evChoose = remote("Choose") -- 나 → 서버: 종족·직업 고름
 local evAttack = remote("Attack") -- 나 → 서버: 공격
 local evReset = remote("Reset") -- 나 → 서버: 캐릭터 새로 만들기
 local evChangeJob = remote("ChangeJob") -- 나 → 서버: 직업만 바꾸기
+local evBag = remote("Bag") -- 나 → 서버: 사기·팔기·입기·벗기·물약
 folder.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------- 세상 만들기
@@ -143,6 +210,48 @@ local function buildWorld()
 	glow.Brightness = 2
 	glow.Parent = crystal
 	TweenService:Create(crystal, TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Orientation = crystal.Orientation + Vector3.new(0, 360, 0) }):Play()
+
+	-- 상점: 가판대 + 천막. 가까이 가면 "상점 열기"가 뜸
+	local shopCf = CFrame.lookAt(SHOP_POS, Vector3.new(0, 0, 0))
+	local stall = Instance.new("Model")
+	stall.Name = "Shop"
+	local tableP = part({ Size = Vector3.new(9, 2.2, 3.6), CFrame = shopCf * CFrame.new(0, 1.25, 0), Color = Color3.fromRGB(138, 90, 43), Material = Enum.Material.Wood, Name = "Table" })
+	tableP.Parent = stall
+	for _, o in ipairs({ { -4.2, -1.6 }, { 4.2, -1.6 }, { -4.2, 1.6 }, { 4.2, 1.6 } }) do
+		part({ Size = Vector3.new(0.4, 7.4, 0.4), CFrame = shopCf * CFrame.new(o[1], 3.85, o[2]), Color = Color3.fromRGB(107, 74, 43), Material = Enum.Material.Wood, Name = "Pole" }).Parent = stall
+	end
+	for i = 0, 5 do
+		part({ Size = Vector3.new(1.5, 0.3, 4.6), CFrame = shopCf * CFrame.new(-3.75 + i * 1.5, 7.6, 0), Color = i % 2 == 1 and Color3.fromRGB(243, 207, 107) or Color3.fromRGB(178, 58, 58), Material = Enum.Material.Fabric, Name = "Roof" }).Parent = stall
+	end
+	for i = 2, 4 do
+		part({ Size = Vector3.new(0.8, 0.8, 0.8), CFrame = shopCf * CFrame.new(-7.2 + i * 2.4, 3.1, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = GRADE_COLORS[i], Material = Enum.Material.Neon, CanCollide = false, Name = "Gem" }).Parent = stall
+	end
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.new(0, 160, 0, 44)
+	sign.StudsOffset = Vector3.new(0, 8.5, 0)
+	sign.MaxDistance = 120
+	sign.Adornee = tableP
+	local signText = Instance.new("TextLabel")
+	signText.BackgroundTransparency = 1
+	signText.Size = UDim2.new(1, 0, 1, 0)
+	signText.Font = Enum.Font.SourceSansBold
+	signText.TextScaled = true
+	signText.TextColor3 = Color3.fromRGB(243, 207, 107)
+	signText.TextStrokeTransparency = 0.2
+	signText.Text = "🛒 상점"
+	signText.Parent = sign
+	sign.Parent = tableP
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "상점 열기"
+	prompt.ObjectText = "상점"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = tableP
+	prompt.Triggered:Connect(function(player)
+		evFx:FireClient(player, "shop", {})
+	end)
+	stall.Parent = world
 
 	-- 집 8채
 	local walls = { Color3.fromRGB(232, 216, 184), Color3.fromRGB(217, 199, 160), Color3.fromRGB(205, 184, 160), Color3.fromRGB(227, 207, 192) }
@@ -346,10 +455,17 @@ local function buildMobModel(kind, d, pos)
 end
 
 local gainExp -- 아래에서 정의
+local dropRoll -- 아래에서 정의
 
 local function spawnMob(rec)
 	local model, hum, root = buildMobModel(rec.kind, rec.d, rec.home)
 	rec.model, rec.hum, rec.root = model, hum, root
+	if rec.elite then
+		pcall(function()
+			model:ScaleTo(1.45) -- 정예는 더 큼
+			hum.HipHeight = hum.HipHeight * 1.45
+		end)
+	end
 	rec.state = "idle"
 	rec.wanderT = 0
 	rec.atkT = 0
@@ -365,6 +481,7 @@ local function spawnMob(rec)
 		local killer = rec.lastHit
 		if killer and killer.Parent then
 			gainExp(killer, rec.d.exp, rec.d.gold, root.Position)
+			dropRoll(killer, rec, root.Position)
 		end
 		Debris:AddItem(model, 0.6)
 		task.delay(8, function()
@@ -382,7 +499,19 @@ local function spawnAllMobs()
 		for _ = 1, d.n do
 			local a = rng:NextNumber() * math.pi * 2
 			local R = d.r0 + rng:NextNumber() * (d.r1 - d.r0)
-			local rec = { kind = kind, d = d, home = Vector3.new(math.cos(a) * R, 0, math.sin(a) * R) }
+			-- 정해진 자리의 몬스터는 ★ 정예 (웹 버전과 같은 규칙: 9마리마다 1마리)
+			local elite = #mobs % 9 == 4
+			local dd = d
+			if elite then
+				dd = table.clone(d)
+				dd.name = "★ 정예 " .. d.name
+				dd.hp = d.hp * 3
+				dd.atk = math.floor(d.atk * 1.4 + 0.5)
+				dd.exp = d.exp * 3
+				dd.gold = d.gold * 3
+				dd.reach = d.reach * 1.3
+			end
+			local rec = { kind = kind, d = dd, elite = elite, home = Vector3.new(math.cos(a) * R, 0, math.sin(a) * R) }
 			table.insert(mobs, rec)
 			spawnMob(rec)
 		end
@@ -417,7 +546,25 @@ local function loadData(player)
 						lv = math.clamp(math.floor(tonumber(value.lv) or 1), 1, MAX_LV),
 						exp = math.max(0, math.floor(tonumber(value.exp) or 0)),
 						gold = math.max(0, math.floor(tonumber(value.gold) or 0)),
+						inv = {},
+						eq = {},
+						pot = math.clamp(math.floor(tonumber(value.pot) or 0), 0, POTION.max),
 					}
+					if type(value.inv) == "table" then
+						for _, id in ipairs(value.inv) do
+							if item(id) and #info.c.inv < INV_MAX + 10 then
+								table.insert(info.c.inv, id)
+							end
+						end
+					end
+					if type(value.eq) == "table" then
+						for _, slot in ipairs({ "w", "a", "c" }) do
+							local it = item(value.eq[slot])
+							if it and it.slot == slot then
+								info.c.eq[slot] = it.id
+							end
+						end
+					end
 				end
 				break
 			end
@@ -436,7 +583,7 @@ local function saveData(player)
 	local c = info.c
 	local ok = pcall(function()
 		if c then
-			store:SetAsync("p_" .. player.UserId, { race = c.race, job = c.job, lv = c.lv, exp = c.exp, gold = c.gold, v = 1 })
+			store:SetAsync("p_" .. player.UserId, { race = c.race, job = c.job, lv = c.lv, exp = c.exp, gold = c.gold, inv = c.inv, eq = c.eq, pot = c.pot, v = 2 })
 		else
 			store:RemoveAsync("p_" .. player.UserId)
 		end
@@ -444,6 +591,46 @@ local function saveData(player)
 	if ok then
 		info.dirty = false
 	end
+end
+
+-- 화면에 그릴 목록 (클라이언트는 받은 대로 보여 주기만 함)
+local bagList, eqList, shopList
+local function view(it, c)
+	local why = ""
+	if it.slot == "w" and it.job ~= c.job then
+		why = JOBS[it.job].name .. " 전용"
+	elseif c.lv < it.lv then
+		why = "Lv." .. it.lv .. "부터"
+	end
+	return { id = it.id, name = it.name, t = it.t, gradeName = it.gradeName, slot = it.slot, slotName = SLOT_NAME[it.slot], desc = it.desc, lv = it.lv, price = it.price, sell = it.sell, why = why }
+end
+function bagList(c)
+	local out = {}
+	for _, id in ipairs(c.inv) do
+		table.insert(out, view(item(id), c))
+	end
+	return out
+end
+function eqList(c)
+	local out = {}
+	for _, slot in ipairs({ "w", "a", "c" }) do
+		local it = item(c.eq[slot])
+		table.insert(out, it and view(it, c) or { empty = true, slot = slot, slotName = SLOT_NAME[slot] })
+	end
+	return out
+end
+function shopList(c)
+	local out = {}
+	for t = 0, 3 do
+		table.insert(out, view(item("w:" .. c.job .. ":" .. t), c))
+	end
+	for t = 0, 3 do
+		table.insert(out, view(item("a:" .. t), c))
+	end
+	for t = 0, 3 do
+		table.insert(out, view(item("c:" .. t), c))
+	end
+	return out
 end
 
 local function sendState(player)
@@ -463,6 +650,8 @@ local function sendState(player)
 		lv = c.lv, exp = c.exp, gold = c.gold, need = expNeed(c.lv), maxLv = MAX_LV,
 		maxHp = st.maxHp, atk = st.atk, def = st.def, spd = st.spd,
 		cd = j.cd, range = j.range, melee = j.melee == true, canSave = info.canSave, version = VERSION,
+		pot = c.pot, potMax = POTION.max, potPrice = POTION.price, potCd = POTION.cd, invMax = INV_MAX,
+		inv = bagList(c), eq = eqList(c), shop = shopList(c),
 	})
 end
 
@@ -568,24 +757,26 @@ local function applyCharacter(player)
 	end
 	-- 직업 무기 (오른손)
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local wt = weaponTier(c)
+	local tint = wt > 0 and GRADE_COLORS[wt + 1] or nil -- 좋은 무기일수록 등급 색으로 빛남
 	if hand then
 		local down = hand.Name == "Right Arm" and -1 or 0
 		if c.job == "warrior" then
-			attach(char, hand, Vector3.new(0.35, 0.12, 4), CFrame.new(0, down - 0.1, -2.2), Color3.fromRGB(223, 230, 242), Enum.Material.Metal)
+			attach(char, hand, Vector3.new(0.35, 0.12, 4), CFrame.new(0, down - 0.1, -2.2), tint or Color3.fromRGB(223, 230, 242), tint and Enum.Material.Neon or Enum.Material.Metal)
 			attach(char, hand, Vector3.new(1.3, 0.25, 0.25), CFrame.new(0, down - 0.1, -0.35), Color3.fromRGB(243, 207, 107), Enum.Material.Metal)
 		elseif c.job == "mage" then
 			attach(char, hand, Vector3.new(0.25, 5.4, 0.25), CFrame.new(0, down + 1.2, -0.3), Color3.fromRGB(122, 90, 54), Enum.Material.Wood)
-			local gem = attach(char, hand, Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, down + 4.1, -0.3) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color3.fromRGB(180, 155, 255), Enum.Material.Neon)
+			local gem = attach(char, hand, Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, down + 4.1, -0.3) * CFrame.Angles(math.rad(45), 0, math.rad(45)), tint or Color3.fromRGB(180, 155, 255), Enum.Material.Neon)
 			local l = Instance.new("PointLight")
 			l.Color = gem.Color
 			l.Range = 10
 			l.Parent = gem
 		elseif c.job == "archer" then
-			attach(char, hand, Vector3.new(0.2, 3.8, 0.25), CFrame.new(0, down, -0.5), Color3.fromRGB(138, 90, 43), Enum.Material.Wood)
+			attach(char, hand, Vector3.new(0.2, 3.8, 0.25), CFrame.new(0, down, -0.5), tint or Color3.fromRGB(138, 90, 43), tint and Enum.Material.Neon or Enum.Material.Wood)
 			attach(char, hand, Vector3.new(0.2, 0.25, 0.9), CFrame.new(0, down + 1.9, -0.1), Color3.fromRGB(138, 90, 43), Enum.Material.Wood)
 			attach(char, hand, Vector3.new(0.2, 0.25, 0.9), CFrame.new(0, down - 1.9, -0.1), Color3.fromRGB(138, 90, 43), Enum.Material.Wood)
 		else
-			attach(char, hand, Vector3.new(0.2, 0.1, 1.8), CFrame.new(0, down - 0.1, -1.1), Color3.fromRGB(207, 214, 230), Enum.Material.Metal)
+			attach(char, hand, Vector3.new(0.2, 0.1, 1.8), CFrame.new(0, down - 0.1, -1.1), tint or Color3.fromRGB(207, 214, 230), tint and Enum.Material.Neon or Enum.Material.Metal)
 			local left = char:FindFirstChild("LeftHand") or char:FindFirstChild("Left Arm")
 			if left then
 				attach(char, left, Vector3.new(0.2, 0.1, 1.8), CFrame.new(0, down - 0.1, -1.1), Color3.fromRGB(207, 214, 230), Enum.Material.Metal)
@@ -623,6 +814,116 @@ gainExp = function(player, exp, gold, pos)
 		evFx:FireClient(player, "lvup", { lv = c.lv })
 		task.spawn(saveData, player)
 	end
+	sendState(player)
+end
+
+---------------------------------------------------------------- 가방·상점·물약
+local function nearShop(player)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	return hrp ~= nil and (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - SHOP_POS).Magnitude < 22
+end
+
+evBag.OnServerEvent:Connect(function(player, act, arg)
+	local info = pdata[player]
+	if not info or not info.loaded or not info.c or type(act) ~= "string" then
+		return
+	end
+	local c = info.c
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local changed = false
+	if act == "buyPot" then
+		if nearShop(player) and c.pot < POTION.max and c.gold >= POTION.price then
+			c.gold = c.gold - POTION.price
+			c.pot = c.pot + 1
+			changed = true
+		end
+	elseif act == "buy" then
+		local it = item(arg)
+		if it and nearShop(player) and c.lv >= it.lv and c.gold >= it.price and #c.inv < INV_MAX and (it.slot ~= "w" or it.job == c.job) then
+			c.gold = c.gold - it.price
+			table.insert(c.inv, it.id)
+			changed = true
+		end
+	elseif act == "sell" then
+		local k = tonumber(arg)
+		local it = k and item(c.inv[k])
+		if it and nearShop(player) then
+			table.remove(c.inv, k)
+			c.gold = c.gold + it.sell
+			changed = true
+		end
+	elseif act == "on" then
+		local k = tonumber(arg)
+		local it = k and item(c.inv[k])
+		if it and c.lv >= it.lv and (it.slot ~= "w" or it.job == c.job) then
+			local old = c.eq[it.slot]
+			c.eq[it.slot] = it.id
+			if old then
+				c.inv[k] = old
+			else
+				table.remove(c.inv, k)
+			end
+			changed = true
+		end
+	elseif act == "off" then
+		if (arg == "w" or arg == "a" or arg == "c") and c.eq[arg] and #c.inv < INV_MAX then
+			table.insert(c.inv, c.eq[arg])
+			c.eq[arg] = nil
+			changed = true
+		end
+	elseif act == "potion" then
+		if hum and hum.Health > 0 and hum.Health < hum.MaxHealth and c.pot > 0 and os.clock() - (info.lastPot or 0) >= POTION.cd then
+			info.lastPot = os.clock()
+			c.pot = c.pot - 1
+			local heal = math.floor(hum.MaxHealth * POTION.heal + 0.5)
+			hum.Health = math.min(hum.MaxHealth, hum.Health + heal)
+			evFx:FireClient(player, "heal", { n = heal })
+			info.dirty = true
+			sendState(player)
+		end
+		return
+	end
+	if changed then
+		info.dirty = true
+		if act == "on" or act == "off" then
+			applyCharacter(player)
+		end
+		sendState(player)
+		task.spawn(saveData, player)
+	end
+end)
+
+-- 몬스터가 가끔 장비를 떨어뜨림. 센 몬스터일수록 높은 등급, ★ 정예는 반드시 떨어뜨림
+dropRoll = function(player, rec, pos)
+	local info = pdata[player]
+	if not info or not info.c then
+		return
+	end
+	if not rec.elite and math.random() > DROP_RATE then
+		return
+	end
+	local c = info.c
+	local tb = DROP_T[rec.kind]
+	local t = math.min(3, tb[math.random(1, #tb)] + (rec.elite and 1 or 0))
+	local k = math.random()
+	local it = item(k < 0.4 and ("w:" .. c.job .. ":" .. t) or k < 0.75 and ("a:" .. t) or ("c:" .. t))
+	local beam = part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(30, 1.6, 1.6), CFrame = CFrame.new(pos.X, 15, pos.Z) * CFrame.Angles(0, 0, math.rad(90)), Color = GRADE_COLORS[t + 1], Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Name = "DropBeam" })
+	beam.CanQuery = false
+	beam.Parent = workspace
+	TweenService:Create(beam, TweenInfo.new(1.4), { Transparency = 1 }):Play()
+	Debris:AddItem(beam, 1.5)
+	local text
+	if #c.inv >= INV_MAX then
+		c.gold = c.gold + it.sell
+		text = "🎁 [" .. it.gradeName .. "] " .. it.name .. "\n가방이 가득 차서 " .. it.sell .. "🪙에 팔았음"
+	else
+		table.insert(c.inv, it.id)
+		text = "🎁 [" .. it.gradeName .. "] " .. it.name .. " 을(를) 주웠음!\n🎒 가방에서 입을 수 있음"
+	end
+	info.dirty = true
+	evFx:FireClient(player, "drop", { text = text, t = t })
 	sendState(player)
 end
 
@@ -890,7 +1191,7 @@ evChoose.OnServerEvent:Connect(function(player, race, job)
 	if type(race) ~= "string" or type(job) ~= "string" or not RACES[race] or not JOBS[job] then
 		return
 	end
-	info.c = { race = race, job = job, lv = 1, exp = 0, gold = 0 }
+	info.c = { race = race, job = job, lv = 1, exp = 0, gold = 0, inv = {}, eq = {}, pot = 2 }
 	info.dirty = true
 	applyCharacter(player)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -915,6 +1216,11 @@ evChangeJob.OnServerEvent:Connect(function(player, job)
 	end
 	info.lastJobChange = os.clock()
 	info.c.job = job
+	local oldW = item(info.c.eq.w)
+	if oldW and oldW.job ~= job then
+		table.insert(info.c.inv, oldW.id) -- 다른 직업 무기는 가방으로
+		info.c.eq.w = nil
+	end
 	info.dirty = true
 	applyCharacter(player)
 	sendState(player)
