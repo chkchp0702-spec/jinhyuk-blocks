@@ -57,6 +57,21 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 .row span{flex:1;min-width:0}.row b{font-weight:400;font-size:17px;display:block}.row i{font-style:normal;font-size:13px;color:var(--dim);display:block}
 .rb{font-size:15px;padding:8px 12px;border-radius:11px;background:linear-gradient(#ffe08a,#c9932c);color:#2b1a02;white-space:nowrap}
 .rb.off{background:#2a3068;color:var(--dim)}
+#quest{pointer-events:auto;margin-top:5px;font-size:14px;color:var(--pale);background:rgba(8,10,30,.6);border-radius:9px;padding:3px 8px;width:max-content;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctx{position:fixed;left:50%;transform:translateX(-50%);font-size:20px;padding:10px 22px;border-radius:16px;background:linear-gradient(#c8b8ff,#7a5fd0);color:#170d3a;box-shadow:0 5px 0 #3a2a80,0 0 24px rgba(143,123,255,.6);display:none;white-space:nowrap}
+.ctx:disabled{background:#2a3068;color:var(--dim);box-shadow:none;font-size:15px}
+#bGate{bottom:26px}#bAdv{bottom:86px;background:linear-gradient(#ffe08a,#c9932c);color:#2b1a02;box-shadow:0 5px 0 #6b4c12,0 0 26px rgba(243,207,107,.7)}
+#bMount{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 200px);bottom:30px;width:56px;height:56px;border-radius:50%;font-size:26px;background:radial-gradient(circle at 35% 30%,#e8d090,#8a6a30);box-shadow:0 5px 0 #4a3a12;display:none}
+#sk{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:150px;display:flex;flex-direction:row-reverse;gap:8px}
+#sk button{position:relative;width:58px;height:58px;border-radius:16px;font-size:27px;background:linear-gradient(#3a3f8a,#1d2255);border:2px solid #8f7bff;box-shadow:0 4px 0 #0d1030}
+#sk button i{position:absolute;inset:0;border-radius:14px;background:conic-gradient(rgba(0,0,0,.62) var(--cd,0deg),transparent 0);pointer-events:none}
+#sk button u{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font-size:10px;text-decoration:none;color:var(--pale);white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none}
+#skn{left:50%;top:36%;transform:translateX(-50%);font-size:30px;color:#fff;opacity:0;transition:opacity .25s;white-space:nowrap}
+#boss{left:50%;top:50px;transform:translateX(-50%);width:min(420px,60vw);text-align:center}
+#boss b{font-weight:400;font-size:17px;color:#ffb0b0}#boss .bar{height:14px;margin-top:2px;border-color:#a03a3a}#boss .bar u{background:linear-gradient(90deg,#c8202a,#ff6a4a)}
+.card.lock{opacity:.45}.cards.two{grid-template-columns:repeat(2,1fr);width:min(520px,94vw)}
+#gate .cards{grid-template-columns:repeat(4,1fr);gap:7px}#gate .card{padding:6px 4px 8px;font-size:12.5px}#gate .card em{font-size:30px}#gate .card b{font-size:15px}#gate .card i{font-size:11.5px}
+#storyT{font-size:19px!important;color:var(--pale)!important;line-height:1.6!important;white-space:pre-line;min-height:70px}
 #joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(238,240,255,.3);background:rgba(238,240,255,.07);left:max(40px,env(safe-area-inset-left));bottom:34px;pointer-events:none;opacity:.6;display:none}
 #joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(238,240,255,.45)}
 #flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.7) 100%);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -80,7 +95,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 .panel p{font-size:16px;line-height:1.55;color:var(--dim);margin:6px 0}
 @media (max-width:620px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:430px){.card em{font-size:36px}.card{font-size:12.5px;padding:6px}.card b{font-size:18px}#atk{width:88px;height:88px;font-size:36px}}
-@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
+@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#sk{bottom:128px}#sk button{width:50px;height:50px;font-size:23px}#bMount{width:50px;height:50px;right:calc(max(26px,env(safe-area-inset-right)) + 172px)}#gate h2{font-size:22px}#gate .sub{margin:2px 0 6px;font-size:13px}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
@@ -95,6 +110,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
   <div id="who"></div>
   <div class="bar" id="hpB"><u></u><span></span></div>
   <div class="bar" id="xpB"><u></u><span></span></div>
+  <div id="quest"></div>
 </div>
 <div class="hud" id="zone" style="display:none"></div>
 <div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bBag">🎒</button><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
@@ -103,20 +119,29 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <button id="atk"><span id="atkE">⚔️</span><i></i></button>
 <button id="pot">🧪<b id="potN">0</b><i></i></button>
 <button id="bShop">🛒 상점 열기</button>
+<button id="bGate" class="ctx"></button>
+<button id="bAdv" class="ctx"></button>
+<button id="bMount">🐺</button>
+<div id="sk" style="display:none"></div>
+<div class="hud" id="skn"></div>
+<div class="hud" id="boss" style="display:none"><b id="bossN"></b><div class="bar"><u id="bossB"></u></div></div>
 
 <div class="screen on" id="title">
   <h1>LEGENDS OF FANTASY<small>네 종족의 인정을 받고, 마왕에게서 세계를 구할 영웅의 이야기</small></h1>
   <p class="sub" id="titleSub"></p>
   <button class="big" id="bStart">모험 시작</button>
-  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 둘러보기 · 스페이스/J 공격 · Q 물약 · B 가방<br><span id="ver"></span></p>
+  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 스킬 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 · 스페이스/J 공격 · 1~5 스킬 · Q 물약 · B 가방<br><span id="ver"></span></p>
 </div>
 <div class="screen" id="race"><h2>종족 고르기</h2><p class="sub">어느 종족으로 모험을 시작할지 고르기</p><div class="cards" id="raceC"></div></div>
 <div class="screen" id="job"><h2>직업 고르기</h2><p class="sub">직업마다 무기와 싸우는 방법이 다름</p><div class="cards" id="jobC"></div><button class="ghostbtn" id="bBackRace">← 종족 다시 고르기</button></div>
-<div class="screen" id="bag"><div class="panel wide"><h2 id="bagT"></h2><p id="bagG"></p><div class="tabs"><button id="tabBuy">사기</button><button id="tabSell">팔기</button><button id="tabBag">내 장비·가방</button></div><div id="bagL"></div><button class="big" id="bBagX">닫기</button></div></div>
+<div class="screen" id="bag"><div class="panel wide"><h2 id="bagT"></h2><p id="bagG"></p><div class="tabs"><button id="tabBuy">사기</button><button id="tabSell">팔기</button><button id="tabEnh">강화</button><button id="tabBag">장비·가방</button><button id="tabBook">수첩</button></div><div id="bagL"></div><button class="big" id="bBagX">닫기</button></div></div>
+<div class="screen" id="gate"><h2>🌀 차원문</h2><p class="sub">갈 곳 고르기 · 지역마다 북쪽 끝에 👑 보스가 있음</p><div class="cards" id="gateC"></div><button class="ghostbtn" id="bGateX">닫기</button></div>
+<div class="screen" id="adv"><h2>✨ 2차 전직</h2><p class="sub">두 갈래 중 하나를 고르면 시험장으로 감 · 시험의 보스를 이기면 전직 성공</p><div class="cards two" id="advC"></div><button class="ghostbtn" id="bAdvX">나중에</button></div>
+<div class="screen" id="story"><div class="panel"><p id="storyT"></p><button class="big" id="bStory">다음 ▶</button></div></div>
 <div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='7eafc116a8';
+(function(){var LFV='1fa1fed57b';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;
