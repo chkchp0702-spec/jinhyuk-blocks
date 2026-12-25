@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v0.1';
+var VER = 'v0.2';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -302,13 +302,130 @@ function spawnMobs() {
     for (var i = 0; i < d.n; i++) {
       var a = srand() * 6.283, R = d.r0 + srand() * (d.r1 - d.r0);
       var m = { kind: k, d: d, hx: Math.cos(a) * R, hz: Math.sin(a) * R, hp: d.hp, state: 'idle', t: srand() * 3, atkCd: 0, dead: 0, rot: srand() * 6.283, ph: srand() * 6 };
-      m.x = m.hx; m.z = m.hz; m.tx = m.x; m.tz = m.z;
+      m.idx = mobs.length; m.x = m.hx; m.z = m.hz; m.tx = m.x; m.tz = m.z;
       m.mesh = buildMob(k); m.mesh.scale.setScalar(d.size); scene.add(m.mesh);
       m.bar = hpSprite(m); m.bar.position.y = (k === 'slime' ? 2.1 : 2.9); m.mesh.add(m.bar); m.bar.userData.draw();
       mobs.push(m);
     }
   });
 }
+
+
+// ───────── 함께하기 (신들의 전쟁과 같은 방식: 공개 중계 서버에 연결) ─────────
+// 이 앱을 연 모든 폰이 한 세상에서 만남. 위치·공격·몬스터 피해만 주고받고, 레벨·골드는 각자 폰에 저장
+function MiniMQTT(url,opt){
+  const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
+  const enc=new TextEncoder(), dec=new TextDecoder();
+  function str(s){ const b=enc.encode(s); const o=new Uint8Array(b.length+2); o[0]=b.length>>8; o[1]=b.length&255; o.set(b,2); return o; }
+  function cat(arr){ let n=0; arr.forEach(a=>n+=a.length); const o=new Uint8Array(n); let p=0; arr.forEach(a=>{ o.set(a,p); p+=a.length; }); return o; }
+  function pkt(type,body){ const len=[]; let x=body.length; do{ let d=x%128; x=Math.floor(x/128); if(x>0) d|=128; len.push(d); }while(x>0); return cat([new Uint8Array([type]),new Uint8Array(len),body]); }
+  function send(u8){ try{ if(self.ws&&self.ws.readyState===1) self.ws.send(u8); }catch(e){} }
+  function connect(){ if(self.closed) return; let ws; try{ ws=new WebSocket(url,"mqtt"); }catch(e){ schedule(); return; } ws.binaryType="arraybuffer"; self.ws=ws;
+    const to=setTimeout(()=>{ try{ ws.close(); }catch(e){} },9000);
+    ws.onopen=()=>{ const body=cat([str("MQTT"),new Uint8Array([4,2,0,opt.keepalive||25]),str(opt.clientId)]); send(pkt(0x10,body)); };
+    ws.onmessage=ev=>{ const d=new Uint8Array(ev.data); self.buf=cat([self.buf,d]); parse(); };
+    ws.onclose=()=>{ clearTimeout(to); if(self.ok){ self.ok=false; opt.onclose&&opt.onclose(); } clearInterval(self.pingT); schedule(); };
+    ws.onerror=()=>{};
+    function parse(){ for(;;){ const b=self.buf; if(b.length<2) return; let mul=1,len=0,i=1; for(;;){ if(i>=b.length) return; const d=b[i++]; len+=(d&127)*mul; mul*=128; if(!(d&128)) break; } if(b.length<i+len) return; const type=b[0]>>4, body=b.subarray(i,i+len); self.buf=b.subarray(i+len);
+        if(type===2){ if(body[1]===0){ self.ok=true; clearTimeout(to); self.pingT=setInterval(()=>send(new Uint8Array([0xC0,0])),(opt.keepalive||25)*1000*.6); self.subs.forEach(t=>subscribe(t)); opt.onconnect&&opt.onconnect(); } else { try{ ws.close(); }catch(e){} } }
+        else if(type===3){ const qos=(b[0]>>1)&3; const tl=(body[0]<<8)|body[1]; const topic=dec.decode(body.subarray(2,2+tl)); let p=2+tl; if(qos>0) p+=2; const retain=b[0]&1; opt.onmessage&&opt.onmessage(topic,dec.decode(body.subarray(p)),!!retain); } } }
+  }
+  function schedule(){ if(self.closed) return; clearTimeout(self.retry); self.retry=setTimeout(connect,3000+Math.random()*2000); }
+  function subscribe(t){ if(self.subs.indexOf(t)<0) self.subs.push(t); if(!self.ok) return; const id=self.pid++; send(pkt(0x82,cat([new Uint8Array([id>>8,id&255]),str(t),new Uint8Array([0])]))); }
+  function publish(t,msg,retain){ if(!self.ok) return; send(pkt(0x30|(retain?1:0),cat([str(t),enc.encode(msg)]))); }
+  function close(){ self.closed=true; clearInterval(self.pingT); clearTimeout(self.retry); try{ self.ws&&self.ws.close(); }catch(e){} }
+  connect(); return {subscribe,publish,close,get ok(){ return self.ok; }};
+}
+var PEERS = {};
+var NET = (function () {
+  var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081'];
+  var TOPIC = 'chk0702/lof/v1/all';
+  var id; try { id = localStorage.getItem('lof-id'); if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem('lof-id', id); } } catch (e) { id = Math.random().toString(36).slice(2, 10); }
+  var N = { clients: [], seq: 0, seen: {}, seenN: 0, sendT: 0, started: false, paused: false };
+  function upCount() { var n = 0; N.clients.forEach(function (c) { if (c && c.ok) n++; }); return n; }
+  function label() { var n = Object.keys(PEERS).length; return !N.started ? '함께하기 꺼짐' : upCount() === 0 ? '연결 중…' : n > 0 ? n + '명과 함께' : '지금은 혼자'; }
+  function pill() { $('net').textContent = '👥 ' + label(); }
+  function open1(i) {
+    N.clients[i] = MiniMQTT(BROKERS[i], { clientId: 'lof_' + id + '_' + i + '_' + Math.random().toString(36).slice(2, 6), keepalive: 25,
+      onconnect: function () { N.clients[i].subscribe(TOPIC); pill(); },
+      onclose: function () { pill(); },
+      onmessage: function (topic, m) { var d; try { d = JSON.parse(m); } catch (e) { return; } recv(d); } });
+  }
+  function start() {
+    if (N.started) return;
+    if (!/^https?:/.test(location.protocol)) { pill(); return; }
+    N.started = true; BROKERS.forEach(function (u, i) { open1(i); }); pill();
+  }
+  function closeAll() { N.clients.forEach(function (c, i) { if (c) { c.close(); N.clients[i] = null; } }); }
+  var hideT = null;
+  document.addEventListener('visibilitychange', function () {
+    clearTimeout(hideT); if (!N.started) return;
+    if (document.hidden) hideT = setTimeout(function () { N.paused = true; closeAll(); }, 30000); // 30초 넘게 꺼 두면 연결을 끊어 배터리 아낌
+    else if (N.paused) { N.paused = false; BROKERS.forEach(function (u, i) { open1(i); }); pill(); }
+  });
+  function send(o) {
+    if (!N.started || !C) return;
+    o.i = id; o.q = ++N.seq; var s = JSON.stringify(o), n = 0;
+    N.clients.forEach(function (c) { if (!c || !c.ok || n >= 2) return; n++; try { c.publish(TOPIC, s); } catch (e) {} });
+  }
+  function num(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+  function tagSprite() {
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 48;
+    var tex = new T.CanvasTexture(cv), sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(4.6, 0.86, 1); sp.position.y = 3.9; sp.renderOrder = 6;
+    sp.userData.set = function (t) { var g = cv.getContext('2d'); g.clearRect(0, 0, 256, 48); g.font = '26px Jua, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#f3cf6b'; g.strokeText(t, 128, 32); g.fillText(t, 128, 32); tex.needsUpdate = true; };
+    return sp;
+  }
+  function dress(o) {
+    if (o.mesh) scene.remove(o.mesh);
+    o.mesh = buildHero({ race: o.race, job: o.job }); o.mesh.position.set(o.x, 0, o.z); o.mesh.rotation.y = o.f; scene.add(o.mesh);
+    o.tag = tagSprite(); o.mesh.add(o.tag); o.tag.userData.set('Lv.' + o.lv + ' ' + RACES[o.race].name + ' ' + JOBS[o.job].name);
+  }
+  function recv(d) {
+    if (!d || typeof d !== 'object' || typeof d.i !== 'string' || d.i === id || d.i.length > 16 || !d.t) return;
+    var key = d.i + ':' + d.q; if (N.seen[key]) return; N.seen[key] = 1; if (++N.seenN > 600) { N.seen = {}; N.seenN = 0; }
+    var o = PEERS[d.i];
+    if (d.t === 'st') {
+      if (!RACES[d.r] || !JOBS[d.j] || !num(d.x, -WORLD_R, WORLD_R) || !num(d.z, -WORLD_R, WORLD_R) || !num(d.f, -10, 10) || !num(d.l, 1, MAX_LV)) return;
+      if (!o) { if (Object.keys(PEERS).length >= 30) return; o = PEERS[d.i] = { x: d.x, z: d.z, f: d.f, race: d.r, job: d.j, lv: d.l, walk: 0, swing: 0 }; dress(o); pill(); msg('👥 ' + RACES[d.r].name + ' ' + JOBS[d.j].name + '이(가) 들어왔음', 2); }
+      else if (o.race !== d.r || o.job !== d.j || o.lv !== d.l) { o.race = d.r; o.job = d.j; o.lv = d.l; dress(o); }
+      o.tx = d.x; o.tz = d.z; o.tf = d.f; o.m = d.m ? 1 : 0; o.dead = d.D ? 1 : 0; o.last = performance.now();
+    } else if (!o) { return;
+    } else if (d.t === 'a') {
+      if (!num(d.x, -WORLD_R, WORLD_R) || !num(d.z, -WORLD_R, WORLD_R) || !num(d.f, -10, 10)) return;
+      o.last = performance.now(); o.swing = 0.28; o.tf = d.f; o.mesh.rotation.y = d.f;
+      if (Math.hypot(d.x - P.x, d.z - P.z) > 70) return;
+      var j = JOBS[o.job];
+      if (j.melee) slashFx(d.x, d.z, d.f, j.range, o.job === 'assassin' ? 0xb9a8ff : 0xffffff);
+      else shoot(o.job, d.x, d.z, d.f, num(d.k, 0, mobs.length - 1) && !mobs[d.k | 0].dead ? mobs[d.k | 0] : null, true);
+    } else if (d.t === 'mh') {
+      if (!num(d.k, 0, mobs.length - 1) || !num(d.d, 1, 100000)) return;
+      hurtMob(mobs[d.k | 0], d.d, !!d.c, true);
+    }
+  }
+  function tick(dt) {
+    if (!N.started) return;
+    var now = performance.now();
+    for (var k in PEERS) {
+      var o = PEERS[k];
+      if (now - o.last > 8000) { scene.remove(o.mesh); delete PEERS[k]; pill(); continue; }
+      var dx = o.tx - o.x, dz = o.tz - o.z;
+      if (Math.hypot(dx, dz) > 30) { o.x = o.tx; o.z = o.tz; } else { o.x += dx * Math.min(1, dt * 8); o.z += dz * Math.min(1, dt * 8); }
+      var dr = o.tf - o.mesh.rotation.y; while (dr > Math.PI) dr -= 6.283; while (dr < -Math.PI) dr += 6.283;
+      o.mesh.rotation.y += dr * Math.min(1, dt * 12); o.mesh.position.set(o.x, 0, o.z);
+      var u = o.mesh.userData, mv = o.m && !o.dead; if (mv) o.walk += dt * 11;
+      var w = mv ? Math.sin(o.walk) * 0.75 : 0;
+      u.legL.rotation.x = w; u.legR.rotation.x = -w; u.armL.rotation.x = -w * 0.7;
+      if (o.swing > 0) { o.swing -= dt; u.armR.rotation.x = JOBS[o.job].melee ? -2.4 + (1 - Math.max(0, o.swing) / 0.28) * 2.6 : -1.5; } else u.armR.rotation.x = w * 0.7;
+      u.body.rotation.x = o.dead ? 1.5 : 0; o.tag.visible = Math.hypot(o.x - P.x, o.z - P.z) < 60;
+    }
+    if (upCount() > 0) {
+      N.sendT -= dt;
+      if (N.sendT <= 0) { N.sendT = P.moving ? 0.2 : 1; send({ t: 'st', r: C.race, j: C.job, l: C.lv, x: +P.x.toFixed(1), z: +P.z.toFixed(1), f: +P.rot.toFixed(2), m: P.moving ? 1 : 0, D: P.dead > 0 ? 1 : 0 }); }
+    }
+  }
+  return { start: start, send: send, tick: tick, recv: recv, label: label, get id() { return id; } };
+})();
 
 // ───────── HUD ─────────
 var msgT = 0;
@@ -347,13 +464,15 @@ function gainExp(n, g) {
   }
   save(); hud();
 }
-function hurtMob(m, dmg, crit) {
+function hurtMob(m, dmg, crit, peer) {
   if (m.dead) return;
-  dmg = Math.max(1, Math.round(dmg)); m.hp -= dmg; m.state = 'chase'; m.flash = 0.12;
+  dmg = Math.max(1, Math.round(dmg)); m.hp -= dmg; m.flash = 0.12;
+  if (!peer) { m.state = 'chase'; NET.send({ t: 'mh', k: m.idx, d: dmg, c: crit ? 1 : 0 }); }
   floatText(m.x, 2.2 * m.d.size, m.z, (crit ? '치명타! ' : '') + dmg, crit ? 'crit' : '');
   SFX.hit(); m.bar.userData.draw();
   if (m.hp <= 0) {
     m.dead = 8; m.state = 'dead'; SFX.kill();
+    if (peer) return; // 친구가 잡은 몬스터: 내 화면에서도 쓰러지지만 보상은 잡은 사람만
     floatText(m.x, 3.2 * m.d.size, m.z, '+' + m.d.exp + ' 경험치 · +' + m.d.gold + '🪙', 'xp');
     gainExp(m.d.exp, m.d.gold);
   }
@@ -372,8 +491,9 @@ function attack() {
   var tg = nearestMob(j.range * (j.melee ? 1.5 : 1.05));
   if (tg) P.rot = Math.atan2(tg.x - P.x, tg.z - P.z);
   var fxn = Math.sin(P.rot), fzn = Math.cos(P.rot);
+  NET.send({ t: 'a', x: +P.x.toFixed(1), z: +P.z.toFixed(1), f: +P.rot.toFixed(2), k: tg ? tg.idx : -1 });
   if (j.melee) {
-    SFX.swing(); slashFx(P.x + fxn * 1.4, P.z + fzn * 1.4, P.rot, j.range, C.job === 'assassin' ? 0xb9a8ff : 0xffffff);
+    SFX.swing(); slashFx(P.x, P.z, P.rot, j.range, C.job === 'assassin' ? 0xb9a8ff : 0xffffff);
     for (var i = 0; i < mobs.length; i++) {
       var m = mobs[i]; if (m.dead) continue;
       var dx = m.x - P.x, dz = m.z - P.z, d = Math.hypot(dx, dz);
@@ -384,16 +504,20 @@ function attack() {
     }
   } else {
     (C.job === 'mage' ? SFX.magic : SFX.shoot)();
-    var mesh;
-    if (C.job === 'mage') { mesh = new T.Mesh(new T.SphereGeometry(0.38, 10, 8), new T.MeshBasicMaterial({ color: 0xb49bff })); var gl = new T.Mesh(new T.SphereGeometry(0.62, 10, 8), new T.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.35 })); mesh.add(gl); }
-    else { mesh = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1.3, 4), new T.MeshBasicMaterial({ color: 0xffe9b0 })); mesh.rotation.set(Math.PI / 2, 0, 0); var gp = new T.Group(); gp.add(mesh); mesh = gp; }
-    mesh.position.set(P.x + fxn, 1.7, P.z + fzn); mesh.rotation.y = P.rot; scene.add(mesh);
-    projs.push({ mesh: mesh, x: P.x + fxn, z: P.z + fzn, dx: fxn, dz: fzn, spd: j.proj, left: j.range, tg: tg, splash: j.splash || 0 });
+    shoot(C.job, P.x, P.z, P.rot, tg, false);
   }
+}
+// 날아가는 공격 만들기 (vis = 친구가 쏜 것: 보이기만 하고 피해는 친구 폰이 계산)
+function shoot(job, x, z, rot, tg, vis) {
+  var j = JOBS[job], fxn = Math.sin(rot), fzn = Math.cos(rot), mesh;
+  if (job === 'mage') { mesh = new T.Mesh(new T.SphereGeometry(0.38, 10, 8), new T.MeshBasicMaterial({ color: 0xb49bff })); var gl = new T.Mesh(new T.SphereGeometry(0.62, 10, 8), new T.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.35 })); mesh.add(gl); }
+  else { var ar = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1.3, 4), new T.MeshBasicMaterial({ color: 0xffe9b0 })); ar.rotation.set(Math.PI / 2, 0, 0); mesh = new T.Group(); mesh.add(ar); }
+  mesh.position.set(x + fxn, 1.7, z + fzn); mesh.rotation.y = rot; scene.add(mesh);
+  projs.push({ mesh: mesh, x: x + fxn, z: z + fzn, dx: fxn, dz: fzn, spd: j.proj, left: j.range, tg: tg, splash: j.splash || 0, vis: vis });
 }
 function slashFx(x, z, rot, range, col) {
   var m = new T.Mesh(new T.RingGeometry(range * 0.45, range * 0.95, 14, 1, -0.9, 1.8), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.rotation.z = rot - Math.PI / 2; m.position.set(P.x, 1.3, P.z); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.rotation.z = rot - Math.PI / 2; m.position.set(x, 1.3, z); scene.add(m);
   fx.push({ mesh: m, life: 0.18, max: 0.18, grow: 0.5 });
 }
 function ringFx(x, z, col, size) {
@@ -541,7 +665,8 @@ function step(dt) {
     pr.x += pr.dx * mv; pr.z += pr.dz * mv; pr.left -= mv; pr.mesh.position.set(pr.x, 1.6, pr.z);
     var hit = null;
     for (var q = 0; q < mobs.length; q++) { var mm = mobs[q]; if (!mm.dead && Math.hypot(mm.x - pr.x, mm.z - pr.z) < 0.7 + mm.d.size * 0.7) { hit = mm; break; } }
-    if (hit) {
+    if (hit && pr.vis) { if (pr.splash) ringFx(pr.x, pr.z, 0xb49bff, pr.splash * 1.6); }
+    else if (hit) {
       var r = rollDmg(); hurtMob(hit, r.d, r.crit);
       if (pr.splash) { ringFx(pr.x, pr.z, 0xb49bff, pr.splash * 1.6); for (var q2 = 0; q2 < mobs.length; q2++) { var m2 = mobs[q2]; if (m2 !== hit && !m2.dead && Math.hypot(m2.x - pr.x, m2.z - pr.z) < pr.splash) hurtMob(m2, r.d * 0.6, false); } }
     }
@@ -552,6 +677,7 @@ function step(dt) {
     e.mesh.scale.setScalar(1 + t * e.grow); e.mesh.material.opacity = 0.85 * (1 - t);
     if (e.life <= 0) { scene.remove(e.mesh); e.mesh.geometry.dispose(); fx.splice(f, 1); }
   }
+  NET.tick(dt);
   var zn = zoneName(); if (zn !== zoneNow) { zoneNow = zn; $('zone').textContent = zn; }
 }
 function placeCam() {
@@ -571,7 +697,7 @@ function frame(t) {
 
 // ───────── 화면 흐름 ─────────
 function show(id) { ['title', 'race', 'job', 'menu'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); }
-function hudOn(on) { ['tl', 'zone', 'tr'].forEach(function (i) { $(i).style.display = on ? '' : 'none'; }); $('atk').style.display = on ? 'block' : 'none'; $('joy').style.display = on && ('ontouchstart' in window) ? 'block' : 'none'; }
+function hudOn(on) { ['tl', 'zone', 'tr', 'net'].forEach(function (i) { $(i).style.display = on ? '' : 'none'; }); $('atk').style.display = on ? 'block' : 'none'; $('joy').style.display = on && ('ontouchstart' in window) ? 'block' : 'none'; }
 var pick = { race: null };
 function cards(el, order, data, onPick) {
   el.innerHTML = '';
@@ -587,7 +713,7 @@ function enterGame() {
   P.st = calcStats(C); P.hp = P.st.maxHp; P.x = 0; P.z = 9; P.rot = 0; P.dead = 0; P.atkCd = 0;
   cam.yaw = Math.PI; cam.pitch = 0.34;
   $('atkE').textContent = JOBS[C.job].icon;
-  show(null); hudOn(true); playing = true; paused = false; hud(); save();
+  show(null); hudOn(true); playing = true; paused = false; hud(); save(); NET.start();
   msg('🏘️ 초보자 마을\n문 밖으로 나가 몬스터를 사냥해 보기', 3.5);
 }
 function toggleMenu() {
@@ -596,7 +722,7 @@ function toggleMenu() {
     var s = P.st;
     $('menuB').innerHTML = '<p><b style="color:var(--gold);font-weight:400;font-size:19px">Lv.' + C.lv + ' ' + RACES[C.race].name + ' ' + JOBS[C.job].name + '</b></p>' +
       '<p>❤️ 체력 ' + s.maxHp + ' · ⚔️ 공격력 ' + s.atk.toFixed(1) + ' · 🛡️ 방어력 ' + s.def.toFixed(1) + ' · 👟 속도 ' + s.spd.toFixed(1) + '</p>' +
-      '<p>🪙 골드 ' + C.gold.toLocaleString() + '</p><p style="font-size:14px">지금 버전 ' + VER + ' — 개발 1~2단계(캐릭터·종족·직업·전투, 초보자 마을·몬스터 사냥).<br>다음 단계: 레벨·장비·인벤토리 → 첫 던전과 보스 → 전직</p>';
+      '<p>🪙 골드 ' + C.gold.toLocaleString() + ' · 👥 ' + NET.label() + '</p><p style="font-size:14px">지금 버전 ' + VER + ' — 개발 1~2단계(캐릭터·종족·직업·전투, 초보자 마을·몬스터 사냥) + 함께하기.<br>다음 단계: 레벨·장비·인벤토리 → 첫 던전과 보스 → 전직</p>';
     $('bGfx').textContent = '그래픽: ' + (opt.gfx === 'high' ? '좋게 ✨' : '가볍게 ⚡');
     show('menu');
   } else show(null);
@@ -612,12 +738,15 @@ $('bNew').onclick = function () {
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   C = null; playing = false; paused = false; hudOn(false); if (P.mesh) { scene.remove(P.mesh); P.mesh = null; } startPick();
 };
-function startPick() {
-  cards($('raceC'), RACE_ORDER, RACES, function (k) { pick.race = k; show('job'); });
-  cards($('jobC'), JOB_ORDER, JOBS, function (k) { C = { race: pick.race, job: k, lv: 1, exp: 0, gold: 0 }; enterGame(); });
-  show('race');
-}
-$('bBackRace').onclick = function () { show('race'); };
+var jobMode = 'new';
+cards($('raceC'), RACE_ORDER, RACES, function (k) { pick.race = k; jobMode = 'new'; $('bBackRace').textContent = '← 종족 다시 고르기'; show('job'); });
+cards($('jobC'), JOB_ORDER, JOBS, function (k) {
+  if (jobMode === 'change') { C.job = k; enterGame(); msg('🔄 직업을 ' + JOBS[k].name + '(으)로 바꿨음\n레벨·골드는 그대로', 3); } // 직업만 바꿈: 종족·레벨·경험치·골드는 그대로
+  else { C = { race: pick.race, job: k, lv: 1, exp: 0, gold: 0 }; enterGame(); }
+});
+function startPick() { show('race'); }
+$('bBackRace').onclick = function () { if (jobMode === 'change') { paused = false; show(null); } else show('race'); };
+$('bJob').onclick = function () { jobMode = 'change'; $('bBackRace').textContent = '← 그만두기'; show('job'); };
 $('bStart').onclick = function () { beep(660, 0.1, 'triangle', 0.06); if (C) enterGame(); else startPick(); };
 
 // ───────── 시작 ─────────
@@ -627,5 +756,5 @@ $('titleSub').textContent = C ? '이어서 하기: Lv.' + C.lv + ' ' + RACES[C.r
 if (C) $('bStart').textContent = '이어서 하기';
 spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
-window.__lof = { P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+window.__lof = { P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
 })();

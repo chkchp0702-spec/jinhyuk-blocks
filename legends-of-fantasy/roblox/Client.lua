@@ -15,6 +15,7 @@ local evReady = remotes:WaitForChild("Ready")
 local evChoose = remotes:WaitForChild("Choose")
 local evAttack = remotes:WaitForChild("Attack")
 local evReset = remotes:WaitForChild("Reset")
+local evChangeJob = remotes:WaitForChild("ChangeJob")
 
 local VILLAGE_R = 48
 local GOLD = Color3.fromRGB(243, 207, 107)
@@ -187,13 +188,18 @@ end
 local raceFrame = chooser("종족 고르기", "어느 종족으로 모험을 시작할지 고르기")
 local jobFrame = chooser("직업 고르기", "직업마다 무기와 싸우는 방법이 다름")
 local pickedRace = nil
+local changeMode = false -- true면 직업만 바꾸는 중
 cards(raceFrame, RACE_CARDS, function(id)
 	pickedRace = id
 	raceFrame.Visible = false
 	jobFrame.Visible = true
 end)
 cards(jobFrame, JOB_CARDS, function(id)
-	if pickedRace then
+	if changeMode then
+		changeMode = false
+		jobFrame.Visible = false
+		evChangeJob:FireServer(id)
+	elseif pickedRace then
 		jobFrame.Visible = false
 		evChoose:FireServer(pickedRace, id)
 	end
@@ -201,13 +207,17 @@ end)
 local backBtn = button(jobFrame, "← 종족 다시 고르기", UDim2.new(0, 220, 0, 40), UDim2.new(0.5, -110, 0.88, 0), PANEL, PALE, 18)
 backBtn.Activated:Connect(function()
 	jobFrame.Visible = false
-	raceFrame.Visible = true
+	if changeMode then
+		changeMode = false
+	else
+		raceFrame.Visible = true
+	end
 end)
 
 -- 메뉴
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 420, 0, 300)
-menu.Position = UDim2.new(0.5, -210, 0.5, -150)
+menu.Size = UDim2.new(0, 420, 0, 330)
+menu.Position = UDim2.new(0.5, -210, 0.5, -165)
 menu.BackgroundColor3 = PANEL
 menu.Visible = false
 menu.Active = true
@@ -215,8 +225,9 @@ menu.Parent = gui
 corner(menu, 18)
 label(menu, "메뉴", UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 8), GOLD, 30)
 local menuText = label(menu, "", UDim2.new(1, -30, 0, 130), UDim2.new(0, 15, 0, 52), PALE, 18)
-local closeBtn = button(menu, "계속하기", UDim2.new(0, 180, 0, 48), UDim2.new(0.5, -190, 1, -64), GOLD, INK, 22)
-local resetBtn = button(menu, "캐릭터 새로 만들기", UDim2.new(0, 190, 0, 48), UDim2.new(0.5, 0, 1, -64), INK, PALE, 17)
+local closeBtn = button(menu, "계속하기", UDim2.new(0, 390, 0, 44), UDim2.new(0.5, -195, 1, -112), GOLD, INK, 22)
+local jobBtn = button(menu, "직업 바꾸기", UDim2.new(0, 190, 0, 44), UDim2.new(0.5, -195, 1, -58), INK, PALE, 18)
+local resetBtn = button(menu, "캐릭터 새로 만들기", UDim2.new(0, 190, 0, 44), UDim2.new(0.5, 5, 1, -58), INK, PALE, 17)
 
 ---------------------------------------------------------------- 상태
 local state = nil
@@ -244,7 +255,9 @@ local function refresh()
 		return
 	end
 	raceFrame.Visible = false
-	jobFrame.Visible = false
+	if not changeMode then
+		jobFrame.Visible = false
+	end
 	hud.Visible = true
 	who.Text = "Lv." .. state.lv .. " " .. state.raceName .. " " .. state.jobName
 	if state.lv >= state.maxLv then
@@ -281,6 +294,12 @@ end)
 closeBtn.Activated:Connect(function()
 	menu.Visible = false
 end)
+jobBtn.Activated:Connect(function()
+	menu.Visible = false
+	changeMode = true
+	backBtn.Text = "← 그만두기"
+	jobFrame.Visible = true
+end)
 local resetArmed = 0
 resetBtn.Activated:Connect(function()
 	if os.clock() - resetArmed > 3 then
@@ -294,6 +313,8 @@ resetBtn.Activated:Connect(function()
 	resetArmed = 0
 	menu.Visible = false
 	pickedRace = nil
+	changeMode = false
+	backBtn.Text = "← 종족 다시 고르기"
 	evReset:FireServer()
 end)
 
@@ -303,7 +324,7 @@ local function flat(v)
 end
 
 local function tryAttack()
-	if not state or state.none or menu.Visible then
+	if not state or state.none or menu.Visible or jobFrame.Visible then
 		return
 	end
 	local now = os.clock()
@@ -407,6 +428,8 @@ evFx.OnClientEvent:Connect(function(kind, data)
 		end
 	elseif kind == "exp" then
 		floatText(data.pos + Vector3.new(0, 2, 0), "+" .. data.exp .. " 경험치 · +" .. data.gold .. "🪙", Color3.fromRGB(159, 220, 255), 19)
+	elseif kind == "job" then
+		showMsg("🔄 직업을 " .. data.name .. "(으)로 바꿨음\n레벨·골드는 그대로", 3)
 	elseif kind == "lvup" then
 		showMsg("✨ 레벨 업! Lv." .. data.lv .. "\n체력과 공격력이 올랐음", 3)
 	elseif kind == "hurt" then

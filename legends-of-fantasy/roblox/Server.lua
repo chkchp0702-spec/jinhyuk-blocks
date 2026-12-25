@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v0.1"
+local VERSION = "v0.2"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -68,6 +68,7 @@ local evReady = remote("Ready") -- 나 → 서버: 화면 준비됨
 local evChoose = remote("Choose") -- 나 → 서버: 종족·직업 고름
 local evAttack = remote("Attack") -- 나 → 서버: 공격
 local evReset = remote("Reset") -- 나 → 서버: 캐릭터 새로 만들기
+local evChangeJob = remote("ChangeJob") -- 나 → 서버: 직업만 바꾸기
 folder.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------- 세상 만들기
@@ -897,6 +898,27 @@ evChoose.OnServerEvent:Connect(function(player, race, job)
 		hum.Health = info.stats.maxHp
 	end
 	sendState(player)
+	task.spawn(saveData, player)
+end)
+
+-- 직업만 바꿈: 종족·레벨·경험치·골드는 그대로
+evChangeJob.OnServerEvent:Connect(function(player, job)
+	local info = pdata[player]
+	if not info or not info.loaded or not info.c then
+		return
+	end
+	if type(job) ~= "string" or not JOBS[job] or info.c.job == job then
+		return
+	end
+	if os.clock() - (info.lastJobChange or 0) < 3 then
+		return -- 너무 자주 바꾸지 못하게
+	end
+	info.lastJobChange = os.clock()
+	info.c.job = job
+	info.dirty = true
+	applyCharacter(player)
+	sendState(player)
+	evFx:FireClient(player, "job", { name = JOBS[job].name })
 	task.spawn(saveData, player)
 end)
 
