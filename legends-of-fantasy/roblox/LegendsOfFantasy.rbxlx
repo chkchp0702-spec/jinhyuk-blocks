@@ -16,7 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v0.3"
+local VERSION = "v0.3.1"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -34,9 +34,9 @@ local JOBS = {
 }
 -- 몬스터 이름·종류는 기획서의 몬스터 부분을 받기 전까지 임시
 local MOBS = {
-	slime = { name = "슬라임", lv = 1, hp = 40, atk = 5, exp = 12, gold = 5, spd = 5, aggro = 18, n = 14, r0 = 60, r1 = 112, reach = 5 },
-	goblin = { name = "고블린", lv = 4, hp = 110, atk = 11, exp = 35, gold = 14, spd = 7, aggro = 24, n = 12, r0 = 124, r1 = 180, reach = 5.5 },
-	wolf = { name = "늑대", lv = 8, hp = 220, atk = 20, exp = 80, gold = 30, spd = 10, aggro = 30, n = 10, r0 = 192, r1 = 244, reach = 7 },
+	slime = { name = "슬라임", lv = 1, hp = 40, atk = 5, exp = 12, gold = 5, spd = 5, aggro = 18, n = 28, r0 = 60, r1 = 112, reach = 5 },
+	goblin = { name = "고블린", lv = 4, hp = 110, atk = 11, exp = 35, gold = 14, spd = 7, aggro = 24, n = 24, r0 = 124, r1 = 180, reach = 5.5 },
+	wolf = { name = "늑대", lv = 8, hp = 220, atk = 20, exp = 80, gold = 30, spd = 10, aggro = 30, n = 20, r0 = 192, r1 = 244, reach = 7 },
 }
 local VILLAGE_R = 48
 local WORLD_R = 256

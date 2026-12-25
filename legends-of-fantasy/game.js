@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v0.4';
+var VER = 'v0.5';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -25,9 +25,9 @@ var JOBS = {
 var JOB_ORDER = ['warrior', 'mage', 'archer', 'assassin'];
 // 몬스터 이름·종류는 기획서의 몬스터 부분을 받기 전까지 임시
 var MOBS = {
-  slime:  { name: '슬라임', lv: 1, hp: 40, atk: 5, exp: 12, gold: 5, spd: 2.2, aggro: 9, size: 0.9, n: 14, r0: 30, r1: 56 },
-  goblin: { name: '고블린', lv: 4, hp: 110, atk: 11, exp: 35, gold: 14, spd: 3.2, aggro: 12, size: 1.0, n: 12, r0: 62, r1: 90 },
-  wolf:   { name: '늑대', lv: 8, hp: 220, atk: 20, exp: 80, gold: 30, spd: 4.6, aggro: 15, size: 1.2, n: 10, r0: 96, r1: 122 }
+  slime:  { name: '슬라임', lv: 1, hp: 40, atk: 5, exp: 12, gold: 5, spd: 2.2, aggro: 9, size: 0.9, n: 42, r0: 30, r1: 56 },
+  goblin: { name: '고블린', lv: 4, hp: 110, atk: 11, exp: 35, gold: 14, spd: 3.2, aggro: 12, size: 1.0, n: 36, r0: 62, r1: 90 },
+  wolf:   { name: '늑대', lv: 8, hp: 220, atk: 20, exp: 80, gold: 30, spd: 4.6, aggro: 15, size: 1.2, n: 30, r0: 96, r1: 122 }
 };
 var VILLAGE_R = 24, WORLD_R = 128, MAX_LV = 300, BASE_SPD = 7;
 function expNeed(lv) { return Math.floor(50 * Math.pow(lv, 1.4)); }
@@ -803,6 +803,7 @@ function step(dt) {
     if (m.stun > 0) { m.stun -= dt; mu.body.rotation.z = Math.sin(tNow * 20) * 0.08; if (m.flash > 0) m.flash -= dt; continue; } else if (mu.body.rotation.z) mu.body.rotation.z = 0; // 기절: 잠깐 못 움직임
     var dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz), hd = Math.hypot(m.x - m.hx, m.z - m.hz), spd = 0;
     if (m.atkCd > 0) m.atkCd -= dt;
+    m.mesh.visible = d < 85; // 멀리 있는 몬스터는 그리지 않음 (몬스터가 많아도 폰이 버벅이지 않게)
     if (m.state === 'idle') {
       m.t -= dt;
       if (m.t <= 0) { m.t = rnd(2, 5); var a = rnd(0, 6.283), R = rnd(0, 6); m.tx = m.hx + Math.cos(a) * R; m.tz = m.hz + Math.sin(a) * R; }
@@ -979,7 +980,8 @@ function spawnRegionMobs(id) {
   var R = REGIONS[id], rg = rngOf(5000 + id), bp = bossPos(R);
   (R.mobs || []).forEach(function (q, i) {
     var d = mobDef(q[0], q[1], q[2], q[3]);
-    for (var n = 0; n < 9; n++) { var a = rg() * 6.283, rr = 15 + i * 21 + rg() * 19, x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (Math.hypot(x - bp.x, z - bp.z) < 16) { x = -x; z = -z; } addMob(q[0], d, x, z, rg); }
+    for (var n = 0; n < 27; n++) { var a = rg() * 6.283, rr = 15 + i * 21 + rg() * 19, // 종류마다 27마리 (v0.5에서 3배)
+      x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (Math.hypot(x - bp.x, z - bp.z) < 16) { x = -x; z = -z; } addMob(q[0], d, x, z, rg); }
   });
   addMob(R.boss[0], mobDef(R.boss[0], R.boss[1], R.boss[2], R.boss[3], true, R.raid), bp.x, bp.z, rg, true);
 }
