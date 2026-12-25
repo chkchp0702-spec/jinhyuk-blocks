@@ -125,7 +125,7 @@ function MiniMQTT(url,opt){
     });
     clients[i] = c;
   }
-  // ns: 세계마다 다른 방 ('' 왕국, 'w2/' 창조, 'w3/' 전쟁)
+  // ns: 세계마다 다른 방 ('' 왕국, 'w6/' 창조(넓어진 세상 — 예전 'w2/' 방과 섞이지 않게), 'w3/' 전쟁)
   Net.start = function (who, ns) {
     me = who; ROOTN = ROOT + (ns || ''); if (Net.started) return; Net.started = true;
     if (!/^https?:/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) { Net.state = '함께하기는 GitHub 주소에서만 돼요'; Net.off = true; return; }

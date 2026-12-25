@@ -26,6 +26,27 @@
     if (o.p) n.p = [o.p[0] + t.x, o.p[1], o.p[2] + t.z, o.p[3], o.p[4]];
     return n;
   }
+  // 창조 세상 넓히기(256 → 768, 9배): 예전 세상을 새 세상 한가운데로 옮겨요 (+256칸은 덩어리 16칸의 배수라 모양 그대로)
+  const WIDE_OFF = 256;
+  function widen(o, w) {
+    const sh = e => { const n = {}; for (const k in (e || {})) { const [x, y, z] = k.split(',').map(Number); n[(x + WIDE_OFF) + ',' + y + ',' + (z + WIDE_OFF)] = e[k]; } return n; };
+    const shB = l => (l || []).map(b => Object.assign({}, b, { x: b.x + WIDE_OFF, z: b.z + WIDE_OFF }));
+    const n = Object.assign({}, o, { e: sh(o.e), blds: shB(o.blds), sz: W.SX });
+    if (o.p) n.p = [o.p[0] + WIDE_OFF, o.p[1], o.p[2] + WIDE_OFF, o.p[3], o.p[4]];
+    if (o.net) {
+      const peers = {};
+      for (const k in (o.net.peers || {})) peers[k] = Object.assign({}, o.net.peers[k], { ed: sh(o.net.peers[k].ed), blds: shB(o.net.peers[k].blds) });
+      n.net = { myEd: sh(o.net.myEd), peers };
+    }
+    try {
+      localStorage.setItem(KEYS.creative, JSON.stringify(n));
+      // 점프 코스 내 기록(출발 깃발 자리로 기억)도 같이 옮겨요
+      const ck = 'jc-course-' + w, rec = JSON.parse(lsGet(ck) || 'null');
+      if (rec && typeof rec === 'object') localStorage.setItem(ck, JSON.stringify(sh(rec)));
+    } catch (e) { }
+    G.widened = true;
+    return n;
+  }
   function init(w, m, opt) {
     who = w; mode = m; pvp = !!(opt && opt.pvp); coop = !!(opt && opt.coop);
     W.configure(m); W.generate();
@@ -33,6 +54,7 @@
     G.home = m === 'kingdom' ? townCenter(w) : m === 'creative' ? { x: W.SX / 2 + (w === 'jy' ? 6 : -6), z: W.SZ / 2 } : { x: 30, z: W.SZ / 2 };
     try { save = KEYS[m] ? JSON.parse(lsGet(KEYS[m]) || 'null') : null; } catch (e) { save = null; }
     if (save && save.who && save.who !== w) save = null;
+    if (save && m === 'creative' && save.sz !== W.SX) save = widen(save, w);
     if (!save && m === 'kingdom') { let o = null; try { o = JSON.parse(lsGet(OLDKEY) || 'null'); } catch (e) { } if (o) { save = migrate(o, W.TOWNS[townIdx(w)]); G.migrated = true; } }
     if (save) {
       W.applyEdits(save.e || {});
@@ -73,7 +95,7 @@
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
-    G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w2/' : coop ? 'w4/' : 'w3/');
+    G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w6/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
   G.queueOps = ops => { for (const o of ops) queue.push(o); };
@@ -82,7 +104,7 @@
     flush();
     try {
       if (!who || !KEYS[mode]) return;
-      localStorage.setItem(KEYS[mode], JSON.stringify({ who, net: G.Net.dump(), e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
+      localStorage.setItem(KEYS[mode], JSON.stringify({ who, sz: mode === 'creative' ? W.SX : undefined, net: G.Net.dump(), e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
     } catch (e) { }
   }
   let saveT = null;
@@ -627,7 +649,7 @@
   function begin() {
     started = true; paused = false; $('start').hidden = true; $('menu').hidden = true;
     C.s = C.stats(); if (isK()) C.syncWalkers(); renderBar(); updateHud();
-    if (mode === 'creative') G.toast('창조 세상! 블록이 무한이에요. 마음대로 만들어요');
+    if (mode === 'creative') G.toast(G.widened ? '🌏 창조 세상이 9배 넓어졌어요! 우리가 만든 건 한가운데 그대로 있어요' : '창조 세상! 블록이 무한이에요. 아주아주 넓으니 마음대로 만들어요');
     else if (mode === 'war') G.toast(coop ? '형제 연합군! 둘이 같은 편이에요. 돈은 각자, 성은 하나! 센 컴퓨터 성을 같이 무너뜨려요' : pvp ? '형제 대결! 병사를 만들고 상대 성을 무너뜨려요' : '컴퓨터와 전쟁! 병사를 만들고 상대 성을 무너뜨려요');
     else if (G.migrated) G.toast('예전에 만든 마을을 큰 세상의 ' + G.Net.name(who) + ' 마을 자리로 옮겼어요!');
     else if (!save && isK()) G.toast('먼저 나무를 캐서 통나무를 모으고, [짓기]에서 집을 지어요!');

@@ -2,7 +2,7 @@
 window.G = window.G || {};
 (function (G) {
   // 아주 큰 세상: 가로 512 × 세로 256. 양쪽 끝에 진혁이 마을(서쪽)과 진율이 마을(동쪽)
-  // 세계마다 크기가 달라요: 왕국 512×256 / 창조(평지) 256×256 / 전쟁터 176×96
+  // 세계마다 크기가 달라요: 왕국 512×256 / 창조(평지) 768×768 (예전 256×256의 9배, 예전 세상은 한가운데) / 전쟁터 176×96
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
@@ -168,7 +168,7 @@ window.G = window.G || {};
 
   function configure(mode) {
     MODE = mode;
-    [SX, SZ] = mode === 'creative' ? [256, 256] : mode === 'war' ? [176, 96] : [512, 256];
+    [SX, SZ] = mode === 'creative' ? [768, 768] : mode === 'war' ? [176, 96] : [512, 256];
     NCX = SX / CH; NCZ = SZ / CH;
     data = new Uint8Array(SX * SY * SZ);
     edits = {}; dirty.clear(); secOpen.clear();
