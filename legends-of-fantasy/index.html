@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>LEGENDS OF FANTASY</title>
+<meta name="claude:search" content="LEGENDS OF FANTASY 레전드 오브 판타지. 3D 판타지 RPG. 인간·엘프·드워프·수인족 네 종족과 전사·마법사·궁수·암살자 네 직업을 골라 초보자 마을에서 몬스터를 사냥하며 성장하는 게임.">
+<meta name="theme-color" content="#0d1230">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="레전드 판타지">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* LEGENDS OF FANTASY — 밤하늘 남색 + 황금 + 마법 보라. 제목은 굵은 글씨, 글은 둥근 고딕 */
+:root{--ink:#0d1230;--panel:#171d45;--line:#3a4590;--gold:#f3cf6b;--red:#e2574f;--pale:#eef0ff;--dim:#a3abd6;--green:#7fd47a;--mana:#8f7bff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--pale);font-family:'Jua','Malgun Gothic',sans-serif;overflow:hidden;touch-action:none}
+button{font-family:inherit;color:inherit;cursor:pointer;border:0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#touch{position:fixed;inset:0}
+.hud{position:fixed;pointer-events:none;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+#tl{left:max(12px,env(safe-area-inset-left));top:10px;width:min(300px,44vw)}
+#who{font-size:17px;color:var(--gold);white-space:nowrap}
+.bar{height:16px;border-radius:9px;background:rgba(8,10,30,.75);border:1px solid var(--line);overflow:hidden;margin-top:5px;position:relative}
+.bar u{display:block;height:100%;width:100%;transition:width .15s}
+.bar span{position:absolute;inset:0;font-size:12px;line-height:15px;text-align:center}
+#hpB u{background:linear-gradient(90deg,#e2574f,#ff8a6b)}
+#xpB{height:11px}#xpB u{background:linear-gradient(90deg,#8f7bff,#5bd0ff)}#xpB span{font-size:10px;line-height:10px}
+#tr{right:max(12px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
+.chip{background:rgba(8,10,30,.75);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:18px}
+#tr button{width:44px;height:44px;border-radius:12px;background:rgba(8,10,30,.75);border:1px solid var(--line);font-size:20px}
+#zone{left:50%;top:10px;transform:translateX(-50%);font-size:17px;color:var(--pale);background:rgba(8,10,30,.6);border-radius:12px;padding:6px 14px;white-space:nowrap}
+#msg{left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:86vw;text-align:center;font-size:24px;color:var(--gold);opacity:0;transition:opacity .3s;white-space:pre-line}
+#dmg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#dmg b{position:absolute;font-weight:400;font-size:22px;color:#fff;text-shadow:0 2px 3px #000;animation:up .8s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
+#dmg b.crit{color:var(--gold);font-size:30px}#dmg b.me{color:#ff7a70}#dmg b.xp{color:#9fdcff;font-size:17px}
+@keyframes up{to{margin-top:-60px;opacity:0}}
+#atk{position:fixed;right:max(26px,env(safe-area-inset-right));bottom:30px;width:104px;height:104px;border-radius:50%;font-size:44px;background:radial-gradient(circle at 35% 30%,#ffe9a8,#c9932c);color:#2b1a02;box-shadow:0 6px 0 #6b4c12,0 0 26px rgba(243,207,107,.5);display:none}
+#atk:active,#atk.on{transform:translateY(4px);box-shadow:0 2px 0 #6b4c12}
+#atk i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.45) var(--cd,0deg),transparent 0);pointer-events:none}
+#joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(238,240,255,.3);background:rgba(238,240,255,.07);left:max(40px,env(safe-area-inset-left));bottom:34px;pointer-events:none;opacity:.6;display:none}
+#joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(238,240,255,.45)}
+#flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.7) 100%);opacity:0;pointer-events:none;transition:opacity .25s}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(6,8,26,.86);text-align:center;padding:14px;overflow:auto}
+.screen.on{display:flex}
+#title{background:radial-gradient(ellipse at 50% 35%,rgba(60,50,140,.35),rgba(6,8,26,.9))}
+h1{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(13vh,76px);margin:0;line-height:1;color:var(--gold);text-shadow:0 0 30px rgba(143,123,255,.9),0 4px 0 #6b4c12;letter-spacing:1px}
+h1 small{display:block;font-family:'Jua',sans-serif;font-size:.3em;color:var(--pale);text-shadow:0 2px 4px #000;margin-top:10px;letter-spacing:0}
+h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8vh,38px);margin:0 0 4px;color:var(--gold)}
+.sub{color:var(--dim);font-size:16px;line-height:1.5;margin:8px 0 12px;max-width:640px}
+.big{font-size:25px;padding:13px 44px;border-radius:18px;background:linear-gradient(#ffe08a,#c9932c);box-shadow:0 6px 0 #6b4c12,0 0 30px rgba(243,207,107,.4);color:#2b1a02}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #6b4c12}
+.ghostbtn{font-size:17px;padding:10px 20px;border-radius:14px;background:#1d2455;border:1px solid var(--line);margin:6px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(820px,96vw)}
+.card{background:linear-gradient(#1f2760,#141a44);border:2px solid var(--line);border-radius:18px;padding:10px 8px 12px;font-size:14px;line-height:1.4;color:var(--dim)}
+.card em{display:block;font-style:normal;font-size:min(12vh,54px);line-height:1.15}
+.card b{display:block;color:var(--pale);font-size:21px;font-weight:400}
+.card i{display:block;font-style:normal;color:var(--gold);font-size:13.5px;margin-top:4px}
+.card:active,.card.sel{border-color:var(--gold);box-shadow:0 0 22px rgba(243,207,107,.45)}
+.panel{touch-action:pan-y;background:linear-gradient(#1c2358,#111640);border:2px solid #6b5fb0;border-radius:20px;padding:16px 18px;width:min(520px,94vw);max-height:94vh;overflow:auto}
+.panel p{font-size:16px;line-height:1.55;color:var(--dim);margin:6px 0}
+@media (max-width:620px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-height:430px){.card em{font-size:36px}.card{font-size:12.5px;padding:6px}.card b{font-size:18px}#atk{width:88px;height:88px;font-size:36px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+<div id="joy"><i id="knob"></i></div>
+<div id="dmg"></div>
+<div id="flash"></div>
+
+<div class="hud" id="tl" style="display:none">
+  <div id="who"></div>
+  <div class="bar" id="hpB"><u></u><span></span></div>
+  <div class="bar" id="xpB"><u></u><span></span></div>
+</div>
+<div class="hud" id="zone" style="display:none"></div>
+<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
+<div class="hud" id="msg"></div>
+<button id="atk"><span id="atkE">⚔️</span><i></i></button>
+
+<div class="screen on" id="title">
+  <h1>LEGENDS OF FANTASY<small>네 종족의 인정을 받고, 마왕에게서 세계를 구할 영웅의 이야기</small></h1>
+  <p class="sub" id="titleSub"></p>
+  <button class="big" id="bStart">모험 시작</button>
+  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 버튼: 공격<br>💻 WASD 이동 · 마우스 끌기 둘러보기 · 스페이스/J 공격<br><span id="ver"></span></p>
+</div>
+<div class="screen" id="race"><h2>종족 고르기</h2><p class="sub">어느 종족으로 모험을 시작할지 고르기</p><div class="cards" id="raceC"></div></div>
+<div class="screen" id="job"><h2>직업 고르기</h2><p class="sub">직업마다 무기와 싸우는 방법이 다름</p><div class="cards" id="jobC"></div><button class="ghostbtn" id="bBackRace">← 종족 다시 고르기</button></div>
+<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
+
+<script>
+(function(){var LFV='730e74abf5';
+// 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
+try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
+window.LFV=LFV;
+function L(s,ok,err){var e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=err;document.body.appendChild(e);}
+var go=function(){L('game.js?v='+LFV);};
+L('three.min.js?v='+LFV,go,function(){L('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',go);});})();
+</script>
+</body>
+</html>

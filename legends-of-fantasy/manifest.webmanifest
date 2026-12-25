@@ -1,0 +1,18 @@
+{
+  "name": "LEGENDS OF FANTASY",
+  "short_name": "레전드 판타지",
+  "description": "네 종족과 네 직업 중에서 골라 몬스터를 사냥하며 성장하는 판타지 RPG",
+  "lang": "ko",
+  "id": "/jinhyuk-blocks/legends-of-fantasy/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1230",
+  "theme_color": "#0d1230",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
