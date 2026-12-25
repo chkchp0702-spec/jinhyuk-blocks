@@ -521,6 +521,16 @@ window.G = window.G || {};
     p(x, y, ball ? 0x9b59d6 : tower ? 0x8a8a8f : step ? 0xc8a165 : cup ? 0xffd23f : dot ? 0xffffff : 0x7bc96f, ball || tower || step || cup || dot ? 0 : (rnd() - .5) * .12);
   }));
 
+  // ===== 12/25: 🕹 인형뽑기(136 위) · 🚀 로켓 발사대(137 위) =====
+  T(136, p => each((x, y) => {
+    const fr = (x === 2 || x === 13) && y >= 3 && y <= 14 || (y === 3 || y === 14) && x >= 2 && x <= 13, top = y >= 1 && y <= 2 && x >= 2 && x <= 13, rope = x === 8 && y >= 3 && y <= 6, claw = (y === 7 && x >= 6 && x <= 10) || (y === 8 && (x === 6 || x === 10)), bear = Math.hypot(x - 8, y - 11) < 2.2, ear = Math.hypot(x - 6.3, y - 9) < 0.9 || Math.hypot(x - 9.7, y - 9) < 0.9;
+    p(x, y, fr ? 0xe2453c : top ? 0xffd23f : rope ? 0x555555 : claw ? 0xffd23f : bear || ear ? 0xa8703f : x > 2 && x < 13 && y > 3 && y < 14 ? 0xcfefff : 0xff8fb5, fr || top || rope || claw || bear || ear ? 0 : (rnd() - .5) * .1);
+  }));
+  T(137, p => each((x, y) => {
+    const body = x >= 6 && x <= 9 && y >= 4 && y <= 11, nose = y >= 1 && y <= 3 && Math.abs(x - 7.5) <= y - 0.5, fin = (y >= 9 && y <= 12) && (x === 4 || x === 5 || x === 10 || x === 11) && (y - 9 >= Math.abs(x - 7.5) - 3.5), win = Math.hypot(x - 7.5, y - 6.5) < 1.3, fire = y >= 12 && y <= 14 && x >= 6 && x <= 9, moon = Math.hypot(x - 13, y - 2.5) < 1.8;
+    p(x, y, win ? 0x8fd3ff : nose ? 0xe2453c : fin ? 0xe2453c : body ? 0xf4f0e6 : fire ? ((x + y) % 2 ? 0xffa53b : 0xffe14d) : moon ? 0xfff3b0 : 0x1d2b53, win || nose || fin || body || fire || moon ? 0 : (rnd() < 0.05 ? 0.9 : 0));
+  }));
+
   // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
   const WF = [];
   for (let f = 0; f < 8; f++) {
