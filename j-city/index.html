@@ -111,7 +111,7 @@ body.touch .slot em{display:none}
 <div id="pop"></div>
 <div id="top"><div id="res"></div><div id="row2"><span id="clock"></span><span id="hp"></span><span id="net"></span></div><div id="goal"></div><div id="trHint" hidden></div><div id="magicBadge" hidden></div></div>
 <button id="menuBtn">메뉴</button>
-<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bDex">도감</button><button class="sbtn" id="bChat">채팅</button><button class="sbtn" id="bEmo" aria-label="머리 위 그림">😀</button><button class="sbtn" id="bStamp">도장</button><button class="sbtn" id="bMir" aria-label="거울 짓기">🪞 거울</button></div>
+<div id="side"><button class="sbtn" id="bBuild">짓기</button><button class="sbtn" id="bCity">도시 보기</button><button class="sbtn" id="bFly">날기</button><button class="sbtn" id="bBolt" hidden>번개</button><button class="sbtn" id="bGift">선물<span id="giftN" hidden>0</span></button><button class="sbtn" id="bDex">도감</button><button class="sbtn" id="bChat">채팅</button><button class="sbtn" id="bEmo" aria-label="머리 위 그림">😀</button><button class="sbtn" id="bStamp">도장</button><button class="sbtn" id="bMir" aria-label="거울 짓기">🪞 거울</button><button class="sbtn" id="bRide" aria-label="탈것">🚗</button></div>
 <div id="ctimer" hidden></div>
 <button id="ctx" hidden>🦴 뼈다귀 주기</button>
 <button id="bFish" hidden>🎣 낚시</button>
@@ -303,6 +303,7 @@ body:not([data-mode=creative]) #picBox{display:none!important}
 <div id="warTop"><div id="warMe"></div><div id="warMid"></div><div id="warEn"></div></div>
 <div id="warBar"><div id="warUnits"></div><div class="wrow"><button class="wo" data-o="charge">돌격</button><button class="wo" data-o="advance">전진</button><button class="wo" data-o="retreat">후퇴</button><button class="wo" data-o="hill">⛰ 언덕</button><button id="warBridge" hidden>🌉 노랑</button><button class="wo" data-o="flag" id="warFlag">🚩 깃발</button><button id="warUpBtn">강화·발전</button><button id="warFix" hidden>🔨 고치기</button><button id="warFence" hidden>🪵 울타리</button><button id="warTower" hidden>🏹 탑</button><button id="warGate" hidden>🌀 문</button></div></div>
 <div id="warUp" hidden><div class="shead"><b style="font-weight:400;font-size:18px">강화·발전</b><button id="warUpClose">닫기</button></div><div id="warUpList"></div></div>
+<div id="rideBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🚗 탈것 타기</b><button id="rideClose">닫기</button></div><p class="gh">고르면 바로 타요! 🚗 단추를 다시 누르면 내려요</p><div id="rideList"></div></div>
 <div id="stampBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🏗 뚝딱 놀이 도장</b><button id="stampClose">닫기</button></div><p class="gh">고르고 땅을 보며 [놓기]! 빈 칸에만 생겨서 형제가 만든 건 안 덮어요</p><div id="stampList"></div></div>
 <div id="giftBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🎁 선물 상자 우편함</b><button id="giftClose">닫기</button></div><div id="giftMail"></div><div id="giftDex"></div><p class="gh" id="giftTo"></p><div id="giftSend"></div></div>
 <div id="quizBox" hidden><div class="shead"><b style="font-weight:400;font-size:18px">🧮 수수께끼 문</b><button id="quizClose">닫기</button></div><div id="quizLv"></div><div id="quizQ"></div><div id="quizCh"></div><p id="quizMsg" class="qmsg"></p></div>
@@ -360,6 +361,14 @@ body:not([data-mode=creative]) #picBox{display:none!important}
 <style>
 /* 새 놀이: 선물·보물 힌트·점프 시계·뼈다귀 */
 #bGift{background:#d9578a;position:relative}
+/* 🚗 탈것 (ride.js — 창조 세상) */
+#bRide{background:#e0563a;padding:0 11px}#bRide.on{background:#f0a020;box-shadow:0 4px 0 #a86a10,0 0 0 3px #ffe9a8}body:not([data-mode=creative]) #bRide,body:not([data-mode=creative]) #rideBox{display:none!important}body.city #bRide{display:none}
+#rideBox{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(50px,calc(env(safe-area-inset-top) + 50px));width:min(360px,92vw);max-height:80vh;overflow:auto;background:#fff8ec;border-radius:16px;padding:10px;box-shadow:0 4px 0 #b9824a,0 10px 30px rgba(0,0,0,.3);z-index:6}
+#rideBox[hidden]{display:none}#rideBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}#rideClose{height:34px;border:2px solid #c9a27a;border-radius:9px;background:transparent;padding:0 12px}
+#rideList{display:grid;grid-template-columns:1fr 1fr;gap:6px}#rideList button{display:flex;align-items:center;gap:8px;text-align:left;border:0;border-radius:12px;background:#ffe9c4;padding:7px 9px;font-size:15px;box-shadow:0 3px 0 #d9b27a;color:#3b2414}
+#rideList button i{font-style:normal;font-size:26px}#rideList button small{display:block;font-size:11px;color:#8a6a4a}#rideList button.on{background:#ffd34d;box-shadow:0 3px 0 #c99a1a}#rideList button.lock{background:#e6e0d6;color:#9a9288;box-shadow:0 3px 0 #c4bcae}#rideList button.lock i{filter:grayscale(1);opacity:.6}
+body.vriding #cross{display:none!important}
+@media (orientation:landscape) and (max-height:520px){#rideBox{top:46px}}
 #bStamp{background:#e08a1e}body:not([data-mode=creative]) #bStamp,body:not([data-mode=creative]) #stampBox,body:not([data-mode=creative]) #stampBar{display:none!important}
 #stampBox{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(50px,calc(env(safe-area-inset-top) + 50px));width:min(380px,92vw);max-height:78vh;overflow:auto;background:#fff8ec;border-radius:16px;padding:10px;box-shadow:0 4px 0 #b9824a,0 10px 30px rgba(0,0,0,.3);z-index:6}
 #stampBox[hidden]{display:none}#stampBox .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#stampClose{height:34px;border:2px solid #c9a27a;border-radius:9px;background:transparent;padding:0 12px}#stampList{display:grid;gap:6px}
@@ -953,6 +962,7 @@ body:not([data-mode=kingdom]) :is(#cakeHud,#cakeBar,#cakeCream),body:not([data-m
 <script src="js/eve.js?v=fc596e4024"></script>
 <script src="js/merry.js?v=fc596e4024"></script>
 <script src="js/drift.js?v=fc596e4024"></script>
+<script src="js/ride.js"></script>
 <script src="js/melody.js?v=fc596e4024"></script>
 <script src="js/sound.js?v=fc596e4024"></script>
 <script src="js/fun.js?v=fc596e4024"></script>
