@@ -24,6 +24,16 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
   }
+  // 짧은 잡음(퍽·사각·바스락·쨍): 흰 잡음 한 판을 만들어 두고 거르개만 바꿔 써요 (juice.js 손맛 소리)
+  let nbuf = null;
+  function noise(dur, type, freq, q, vol, t0, to) {
+    const c = ac(); if (!c) return;
+    if (!nbuf) { const n = c.sampleRate * 0.4 | 0; nbuf = c.createBuffer(1, n, c.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (t0 || 0);
+    s.buffer = nbuf; f.type = type; f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur); f.Q.value = q || 0.8;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.1, dur + 0.03);
+  }
   // 도레미파솔라시 (4옥타브)
   const NOTE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88];
   const S = G.Snd = {
@@ -107,6 +117,21 @@
     pins(n) { for (let i = 0; i < Math.min(5, n); i++) tone(680 + Math.random() * 420, i * 0.045, 0.1, 'triangle', 0.17, 360); },
     munch() { [0, 0.16, 0.32].forEach(t => { tone(240, t, 0.08, 'square', 0.08, 130); tone(900, t, 0.04, 'triangle', 0.06, 500); }); },
     muted: () => muted,
+    // 🧱 손맛(juice.js): 재질별 블록 소리 — k: soft(흙·잔디) stone wood glass sand leaf metal toy / a: 'dig' 캐기 · 'place' 놓기 · 'step' 발소리
+    blk(k, a) {
+      const st = a === 'step', v = st ? 0.22 : a === 'place' ? 0.8 : 1, r = 0.92 + Math.random() * 0.16;
+      if (k === 'stone') { noise(0.05, 'bandpass', 2600 * r, 1.2, 0.3 * v); tone(st ? 190 * r : a === 'place' ? 300 * r : 230 * r, 0, 0.07, 'square', 0.09 * v, 110); if (a === 'dig') tone(1250 * r, 0.01, 0.05, 'triangle', 0.07); }
+      else if (k === 'wood') { tone((a === 'place' ? 430 : 340) * r, 0, 0.07, 'triangle', 0.28 * v, 190); tone(170 * r, 0, 0.09, 'sine', 0.2 * v, 95); if (!st) noise(0.03, 'bandpass', 1500, 1, 0.12 * v); }
+      else if (k === 'glass') { [1, 1.52, 2.27].forEach((m, i) => tone(1750 * r * m, i * 0.012, st ? 0.08 : a === 'dig' ? 0.3 : 0.16, 'sine', (0.12 - i * 0.03) * v)); if (a === 'dig') noise(0.12, 'highpass', 5000, 0.7, 0.14); }
+      else if (k === 'sand') { noise(st ? 0.09 : 0.16, 'bandpass', 3400 * r, 0.6, 0.3 * v, 0, 1800); }
+      else if (k === 'leaf') { noise(0.07, 'highpass', 4200 * r, 0.7, 0.2 * v); noise(0.09, 'bandpass', 2400 * r, 0.9, 0.16 * v, 0.05); }
+      else if (k === 'metal') { tone(720 * r, 0, st ? 0.08 : 0.22, 'square', 0.06 * v); tone(1083 * r, 0, st ? 0.06 : 0.3, 'sine', 0.1 * v); noise(0.03, 'highpass', 3500, 0.7, 0.14 * v); }
+      else if (k === 'toy') { tone((a === 'place' ? 620 : 500) * r, 0, 0.09, 'sine', 0.24 * v, a === 'place' ? 930 * r : 300); tone(1240 * r, 0.02, 0.05, 'triangle', 0.06 * v); }
+      else { noise(st ? 0.07 : 0.11, 'lowpass', 750 * r, 0.8, 0.5 * v, 0, 280); tone(125 * r, 0, 0.09, 'sine', 0.26 * v, 62); } // soft: 퍽
+    },
+    hop() { tone(250, 0, 0.11, 'sine', 0.07, 430); },
+    land(k) { const v = Math.min(1, Math.max(0.25, k)); tone(105, 0, 0.14, 'sine', 0.3 * v, 52); noise(0.1, 'lowpass', 600, 0.8, 0.3 * v, 0, 220); },
+    swish() { noise(0.09, 'bandpass', 900, 0.9, 0.05, 0, 2200); },
     // 💥 대포 펑 · ✋ 하이파이브 짝 · 🔥 모닥불 타닥
     boom() { tone(95, 0, 0.5, 'sawtooth', 0.16, 38); tone(62, 0, 0.55, 'sine', 0.38, 30); tone(820, 0.02, 0.22, 'square', 0.05, 180); },
     clap() { tone(1900, 0, 0.05, 'square', 0.12, 900); tone(1250, 0.012, 0.08, 'triangle', 0.12, 600); [0, 4].forEach((k, i) => tone(NOTE[k] * 4, 0.1 + i * 0.08, 0.22, 'triangle', 0.12)); },
