@@ -9,7 +9,7 @@ window.G = window.G || {};
   const Gd = G.Gold = {};
   let K, pot, gard, raft, trum, sPot, key = '', pondT = 0, wallT = 0;
   const gd = { on: false, x: 0, y: 0, z: 0, far: 0, s: 0 }, rf = { on: false, x: 0, z: 0 };
-  const uA = { value: 0 }, uQ0 = { value: new THREE.Vector3() }, uQ1 = { value: new THREE.Vector3() }, uW = { value: -1 };
+  const GQ = [new THREE.Vector3(), new THREE.Vector3()], uA = { value: 0 }, uQ0 = { value: new THREE.Vector3() }, uQ1 = { value: new THREE.Vector3() }, uW = { value: -1 };
   const cull = (m, k) => { const g = m.geometry; g.computeBoundingSphere(); g.boundingSphere.radius *= k; m.frustumCulled = true; };
   const oct = r => new THREE.SphereGeometry(r, 4, 2);
   const withU = (m, u) => { const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); ob(sh); }; return m; };
@@ -175,7 +175,7 @@ window.G = window.G || {};
   }
   function walls(w) { // 성벽 앞쪽(적 쪽) 가운데 꼭대기
     const zc = w.SZ / 2 + 0.5, xs = [16.5, w.SX - 16.5];
-    [uQ0, uQ1].forEach((u, i) => { const x = Math.floor(xs[i]); let h = 0; for (const dz of [-2, 2]) h = Math.max(h, w.topSolid(x, Math.floor(zc + dz))); u.value.set(xs[i], h + 1, zc); });
+    GQ.forEach((u, i) => { const x = Math.floor(xs[i]); let h = 0; for (const dz of [-2, 2]) h = Math.max(h, w.topSolid(x, Math.floor(zc + dz))); u.set(xs[i], h + 1, zc); });
   }
 
   Gd.update = function (dt, o) {
@@ -205,8 +205,8 @@ window.G = window.G || {};
     if (!war) { trum.visible = false; return; }
     wallT -= dt; if (wallT <= 0) { wallT = 2; walls(w); }
     const S = G.War.S(); let ws = -1; for (let i = 0; i < 2; i++) if (S[i] && S[i].hp > 0 && S[1 - i] && S[1 - i].hp <= 0) ws = i; uW.value = ws;
-    trum.visible = K.inView(o, uQ0.value.x, uQ0.value.y + 1, uQ0.value.z, 5) || K.inView(o, uQ1.value.x, uQ1.value.y + 1, uQ1.value.z, 5);
-    if (trum.visible) trum.material.color.setScalar(Math.max(0.65, lit));
+    trum.visible = K.inView(o, GQ[0].x, GQ[0].y + 1, GQ[0].z, 5) || K.inView(o, GQ[1].x, GQ[1].y + 1, GQ[1].z, 5);
+    if (trum.visible) { const c = o.cam.position, n = GQ[0].distanceToSquared(c) < GQ[1].distanceToSquared(c) ? GQ[0] : GQ[1]; trum.position.copy(n); uQ0.value.subVectors(GQ[0], n); uQ1.value.subVectors(GQ[1], n); trum.material.color.setScalar(Math.max(0.65, lit)); } // 몸은 가까운 성 자리에 (멀면 작은 조각을 빼는 C.slim 이 바르게 재요)
   };
   Gd._hideAll = () => { pot.visible = gard.visible = raft.visible = trum.visible = false; };
   Gd._m = () => ({ pot, gard, raft, trum, sPot, gd, rf, uA, uW, uQ0, uQ1, wide });

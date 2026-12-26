@@ -173,7 +173,7 @@ window.G = window.G || {};
   // 오리 배 자리: 반지름 3 안이 다 물 (등불 뗏목·징검돌·개구리 합창단·과자집 연못과 겹치지 않게)
   const RING = [[0, 0]]; for (let k = 0; k < 16; k++) RING.push([Math.cos(k * 0.3927) * 3.0, Math.sin(k * 0.3927) * 3.0]); for (let k = 0; k < 8; k++) RING.push([Math.cos(k * 0.785 + 0.39) * 1.6, Math.sin(k * 0.785 + 0.39) * 1.6]);
   const wide = (x, z) => { for (const [a, c] of RING) if (!K.isWaterTop(x + a, z + c)) return false; return true; };
-  const crowd = (x, z) => { for (const q of [G.Gold && G.Gold._m().rf, G.Swing && G.Swing._m().pd, G.Sweets && G.Sweets._m().wh, G.Eve && G.Eve._m().ps]) if (q && q.on && Math.hypot(q.x - x, q.z - z) < 8) return true; return false; };
+  const crowd = (x, z) => { for (const q of [G.Gold && G.Gold._m().rf, G.Swing && G.Swing._m().pd, G.Sweets && G.Sweets._m().wh, G.Eve && G.Eve._m().ps, G.Melody && G.Melody._m().pk]) if (q && q.on && Math.hypot(q.x - x, q.z - z) < 8) return true; return false; };
   function findPond(me) {
     let b = null, bd = 1e9; const x0 = Math.floor(me.x), z0 = Math.floor(me.z);
     for (let x = x0 - 32; x <= x0 + 32; x++) for (let z = z0 - 32; z <= z0 + 32; z++) { const d = Math.hypot(x - me.x, z - me.z); if (d < 5 || d >= bd) continue; if (!wide(x + 0.5, z + 0.5) || crowd(x + 0.5, z + 0.5)) continue; bd = d; b = [x + 0.5, z + 0.5]; }

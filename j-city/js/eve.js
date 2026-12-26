@@ -10,7 +10,7 @@ window.G = window.G || {};
   const E = G.Eve = {};
   let K, train, camp, stones, stork, drum, sCamp, key = '', pondT = 0, wallT = 0, stCyc = -1;
   const tr = { on: false, x: 0, y: 0, z: 0, far: 0, s: 0 }, ps = { on: false, x: 0, z: 0, r: 0 };
-  const uMe = { value: new THREE.Vector3(0, -99, 0) }, uT = { value: 0 }, uQ0 = { value: new THREE.Vector3() }, uQ1 = { value: new THREE.Vector3() }, uC = { value: new THREE.Vector2() };
+  const EQ = [new THREE.Vector3(), new THREE.Vector3()], EP = [new THREE.Vector3(), new THREE.Vector3()], uMe = { value: new THREE.Vector3(0, -99, 0) }, uT = { value: 0 }, uQ0 = { value: new THREE.Vector3() }, uQ1 = { value: new THREE.Vector3() }, uC = { value: new THREE.Vector2() };
   const tmpV = new THREE.Vector3();
   const cull = (m, k) => { const g = m.geometry; g.computeBoundingSphere(); g.boundingSphere.radius *= k; m.frustumCulled = true; };
   const oct = r => new THREE.SphereGeometry(r, 4, 2);
@@ -206,7 +206,7 @@ window.G = window.G || {};
   }
   function ground(w) { // 성 앞 땅 (성벽 앞쪽 4칸)
     const zc = w.SZ / 2 + 0.5, xs = [21, w.SX - 21]; // 내가 태어나는 성 앞 가운데는 비켜서 옆쪽(z 4~9칸)에서 행진해요
-    [uQ0, uQ1].forEach((u, i) => { const x0 = Math.floor(xs[i]); let h = 0; for (let dx = -1; dx <= 3; dx++) for (const dz of [4, 5.5, 7, 8.5]) h = Math.max(h, w.topSolid(i ? x0 - dx : x0 + dx, Math.floor(zc + (i ? -dz : dz)))); u.value.set(xs[i], h + 1, zc); });
+    EQ.forEach((u, i) => { const x0 = Math.floor(xs[i]); let h = 0; for (let dx = -1; dx <= 3; dx++) for (const dz of [4, 5.5, 7, 8.5]) h = Math.max(h, w.topSolid(i ? x0 - dx : x0 + dx, Math.floor(zc + (i ? -dz : dz)))); u.set(xs[i], h + 1, zc); });
   }
 
   E.update = function (dt, o) {
@@ -241,8 +241,8 @@ window.G = window.G || {};
     if (!war) { drum.visible = false; return; }
     wallT -= dt; if (wallT <= 0) { wallT = 2; ground(w); }
     const S = G.War.S(); uC.value.set(S[0] && S[0].order === 'charge' ? 1 : 0, S[1] && S[1].order === 'charge' ? 1 : 0);
-    drum.visible = walk && (K.inView(o, uQ0.value.x, uQ0.value.y + 1, uQ0.value.z + 6.5, 6) || K.inView(o, uQ1.value.x, uQ1.value.y + 1, uQ1.value.z - 6.5, 6));
-    if (drum.visible) drum.material.color.setScalar(Math.max(0.65, lit));
+    drum.visible = walk && (K.inView(o, EQ[0].x, EQ[0].y + 1, EQ[0].z + 6.5, 6) || K.inView(o, EQ[1].x, EQ[1].y + 1, EQ[1].z - 6.5, 6));
+    if (drum.visible) { const c = o.cam.position; EP[0].set(EQ[0].x, EQ[0].y, EQ[0].z + 6.5); EP[1].set(EQ[1].x, EQ[1].y, EQ[1].z - 6.5); const n = EP[0].distanceToSquared(c) < EP[1].distanceToSquared(c) ? EP[0] : EP[1]; drum.position.copy(n); uQ0.value.subVectors(EQ[0], n); uQ1.value.subVectors(EQ[1], n); drum.material.color.setScalar(Math.max(0.65, lit)); } // 몸은 가까운 고수 자리에 (C.slim 이 바르게 재요)
   };
   E._m = () => ({ train, camp, stones, stork, drum, sCamp, tr, ps, uT, uC, uQ0, uQ1, uMe });
 })(window.G);
