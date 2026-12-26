@@ -531,34 +531,225 @@ window.G = window.G || {};
     p(x, y, win ? 0x8fd3ff : nose ? 0xe2453c : fin ? 0xe2453c : body ? 0xf4f0e6 : fire ? ((x + y) % 2 ? 0xffa53b : 0xffe14d) : moon ? 0xfff3b0 : 0x1d2b53, win || nose || fin || body || fire || moon ? 0 : (rnd() < 0.05 ? 0.9 : 0));
   }));
 
-  // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬)
-  const WF = [];
+  // ================= 32점 아틀라스 (12/26): 16점 그림을 또렷하게 2배로 키우고, 자주 보이는 기본 블록은 32점으로 새로 그려요 =================
+  // 칸 번호·순서는 그대로(16칸 × 9줄) → 블록 번호·저장·함께하기와 상관없어요. 화면에 보이는 건 이 큰 캔버스(hv)예요.
+  const HS = 32, AW = 512, AH = 288;
+  const hv = document.createElement('canvas'); hv.width = AW; hv.height = AH;
+  const hg = hv.getContext('2d');
+  const dst = hg.createImageData(AW, AH), D = dst.data;
+  { // ① 모든 칸: 가장자리를 살리며 2배(EPX) — 그림·글자 칸의 계단이 매끈해져요. 칸 밖 색은 안 봐요(이웃 칸 색이 새지 않게)
+    const src = g.getImageData(0, 0, 256, 144), s32 = new Uint32Array(src.data.buffer), d32 = new Uint32Array(D.buffer);
+    for (let ty = 0; ty < 9; ty++) for (let tx = 0; tx < 16; tx++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const X = tx * 16 + x, Y = ty * 16 + y, P = s32[Y * 256 + X];
+      const A = y > 0 ? s32[(Y - 1) * 256 + X] : P, Bq = x < 15 ? s32[Y * 256 + X + 1] : P, C = x > 0 ? s32[Y * 256 + X - 1] : P, Dn = y < 15 ? s32[(Y + 1) * 256 + X] : P;
+      const o = (Y * 2) * AW + X * 2;
+      d32[o] = C === A && C !== Dn && A !== Bq ? A : P; d32[o + 1] = A === Bq && A !== C && Bq !== Dn ? Bq : P;
+      d32[o + AW] = Dn === C && Dn !== Bq && C !== A ? C : P; d32[o + AW + 1] = Bq === Dn && Bq !== A && Dn !== C ? Dn : P;
+    }
+    // 고운 알갱이(±2.5%): 2배로 키운 칸도 점 하나하나가 살아 보이게
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) { let h = Math.imul(x + 7, 374761393) ^ Math.imul(y + 3, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); const k = 0.975 + (((h ^ (h >>> 16)) >>> 0) / 4294967295) * 0.05, o = (y * AW + x) * 4; D[o] *= k; D[o + 1] *= k; D[o + 2] *= k; }
+  }
+  // ② 기본 블록은 32점으로 새로 그리기
+  let hs = 97531;
+  const hr = () => { hs = (hs * 16807) % 2147483647; return hs / 2147483647; };
+  const ri = n => hr() * n | 0;
+  const w32 = v => ((v % HS) + HS) % HS;
+  const lh = (a, b, sd) => { const v = Math.sin(a * 127.1 + b * 311.7 + sd * 74.7) * 43758.5453; return v - Math.floor(v); };
+  // 이어 붙여도 줄이 안 생기는 부드러운 얼룩(가로 px칸·세로 py칸마다 한 번씩 바뀜)
+  function tn(x, y, px, py, sd) {
+    const fx = x / HS * px, fy = y / HS * py, xi = Math.floor(fx), yi = Math.floor(fy), a0 = fx - xi, b0 = fy - yi, u = a0 * a0 * (3 - 2 * a0), v = b0 * b0 * (3 - 2 * b0);
+    const x0 = ((xi % px) + px) % px, x1 = (x0 + 1) % px, y0 = ((yi % py) + py) % py, y1 = (y0 + 1) % py;
+    const a = lh(x0, y0, sd), b = lh(x1, y0, sd), c = lh(x0, y1, sd), d = lh(x1, y1, sd);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const fbm = (x, y, sd) => tn(x, y, 4, 4, sd) * 0.5 + tn(x, y, 8, 8, sd + 1) * 0.3 + tn(x, y, 16, 16, sd + 2) * 0.2;
+  const eachH = fn => { for (let y = 0; y < HS; y++) for (let x = 0; x < HS; x++) fn(x, y); };
+  function HT(i, fn) {
+    const ox = (i % 16) * HS, oy = Math.floor(i / 16) * HS;
+    const at = (x, y) => ((oy + w32(y | 0)) * AW + ox + w32(x | 0)) * 4;
+    const set = (x, y, c, f) => { const k = 1 + (f || 0), o = at(x, y); D[o] = ((c >> 16) & 255) * k; D[o + 1] = ((c >> 8) & 255) * k; D[o + 2] = (c & 255) * k; D[o + 3] = 255; };
+    const mul = (x, y, k) => { const o = at(x, y); D[o] *= k; D[o + 1] *= k; D[o + 2] *= k; };
+    fn(set, mul);
+  }
+  const copyT = (a, b) => { const ax = (a % 16) * HS, ay = Math.floor(a / 16) * HS, bx = (b % 16) * HS, by = Math.floor(b / 16) * HS; for (let y = 0; y < HS; y++) for (let x = 0; x < HS * 4; x++) D[((by + y) * AW + bx) * 4 + x] = D[((ay + y) * AW + ax) * 4 + x]; };
+
+  // 흙(2): 얼룩 + 어두운 알갱이 + 작은 돌멩이
+  HT(2, (p, m) => {
+    eachH((x, y) => p(x, y, 0x8b5a2b, -0.16 + fbm(x, y, 3) * 0.34 + (hr() - .5) * .08));
+    for (let i = 0; i < 34; i++) { const x = ri(32), y = ri(32); p(x, y, 0x5e3b1b, (hr() - .5) * .2); if (hr() < .5) p(x + 1, y, 0x5e3b1b, .1); }
+    for (let i = 0; i < 9; i++) { const x = ri(32), y = ri(32); p(x, y, 0xb89468, .08); p(x + 1, y, 0xb89468, -.04); p(x, y + 1, 0xa8845a, -.06); p(x + 1, y + 1, 0x9a7650, -.12); m(x + 2, y + 1, .78); m(x + 1, y + 2, .78); m(x, y + 2, .82); }
+  });
+  // 잔디 윗면(0): 밝고 어두운 풀 얼룩 + 풀잎 결
+  const GR = 0x5fb83f, GRL = 0x86dc5f, GRD = 0x4a9c33;
+  HT(0, (p, m) => {
+    eachH((x, y) => p(x, y, GR, -0.13 + fbm(x, y, 11) * 0.28 + (hr() - .5) * .07));
+    for (let i = 0; i < 46; i++) { const x = ri(32), y = ri(32); p(x, y, GRD, (hr() - .5) * .1); p(x, y + 1, GRD, .06); }
+    for (let i = 0; i < 64; i++) { const x = ri(32), y = ri(32), n = 2 + ri(3), lean = hr() < .3 ? (hr() < .5 ? -1 : 1) : 0; for (let k = 0; k < n; k++) p(x + (k === n - 1 ? lean : 0), y - k, GRL, -.1 + k * .07); m(x + 1, y + 1, .86); }
+    for (let i = 0; i < 10; i++) p(ri(32), ri(32), 0xb4f07a, 0);
+  });
+  // 잔디 옆면(1): 흙(2번과 똑같아서 아래 흙과 이어져요) 위로 풀이 흘러내려요
+  copyT(2, 1);
+  HT(1, (p, m) => {
+    for (let x = 0; x < HS; x++) {
+      let h = 6 + Math.round(tn(x, 0, 8, 1, 21) * 5) + (lh(x, 5, 9) < .16 ? 2 + (lh(x, 6, 9) * 3 | 0) : 0);
+      for (let y = 0; y < h; y++) p(x, y, y === h - 1 ? GRD : GR, (y < 2 ? .1 : 0) - 0.1 + fbm(x, y, 11) * 0.22 + (lh(x, 1, 4) - .5) * .12 + (y === h - 1 ? -.06 : 0));
+      if (lh(x, 2, 7) < .3) p(x, ri(Math.max(1, h - 2)), GRL, 0);
+      m(x, h, .72); m(x, h + 1, .88);
+    }
+  });
+  // 돌(3): 넓적한 얼룩 + 금(아래에 밝은 선) — 광석(37~39)도 이 바탕을 써요
+  HT(3, (p, m) => {
+    eachH((x, y) => p(x, y, 0x8a8a8f, -0.12 + fbm(x, y, 31) * 0.2 + (tn(x, y, 2, 2, 37) - .5) * .16 + (hr() - .5) * .06));
+    for (let i = 0; i < 5; i++) { let x = ri(32), y = ri(32); const n = 6 + ri(9), dx = hr() < .5 ? 1 : -1; for (let k = 0; k < n; k++) { p(x, y, 0x5c5c62, (hr() - .5) * .1); m(x, y + 1, 1.1); m(x, y - 1, .95); if (hr() < .62) x += dx; else y += 1; } }
+    for (let i = 0; i < 22; i++) { const x = ri(32), y = ri(32); p(x, y, 0x6a6a70, 0); if (hr() < .5) p(x + 1, y, 0x6e6e74, 0); }
+    for (let i = 0; i < 14; i++) p(ri(32), ri(32), 0xa9a9ae, 0);
+  });
+  // 모래(4): 고운 알갱이 + 바람 물결
+  HT(4, (p) => {
+    eachH((x, y) => p(x, y, 0xe3cf7f, -0.05 + fbm(x, y, 41) * 0.1 + Math.sin((y + Math.sin(x * Math.PI / 16) * 2.2) * Math.PI / 4) * .028 + (hr() - .5) * .05));
+    for (let i = 0; i < 30; i++) p(ri(32), ri(32), hr() < .5 ? 0xc9b262 : 0xf4e6a4, 0);
+  });
+  // 통나무 옆(5): 세로 나무껍질 결
+  HT(5, (p) => eachH((x, y) => {
+    const n = tn(x + Math.sin(y * Math.PI / 16) * 1.4, y, 16, 1, 51) * 0.7 + tn(x, y, 8, 4, 53) * 0.3;
+    p(x, y, 0x6b4423, -0.3 + n * 0.52 + (n < .33 ? -.16 : n > .66 ? .08 : 0) + (hr() - .5) * .07);
+  }));
+  // 통나무 윗면(6): 둥근 나이테 + 껍질 테두리
+  HT(6, (p) => eachH((x, y) => {
+    const dx = x - 15.5, dy = y - 15.5, d = Math.pow(dx * dx * dx * dx + dy * dy * dy * dy, 0.25) + (tn(x, y, 4, 4, 61) - .5) * 1.6;
+    if (d > 13.6) p(x, y, 0x6b4423, (d > 14.8 ? -.16 : 0) + (hr() - .5) * .2);
+    else if (d > 12.6) p(x, y, 0x8a6a3a, (hr() - .5) * .08);
+    else { const r = Math.sin(d * 1.75); p(x, y, r > 0.25 ? 0xc8a165 : r < -0.55 ? 0x9c7642 : 0xb48c54, (hr() - .5) * .07 + (d < 1.6 ? -.22 : 0)); }
+  }));
+  // 나뭇잎(7): 어두운 틈 사이로 잎사귀가 겹겹이 (색은 예전 초록 그대로 → 벚꽃·단풍 물들이기도 그대로)
+  const leafy = (i, c, edge) => HT(i, (p, m) => {
+    eachH((x, y) => p(x, y, c, -0.42 + fbm(x, y, 71 + i) * 0.2 + (hr() - .5) * .08));
+    for (let k = 0; k < 120; k++) { const x = ri(32), y = ri(32), f = -0.12 + hr() * 0.34;
+      p(x, y, c, f + .12); p(x + 1, y, c, f + .04); p(x, y + 1, c, f); p(x + 1, y + 1, c, f - .12); if (hr() < .6) p(x - 1, y + 1, c, f - .05); if (hr() < .6) p(x + 2, y, c, f - .04); if (hr() < .35) p(x, y - 1, c, f + .2);
+      m(x + 2, y + 2, .8); m(x + 1, y + 2, .84); }
+    if (edge) for (let k = 0; k < HS; k++) { m(k, 0, .84); m(k, 31, .84); m(0, k, .84); m(31, k, .84); }
+  });
+  leafy(7, 0x3f9b3a, 0); leafy(54, 0x2e7d32, 1);
+  // 나무판(8): 널빤지 넉 장 + 나뭇결 + 이음매와 못
+  HT(8, (p, m) => {
+    eachH((x, y) => { const row = y >> 3, yy = y & 7; let f = (lh(row, 3, 81) - .5) * .12 + (tn(x + row * 11, y, 3, 16, 83) - .5) * .2 + (hr() - .5) * .05; if (yy === 7) f -= .32; else if (yy === 0) f += .09; else if (yy === 6) f -= .07; p(x, y, 0xc89456, f); });
+    for (let row = 0; row < 4; row++) { const jx = row % 2 ? 9 : 23; for (let yy = 0; yy < 7; yy++) { m(jx, row * 8 + yy, .7); m(jx + 1, row * 8 + yy, 1.07); } for (const nx of [jx - 2, jx + 3]) for (const ny of [2, 5]) { p(nx, row * 8 + ny, 0x6e4a26, 0); m(nx, row * 8 + ny + 1, 1.1); } }
+    for (let i = 0; i < 3; i++) { const x = ri(32), y = (ri(4) << 3) + 2 + ri(3); p(x, y, 0x9a6c3a, 0); p(x + 1, y, 0x9a6c3a, .05); p(x, y + 1, 0x8a5e30, 0); p(x + 1, y + 1, 0xa87a44, 0); }
+  });
+  // 벽돌(9): 벽돌마다 살짝 다른 빛깔 + 입체 모서리(위 밝게·아래 어둡게) + 가는 줄눈
+  HT(9, (p) => eachH((x, y) => {
+    const row = y >> 3, yy = y & 7, off = row % 2 ? 8 : 0, bx2 = (x + off) & 15, id = ((x + off) >> 4) % 2 + row * 2;
+    if (yy === 7 || bx2 === 15) { p(x, y, 0xd8d0c0, -.04 + (hr() - .5) * .06); return; }
+    let f = (lh(id, 9, 91) - .5) * .2 + (fbm(x, y, 93) - .5) * .12 + (hr() - .5) * .08;
+    if (yy === 0) f += .13; else if (yy === 6) f -= .16; if (bx2 === 0) f += .07; else if (bx2 === 14) f -= .12;
+    p(x, y, 0xb5462f, f);
+  }));
+  // 유리(10): 하얀 테 + 맑은 하늘빛 + 비스듬한 반짝 줄
+  HT(10, (p) => eachH((x, y) => {
+    const e = Math.min(x, y, 31 - x, 31 - y), s = x + y;
+    if (e === 0) p(x, y, 0xffffff, 0); else if (e === 1) p(x, y, 0xe6f6fd, 0);
+    else p(x, y, 0xbfe6f7, ((s >= 13 && s <= 17) || (s >= 21 && s <= 22) || (s >= 44 && s <= 46) ? .16 : 0) + (31 - s * .5) * .0022 + (e === 2 ? -.06 : 0));
+  }));
+  // 흰 벽(11): 보드라운 회벽 결 + 아래 그늘 줄
+  HT(11, (p) => eachH((x, y) => p(x, y, y === 31 ? 0xd9d2c5 : 0xf2ede4, -0.035 + fbm(x, y, 111) * 0.05 + (tn(x, y, 3, 3, 113) - .5) * .035 + (hr() - .5) * .025 + (y === 30 ? -.04 : 0))));
+  // 지붕(12): 겹겹이 얹은 기와
+  HT(12, (p) => eachH((x, y) => {
+    const row = y >> 3, yy = y & 7, lx = (x + (row % 2) * 4) & 7, id = ((x + (row % 2) * 4) >> 3) + row * 4;
+    let f = (lh(id, 2, 121) - .5) * .14 + (yy - 3.5) * .022 + (hr() - .5) * .07;
+    if (yy === 7) f -= .36; else if (yy === 0) f += .14; else if (yy === 6 && (lx === 0 || lx === 7)) f -= .3;
+    if (lx === 0 && yy < 7) f -= .16; else if (lx === 1 && yy < 6) f += .05;
+    p(x, y, 0xc0392b, f);
+  }));
+  // 길(13): 까만 아스팔트 알갱이
+  HT(13, (p) => { eachH((x, y) => p(x, y, 0x4a4a50, -0.07 + fbm(x, y, 131) * 0.14 + (hr() - .5) * .09)); for (let i = 0; i < 34; i++) p(ri(32), ri(32), hr() < .65 ? 0x6a6a70 : 0x38383d, 0); });
+  // 조약돌(14): 둥글둥글 돌이 맞물린 무늬
+  { const pts = []; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) pts.push([a * 10.67 + 2 + hr() * 6.5, b * 10.67 + 2 + hr() * 6.5, 0.86 + hr() * 0.26]); pts.push([hr() * 32, hr() * 32, 0.9 + hr() * .2], [hr() * 32, hr() * 32, 0.9 + hr() * .2]);
+    HT(14, (p) => eachH((x, y) => {
+      let d1 = 1e9, d2 = 1e9, q = null;
+      for (const s of pts) { let dx = Math.abs(x - s[0]), dy = Math.abs(y - s[1]); if (dx > 16) dx = 32 - dx; if (dy > 16) dy = 32 - dy; const d = Math.hypot(dx, dy * 1.15); if (d < d1) { d2 = d1; d1 = d; q = s; } else if (d < d2) d2 = d; }
+      const g2 = d2 - d1;
+      if (g2 < 1.5) { p(x, y, 0x5a5a5e, (hr() - .5) * .1); return; }
+      let ox = x - q[0], oy = y - q[1]; if (ox > 16) ox -= 32; if (ox < -16) ox += 32; if (oy > 16) oy -= 32; if (oy < -16) oy += 32;
+      p(x, y, 0x8f8f94, (q[2] - 1) + Math.max(-.16, Math.min(.16, -(ox + oy) * .022)) + (g2 < 3 ? -.07 : 0) + (hr() - .5) * .07);
+    })); }
+  // 건초(15): 지푸라기 결 + 묶은 끈
+  HT(15, (p) => {
+    eachH((x, y) => { const yy = y & 15; let f = (tn(x, y, 16, 2, 151) - .5) * .32 + (hr() - .5) * .1; if (yy >= 14) f = -.24 + (((x + yy) & 3) === 0 ? -.14 : .04); else if (yy === 13) f -= .12; else if (yy === 0) f += .08; p(x, y, yy >= 14 ? 0xc49a36 : 0xe0b94a, f); });
+    for (let i = 0; i < 26; i++) { const x = ri(32), y = ri(32); if ((y & 15) > 10) continue; for (let k = 0; k < 3; k++) p(x, y + k, 0xf4d874, 0); }
+  });
+  // 철판(16): 결 고운 쇠판 + 테두리 + 못
+  HT(16, (p, m) => {
+    eachH((x, y) => { const e = Math.min(x, y, 31 - x, 31 - y); let f = (tn(x, y, 2, 16, 161) - .5) * .07 + (y < 16 ? .05 : -.01) + (hr() - .5) * .03; if (e === 0) f -= .26; else if (e === 1) f += (x === 1 || y === 1 ? .14 : -.1); if (y === 15) f -= .22; else if (y === 16) f += .12; p(x, y, 0x9aa3ad, f); });
+    for (const rx of [4, 26]) for (const ry of [4, 10, 20, 26]) { p(rx, ry, 0xd2d9e0, 0); p(rx + 1, ry, 0xaab2bb, 0); p(rx, ry + 1, 0xaab2bb, 0); p(rx + 1, ry + 1, 0x6e7781, 0); m(rx + 2, ry + 1, .82); m(rx + 1, ry + 2, .82); m(rx + 2, ry + 2, .8); }
+  });
+  // 금(17): 반짝이는 금덩이 (테두리 입체 + 비스듬한 빛줄기 + 별빛)
+  HT(17, (p) => {
+    eachH((x, y) => { const s = x + y; let f = (fbm(x, y, 171) - .5) * .08 + (hr() - .5) * .04; if (x < 2 || y < 2) f += .22; else if (x > 29 || y > 29) f -= .3; else if (s >= 15 && s <= 20) f += .26; else if (s >= 23 && s <= 24) f += .14; else if (s > 44) f -= .08; p(x, y, 0xf2c230, f); });
+    for (const [sx, sy] of [[8, 9], [22, 6], [24, 21], [10, 24]]) { p(sx, sy, 0xffffff, 0); p(sx - 1, sy, 0xfff0a0, 0); p(sx + 1, sy, 0xfff0a0, 0); p(sx, sy - 1, 0xfff0a0, 0); p(sx, sy + 1, 0xfff0a0, 0); }
+  });
+  // 밭(19): 이랑마다 새싹
+  HT(19, (p) => {
+    eachH((x, y) => { const yy = y & 7; p(x, y, yy < 2 ? 0x4a2f17 : yy === 2 ? 0x5a3c20 : yy === 7 ? 0x7a5632 : 0x6b4a2b, (fbm(x, y, 191) - .5) * .2 + (hr() - .5) * .1); });
+    for (let row = 0; row < 4; row++) for (let c = 0; c < 5; c++) { const cx = c * 6 + 2 + (row % 2) * 3 + (lh(row, c, 193) * 2 | 0), by = row * 8 + 6; p(cx, by, 0x3fa32e, 0); p(cx, by - 1, 0x3fa32e, .1); p(cx, by - 2, 0x58c23a, 0); p(cx - 1, by - 2, 0x6fd84a, 0); p(cx + 1, by - 3, 0x6fd84a, .05); p(cx - 2, by - 3, 0x58c23a, 0); p(cx + 2, by - 3, 0x58c23a, -.05); }
+  });
+  // 수정(20)·루비(40): 깎은 보석 면
+  const FAC = [.32, .12, -.06, -.22, -.12, .04, .2, .4];
+  const gem = (i, c) => HT(i, (p) => {
+    eachH((x, y) => { const dx = x - 15.5, dy = y - 15.5, d = Math.abs(dx) + Math.abs(dy), e = Math.min(x, y, 31 - x, 31 - y);
+      let f; if (d < 7.5) f = .46 + (dx + dy < -3 ? .14 : 0); else if (d < 8.5) f = .62; else if (d < 20.5) f = FAC[Math.floor((Math.atan2(dy, dx) + Math.PI) / (Math.PI / 4) + 8) % 8] + (hr() - .5) * .04; else if (d < 21.5) f = .3; else f = -.04 + (fbm(x, y, 201 + i) - .5) * .22 + (hr() - .5) * .08;
+      if (e === 0) f -= .2; p(x, y, c, f); });
+    for (const [sx, sy] of [[12, 12], [13, 11], [11, 13]]) p(sx, sy, 0xffffff, 0);
+  });
+  gem(20, 0x9b59d6); gem(40, 0xd9233c);
+  // 얼음(35): 맑은 얼음판 + 하얀 빗금 반짝 + 가는 금
+  HT(35, (p, m) => {
+    eachH((x, y) => { const e = Math.min(x, y, 31 - x, 31 - y), s = x + y; const streak = (s >= 18 && s <= 20 && x > 3 && x < 19) || (s >= 37 && s <= 39 && x > 15 && x < 28) || (s === 23 && x > 6 && x < 16);
+      p(x, y, streak ? 0xffffff : 0xaee3fb, streak ? 0 : (e === 0 ? -.18 : e === 1 ? -.07 : 0) + (s < 26 ? .05 : -.01) + (fbm(x, y, 351) - .5) * .06 + (hr() - .5) * .025); });
+    for (const [x0, y0, n, dx, dy] of [[6, 22, 8, 1, 0], [13, 22, 5, 0, 1], [22, 8, 6, 1, 0], [24, 9, 4, 0, 1], [9, 26, 4, 1, 1]]) for (let k = 0; k < n; k++) { p(x0 + dx * k, y0 + dy * k + (dx && k > n / 2 ? 1 : 0), 0x7fb8e0, 0); }
+    for (const [sx, sy] of [[25, 24], [7, 8], [27, 5]]) { p(sx, sy, 0xffffff, 0); m(sx + 1, sy, 1.08); m(sx, sy + 1, 1.08); }
+  });
+  // 광석(37~39): 돌 바탕에 반짝 보석 알
+  const oreH = (i, c) => { copyT(3, i); HT(i, (p, m) => { for (const [cx, cy] of [[6, 6], [21, 4], [13, 16], [25, 20], [5, 24], [18, 27]]) {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const d = Math.abs(dx) + Math.abs(dy); if (d > 2) { if (d === 3) m(cx + dx, cy + dy, .8); continue; } p(cx + dx, cy + dy, c, d === 0 ? .1 : dx + dy < 0 ? .3 : dx + dy > 0 ? -.28 : 0); }
+    p(cx - 1, cy - 1, 0xffffff, 0); } }); };
+  oreH(37, 0xf2c230); oreH(38, 0xb26cf0); oreH(39, 0xe8344a);
+  // 색 블록(41~50): 폭신한 털실 뜨개 무늬
+  G.COLOR_HEX.forEach((c, i) => HT(41 + i, (p) => eachH((x, y) => {
+    const e = Math.min(x, y, 31 - x, 31 - y), xx = (x + (y >> 2) * 2) & 3, yy = y & 3;
+    let f = (xx === 0 ? -.09 : xx === 2 && yy === 1 ? .07 : 0) + (yy === 3 ? -.055 : yy === 0 ? .03 : 0) + (hr() - .5) * .05;
+    if (e === 0) f += i === 9 ? .35 : -.16; else if (e === 1) f += i === 9 ? .14 : -.06;
+    p(x, y, c, f);
+  })));
+
+  // 출렁이는 물결: 물 무늬(18번)를 8장 미리 그려 두고 번갈아 보여줘요 (끊김 없이 이어지는 무늬, 32점)
+  const WF = [], WX = (18 % 16) * HS, WY = Math.floor(18 / 16) * HS;
   for (let f = 0; f < 8; f++) {
-    const im = g.createImageData(16, 16), ph = f / 8 * Math.PI * 2;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const a = Math.sin((x + y) * Math.PI / 8 + ph), b = Math.sin((2 * x - y) * Math.PI / 8 - ph * 2), w = a + b * 0.6;
+    const im = hg.createImageData(HS, HS), ph = f / 8 * Math.PI * 2;
+    for (let y = 0; y < HS; y++) for (let x = 0; x < HS; x++) {
+      const a = Math.sin((x + y) * Math.PI / 16 + ph), b = Math.sin((2 * x - y) * Math.PI / 16 - ph * 2), c = Math.sin((x - 2 * y) * Math.PI / 8 + ph * 3), w = a + b * 0.6 + c * 0.22;
       let r = 0x3a, gg = 0x7b, bb = 0xd5, k = 1 + w * 0.07;
-      if (w > 1.25) k = 1.38; else if (w > 0.95) k = 1.2; else if (w < -1.1) k = 0.86;
-      const o = (y * 16 + x) * 4;
-      im.data[o] = cl(r * k); im.data[o + 1] = cl(gg * k); im.data[o + 2] = cl(bb * k + (w > 1.25 ? 20 : 0)); im.data[o + 3] = 255;
+      if (w > 1.36) k = 1.42; else if (w > 1.05) k = 1.22; else if (w < -1.2) k = 0.86;
+      const o = (y * HS + x) * 4;
+      im.data[o] = cl(r * k); im.data[o + 1] = cl(gg * k); im.data[o + 2] = cl(bb * k + (w > 1.36 ? 22 : 0)); im.data[o + 3] = 255;
     }
     WF.push(im);
   }
+  hg.putImageData(dst, 0, 0); hg.putImageData(WF[0], WX, WY);
   let wf = -1;
   G.waterTick = function (time) {
     const f = ((Math.floor(time * 6) % 8) + 8) % 8 || 0; // 시작 직후 시간이 살짝 음수일 때도 안전하게
     if (f === wf) return; wf = f;
-    g.putImageData(WF[f], (18 % 16) * 16, 16); tex.needsUpdate = true;
+    hg.putImageData(WF[f], WX, WY); tex.needsUpdate = true;
   };
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = new THREE.CanvasTexture(hv);
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   G.atlas = tex;
-  G.atlasURL = cv.toDataURL();
+  G.atlasURL = hv.toDataURL();
   // 무늬 한 칸의 평균 색 (블록 부술 때 나오는 조각 색)
   const tc = {};
   G.tileColor = function (i) {
     if (tc[i] !== undefined) return tc[i];
-    const d = g.getImageData((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16).data; let r = 0, gg = 0, b = 0;
+    const d = hg.getImageData((i % 16) * HS, Math.floor(i / 16) * HS, HS, HS).data; let r = 0, gg = 0, b = 0;
     for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; b += d[k + 2]; }
     const n = d.length / 4;
     return (tc[i] = (Math.round(r / n) << 16) | (Math.round(gg / n) << 8) | Math.round(b / n));
