@@ -33,7 +33,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 #tr{right:max(12px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
 .chip{background:rgba(8,10,30,.75);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:18px}
 #tr button{width:44px;height:44px;border-radius:12px;background:rgba(8,10,30,.75);border:1px solid var(--line);font-size:20px}
-#net{right:max(12px,env(safe-area-inset-right));top:62px;font-size:15px;padding:4px 10px}
+#net{left:max(12px,env(safe-area-inset-left));top:116px;font-size:15px;padding:4px 10px}
 #zone{left:50%;top:10px;transform:translateX(-50%);font-size:17px;color:var(--pale);background:rgba(8,10,30,.6);border-radius:12px;padding:6px 14px;white-space:nowrap}
 #msg{left:50%;top:22%;transform:translateX(-50%);width:max-content;max-width:86vw;text-align:center;font-size:24px;color:var(--gold);opacity:0;transition:opacity .3s;white-space:pre-line}
 #dmg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
@@ -72,6 +72,19 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 .card.lock{opacity:.45}.cards.two{grid-template-columns:repeat(2,1fr);width:min(520px,94vw)}
 #gate .cards{grid-template-columns:repeat(4,1fr);gap:7px}#gate .card{padding:6px 4px 8px;font-size:12.5px}#gate .card em{font-size:30px}#gate .card b{font-size:15px}#gate .card i{font-size:11.5px}
 #storyT{font-size:19px!important;color:var(--pale)!important;line-height:1.6!important;white-space:pre-line;min-height:70px}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(4,4,18,.5) 100%)}
+#flash2{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
+#mini{position:fixed;right:max(12px,env(safe-area-inset-right));top:92px;width:104px;height:104px;pointer-events:none}
+#combo{right:max(126px,calc(env(safe-area-inset-right) + 126px));top:96px;font-size:26px;color:#ffb04a;opacity:0;transition:opacity .3s;text-align:right;white-space:nowrap}
+#combo i{display:block;font-style:normal;font-size:14px;color:var(--gold)}
+#combo.pop{animation:pop .25s ease-out}@keyframes pop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+#banner{left:50%;top:27%;transform:translate(-50%,-50%) scale(.6);font-family:'Black Han Sans','Jua',sans-serif;font-size:min(11vh,54px);color:#fff;text-shadow:0 0 24px #ff5a3a,0 4px 0 #5a1010;opacity:0;white-space:nowrap}
+#banner.go{animation:ban 2.1s ease-out}@keyframes ban{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
+#rage{height:7px;margin-top:4px}#rage u{background:linear-gradient(90deg,#ffb04a,#ffe14a);box-shadow:0 0 8px #ffe14a}
+#dodge{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 112px);bottom:100px;width:60px;height:60px;border-radius:50%;font-size:26px;background:radial-gradient(circle at 35% 30%,#d8f0ff,#4a8ac8);box-shadow:0 5px 0 #1c3a5a;display:none}
+#dodge i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.5) var(--cd,0deg),transparent 0);pointer-events:none}
+#bAwake{position:fixed;left:50%;bottom:146px;transform:translateX(-50%);font-size:24px;padding:10px 28px;border-radius:18px;background:linear-gradient(#fff6a8,#ffb02a);color:#3a1a00;box-shadow:0 5px 0 #8a4a00,0 0 34px #ffe14a;display:none;animation:glowp 0.8s ease-in-out infinite alternate}
+@keyframes glowp{to{box-shadow:0 5px 0 #8a4a00,0 0 60px #fff27a}}
 #joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(238,240,255,.3);background:rgba(238,240,255,.07);left:max(40px,env(safe-area-inset-left));bottom:34px;pointer-events:none;opacity:.6;display:none}
 #joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(238,240,255,.45)}
 #flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.7) 100%);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -95,7 +108,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 .panel p{font-size:16px;line-height:1.55;color:var(--dim);margin:6px 0}
 @media (max-width:620px){.cards{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:430px){.card em{font-size:36px}.card{font-size:12.5px;padding:6px}.card b{font-size:18px}#atk{width:88px;height:88px;font-size:36px}}
-@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#sk{bottom:128px}#sk button{width:50px;height:50px;font-size:23px}#bMount{width:50px;height:50px;right:calc(max(26px,env(safe-area-inset-right)) + 172px)}#gate h2{font-size:22px}#gate .sub{margin:2px 0 6px;font-size:13px}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
+@media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#sk{bottom:128px}#sk button{width:50px;height:50px;font-size:23px}#bMount{width:50px;height:50px;right:calc(max(26px,env(safe-area-inset-right)) + 172px)}#dodge{width:52px;height:52px;font-size:22px;bottom:88px;right:calc(max(26px,env(safe-area-inset-right)) + 96px)}#mini{width:88px;height:88px;top:60px}#combo{top:64px;font-size:21px;right:max(108px,calc(env(safe-area-inset-right) + 108px))}#gate h2{font-size:22px}#gate .sub{margin:2px 0 6px;font-size:13px}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
@@ -104,12 +117,18 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div id="touch"></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="dmg"></div>
+<div id="vig"></div>
 <div id="flash"></div>
+<div id="flash2"></div>
+<canvas id="mini" width="120" height="120" style="display:none"></canvas>
+<div class="hud" id="combo"></div>
+<div class="hud" id="banner"></div>
 
 <div class="hud" id="tl" style="display:none">
   <div id="who"></div>
   <div class="bar" id="hpB"><u></u><span></span></div>
   <div class="bar" id="xpB"><u></u><span></span></div>
+  <div class="bar" id="rage"><u id="rageB" style="width:0"></u></div>
   <div id="quest"></div>
 </div>
 <div class="hud" id="zone" style="display:none"></div>
@@ -118,6 +137,8 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div class="hud" id="msg"></div>
 <button id="atk"><span id="atkE">⚔️</span><i></i></button>
 <button id="pot">🧪<b id="potN">0</b><i></i></button>
+<button id="dodge">🌀<i></i></button>
+<button id="bAwake">⚡ 각성!</button>
 <button id="bShop">🛒 상점 열기</button>
 <button id="bGate" class="ctx"></button>
 <button id="bAdv" class="ctx"></button>
@@ -130,7 +151,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
   <h1>LEGENDS OF FANTASY<small>네 종족의 인정을 받고, 마왕에게서 세계를 구할 영웅의 이야기</small></h1>
   <p class="sub" id="titleSub"></p>
   <button class="big" id="bStart">모험 시작</button>
-  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 스킬 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 · 스페이스/J 공격 · 1~5 스킬 · Q 물약 · B 가방<br><span id="ver"></span></p>
+  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 스킬 · 🌀 구르기 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 · 스페이스/J 공격 · 1~5 스킬 · Shift 구르기 · R 각성 · Q 물약 · B 가방<br><span id="ver"></span></p>
 </div>
 <div class="screen" id="race"><h2>종족 고르기</h2><p class="sub">어느 종족으로 모험을 시작할지 고르기</p><div class="cards" id="raceC"></div></div>
 <div class="screen" id="job"><h2>직업 고르기</h2><p class="sub">직업마다 무기와 싸우는 방법이 다름</p><div class="cards" id="jobC"></div><button class="ghostbtn" id="bBackRace">← 종족 다시 고르기</button></div>
@@ -138,10 +159,10 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div class="screen" id="gate"><h2>🌀 차원문</h2><p class="sub">갈 곳 고르기 · 지역마다 북쪽 끝에 👑 보스가 있음</p><div class="cards" id="gateC"></div><button class="ghostbtn" id="bGateX">닫기</button></div>
 <div class="screen" id="adv"><h2>✨ 2차 전직</h2><p class="sub">두 갈래 중 하나를 고르면 시험장으로 감 · 시험의 보스를 이기면 전직 성공</p><div class="cards two" id="advC"></div><button class="ghostbtn" id="bAdvX">나중에</button></div>
 <div class="screen" id="story"><div class="panel"><p id="storyT"></p><button class="big" id="bStory">다음 ▶</button></div></div>
-<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
+<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='717f52070c';
+(function(){var LFV='85f8ff650d';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;
