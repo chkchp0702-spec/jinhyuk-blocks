@@ -195,6 +195,7 @@
   G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); G.Coaster.init(scene); G.Unicorn.init(scene); G.Firebird.init(scene); G.Hotspring.init(scene); G.Runes.init(scene); G.Sweets.init(scene); G.Toytown.init(scene); G.Rainbow.init(scene); G.Swing.init(scene); G.Gala.init(scene); G.Mill.init(scene); G.Gold.init(scene); G.Eve.init(scene); G.Merry.init(scene); G.Drift.init(scene); G.Melody.init(scene); G.Carnival.slim(scene); scene.background = null;
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
+  G.Juice && G.Juice.init(scene, cam, hl); // ✋ 손에 든 블록·놓기 통·조각 (juice.js)
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.28, depthWrite: false });
   const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ghostMat);
   ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff })));
@@ -421,7 +422,8 @@
     if (b === B.QUIZ) for (const dy of [-1, 1]) if (W.get(t.x, t.y + dy, t.z) === B.QUIZ && !G.isProtected(t.x, t.y + dy, t.z)) { W.setBlock(t.x, t.y + dy, t.z, 0); G.Net.edit(t.x, t.y + dy, t.z, 0); }
     // 🐠 물고기 든 수족관을 캐면 물고기는 내 물고기로 돌아오고 빈 수족관 1개
     if (W.isTank(b) && b !== B.TANK) { if (G.Twin && !G.Twin.canDig(t.x, t.y, t.z, b)) return; G.Twin && G.Twin.fishBack(b - B.TANKF); b = B.TANK; }
-    W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); G.Twin && G.Twin.dug(t.x, t.y, t.z, b); M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
+    W.setBlock(t.x, t.y, t.z, 0); G.Net.edit(t.x, t.y, t.z, 0); G.Twin && G.Twin.dug(t.x, t.y, t.z, b); if (G.Juice) G.Juice.dig(t.x, t.y, t.z, b); else M.puff(t.x + .5, t.y + .5, t.z + .5, G.tileColor(INFO[b].t[1]), 6);
+    G.Quest && G.Quest.ev('dig', 1, b);
     // ⛏ 광석을 캐면 보석이 나와요 (금·수정·루비) — 처음 캐는 돌에서도 꼭 하나 나와요
     const gem = INFO[b].ore || (b === B.STONE && isK() ? G.Fun.stoneDug() : 0);
     if (gem) { inv[gem]++; G.Fun.oreFound(gem, t); renderBar(); queueSave(); return; }
@@ -445,6 +447,7 @@
     if (guard(x, y, z)) return;
     if (sel === B.CAMP && G.Camp && !G.Camp.canPlace(x, y, z)) return;
     W.setBlock(x, y, z, sel); G.Net.edit(x, y, z, sel); if (!infB(sel)) inv[ik(sel)]--;
+    G.Juice && G.Juice.place(x, y, z, sel); G.Quest && G.Quest.ev('place', 1, sel);
     // 문은 두 칸 높이로 서요 (위가 비어 있으면)
     if ((sel === B.DOOR || sel === B.QUIZ) && W.inB(x, y + 1, z) && !W.get(x, y + 1, z) && !P.overlaps(x, y + 1, z) && !guard(x, y + 1, z)) { W.setBlock(x, y + 1, z, sel); G.Net.edit(x, y + 1, z, sel); }
     if (sel === B.QUIZ) G.toastOnce('quizhelp', '🧮 수수께끼 문! 바라보고 [놓기]나 아래 단추를 누르면 문제가 나와요. 맞히면 5초 동안 열려요', 60);
@@ -824,7 +827,7 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam)) && !(G.Yard && G.Yard.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
+    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam)) && !(G.Yard && G.Yard.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0) + (G.Juice ? G.Juice.camY() : 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
@@ -879,6 +882,7 @@
     G.Merry.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Drift.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Melody.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Juice && G.Juice.update(dt, { cam, L, time, cityView, me: P, sel, mode, started, paused, top: rv || bv });
     G.Looks.update(dt);
 
     // 바라보는 블록 / 건물 미리보기
