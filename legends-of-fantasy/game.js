@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v0.8.1';
+var VER = 'v0.8.2';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -37,6 +37,8 @@ var GRADES = [{ n: '일반', c: '#dfe3ee', h: 0xdfe6f2 }, { n: '고급', c: '#7f
 var GM = [1, 1.25, 1.6, 2.1, 3], GPRICE = [1, 2.2, 5, 12, 0];
 var BANDS = [1, 5, 10, 20, 35, 50, 70, 90, 120, 150, 180, 210, 240, 270];
 var BAND_PRE = ['낡은', '강철', '기사의', '용사의', '미스릴', '룬', '용의', '마왕군의', '신전의', '별빛', '신의', '균열의', '차원의', '종말의'];
+// 무기 공격력 배율 (v0.8.2 밸런스): 예전에는 모든 직업이 같은 숫자를 받아서 빨리 치는 암살자만 훨씬 셌음 → 느리게 치는 직업일수록 한 방이 세게
+var W_MULT = { warrior: 1.7, mage: 2.6, archer: 1.35, assassin: 1 };
 var W_NOUN = { warrior: '검', mage: '지팡이', archer: '활', assassin: '단검' };
 var FINAL_W = { warrior: '뮬리르', mage: '드래곤 스탬프', archer: '아폴론의 활', assassin: '크라노스의 낫' };
 var POTION = { price: 30, heal: 0.5, max: 10, cd: 5 }, INV_MAX = 30, DROP_RATE = 0.08;
@@ -49,7 +51,7 @@ function item(id, lv) {
   var p = id.split(':'), s = p[0], o = { id: id }, b, g;
   if (s === 'w') {
     if (!JOBS[p[1]]) return null; o.job = p[1];
-    if (p[2] === 'L' && p.length === 3) { o.slot = 'w'; o.legend = true; o.b = 13; o.g = 4; o.lv = 100; o.name = FINAL_W[o.job]; o.atk = Math.round(20 + (lv || 100) * 2.6); o.price = 0; o.sell = 0; o.desc = '공격력 +' + o.atk + ' · 레벨과 함께 강해짐 · ' + JOBS[o.job].name + ' 전용'; return o; }
+    if (p[2] === 'L' && p.length === 3) { o.slot = 'w'; o.legend = true; o.b = 13; o.g = 4; o.lv = 100; o.name = FINAL_W[o.job]; o.atk = Math.round((20 + (lv || 100) * 2.6) * W_MULT[o.job]); o.price = 0; o.sell = 0; o.desc = '공격력 +' + o.atk + ' · 레벨과 함께 강해짐 · ' + JOBS[o.job].name + ' 전용'; return o; }
     if (p.length !== 3 && p.length !== 4) return null;
     b = +p[2]; g = p.length === 4 ? +p[3] : b;
   } else if (s === 'a' || s === 'c') { if (p.length !== 2 && p.length !== 3) return null; b = +p[1]; g = p.length === 3 ? +p[2] : b; }
@@ -57,7 +59,7 @@ function item(id, lv) {
   if (!isInt(b, 0, BANDS.length - 1) || !isInt(g, 0, 3)) return null;
   var L = BANDS[b]; o.slot = s; o.b = b; o.g = g; o.lv = L;
   o.price = Math.round((40 + Math.pow(L, 1.6) * 6) * GPRICE[g] / 10) * 10; o.sell = Math.floor(o.price * 0.4);
-  if (s === 'w') { o.atk = Math.round((3 + L * 1.3) * GM[g]); o.name = BAND_PRE[b] + ' ' + W_NOUN[o.job]; o.desc = '공격력 +' + o.atk + ' · ' + JOBS[o.job].name + ' 전용'; }
+  if (s === 'w') { o.atk = Math.round((3 + L * 1.3) * GM[g] * W_MULT[o.job]); o.name = BAND_PRE[b] + ' ' + W_NOUN[o.job]; o.desc = '공격력 +' + o.atk + ' · ' + JOBS[o.job].name + ' 전용'; }
   else if (s === 'a') { o.def = Math.round((2 + L * 0.8) * GM[g]); o.hp = Math.round((10 + L * 7) * GM[g]); o.name = BAND_PRE[b] + ' 갑옷'; o.desc = '방어력 +' + o.def + ' · 체력 +' + o.hp; }
   else { o.spd = Math.min(24, 3 + b + g * 2); o.crit = g >= 2 ? (g - 1) * 3 : 0; o.name = BAND_PRE[b] + ' 반지'; o.desc = '이동 속도 +' + o.spd + '%' + (o.crit ? ' · 치명타 +' + o.crit + '%' : ''); }
   return o;
@@ -915,13 +917,14 @@ function cards(el, order, data, onPick) {
 function enterGame() {
   if (P.mesh) scene.remove(P.mesh);
   P.mesh = buildHero({ race: C.race, job: C.job, wg: myWg(), adv: C.adv }); scene.add(P.mesh);
-  ensure(C); if (REG !== 0) loadRegion(0);
+  ensure(C); var gift = balGift(); if (REG !== 0) loadRegion(0);
   P.st = calcStats(C); P.hp = P.st.maxHp; P.x = 0; P.z = 9; P.rot = 0; P.dead = 0; P.atkCd = 0; P.buff = null; P.riding = false; P.awake = 0; P.inv = 0; P.rollT = 0; if (!chests.length) placeChests();
   cam.yaw = Math.PI; cam.pitch = 0.34;
   $('atkE').textContent = JOBS[C.job].icon;
   show(null); hudOn(true); playing = true; paused = false; hud(); save(); NET.start(); rebuildSkills(); setPet(); questHud(); $('bMount').style.display = C.mount ? 'block' : 'none';
   if (!C.seen) { C.seen = true; showStory('intro'); }
   if (C.q < 4) msg('🏘️ 초보자 마을\n문 밖으로 나가 몬스터를 사냥해 보기', 3.5);
+  if (gift) { msg('🎁 밸런스 패치 선물!\n이야기 진행에 맞춰 Lv.' + gift + '이(가) 됐음', 5); banner('🎁 Lv.' + gift); }
 }
 function toggleMenu() {
   paused = !paused;
@@ -983,8 +986,9 @@ var REGIONS = [
 ];
 function regOpen(i) { return i === 0 || (i <= 11 && C.q >= 2 + 2 * i); }
 function mobDef(kind, name, lv, color, boss, raid, mk) {
-  var k = KIND[kind], d = { name: name, lv: lv, hp: 30 + 13 * lv, atk: Math.round(4 + 1.9 * lv), exp: 10 + 7 * lv, gold: 4 + 3 * lv, spd: k.spd, aggro: 13, size: k.size, color: color, mk: mk === '@me' ? JMDL[C.job] : mk };
-  if (boss) { d.name = '👑 ' + name; d.hp *= raid ? 50 : 22; d.atk = Math.round(d.atk * 1.5); d.exp *= 35; d.gold *= 35; d.size *= 2.3; d.aggro = 24; d.spd *= 1.15; }
+  var k = KIND[kind], d = { name: name, lv: lv, hp: Math.round((30 + 13 * lv) * (1 + 0.7 * Math.max(0, Math.min(1, (lv - 100) / 20)))), // Lv100 뒤에는 전설 무기에 맞춰 몬스터 체력이 1.7배까지 늘어남 (v0.8.2)
+    atk: Math.round(4 + 1.9 * lv), exp: Math.round(expNeed(lv) / (10 + lv * 0.03)), gold: 4 + 3 * lv, spd: k.spd, aggro: 13, size: k.size, color: color, mk: mk === '@me' ? JMDL[C.job] : mk };
+  if (boss) { d.name = '👑 ' + name; d.hp *= raid ? 90 : 40; d.atk = Math.round(d.atk * 1.5); d.exp *= 35; d.gold *= 35; d.size *= 2.3; d.aggro = 24; d.spd *= 1.15; }
   return d;
 }
 function addMob(kind, d, hx, hz, rg, boss) {
@@ -1063,15 +1067,15 @@ var QUESTS = [
   { t: 'lv', n: 5, text: '레벨 5 되기', gold: 150, pot: 3 },
   { t: 'elite', n: 1, text: '★ 정예 몬스터 1마리 잡기', gold: 300, pet: 'slime' },
   { t: 'lv', n: 10, text: '레벨 10 되기 (차원문이 열림)', gold: 400, story: 'gate' },
-  { t: 'kill', reg: 1, n: 20 }, { t: 'boss', reg: 1, text: '왕국을 위협하는 오우거 대장 처치', story: 'human', title: '인간 왕국의 벗' },
-  { t: 'kill', reg: 2, n: 25, text: '오염된 정령의 숲 정화: 몬스터 25마리' }, { t: 'boss', reg: 2, text: '타락한 숲의 정령 정화', story: 'elf', pet: 'wisp', title: '숲의 친구' },
-  { t: 'kill', reg: 3, n: 30 }, { t: 'boss', reg: 3, text: '고대 광산의 주인 처치', story: 'dwarf', title: '광산의 영웅' },
-  { t: 'kill', reg: 4, n: 30 }, { t: 'boss', reg: 4, text: '부족 최강의 전사와 결투', story: 'beast', mount: true, title: '전설의 계승자' },
-  { t: 'kill', reg: 5, n: 35 }, { t: 'boss', reg: 5, text: '마왕 처치', story: 'end1', legend: true, pet: 'dragon', title: '마왕을 쓰러뜨린 자' },
-  { t: 'kill', reg: 6, n: 40 }, { t: 'boss', reg: 6 }, { t: 'kill', reg: 7, n: 40 }, { t: 'boss', reg: 7 },
-  { t: 'kill', reg: 8, n: 45 }, { t: 'boss', reg: 8, text: '고대신 처치', story: 'end2', title: '신을 넘어선 자' },
-  { t: 'kill', reg: 9, n: 45 }, { t: 'boss', reg: 9 }, { t: 'kill', reg: 10, n: 50 }, { t: 'boss', reg: 10 },
-  { t: 'kill', reg: 11, n: 50 }, { t: 'boss', reg: 11, text: '차원의 지배자 처치', story: 'end3', title: '차원의 수호자' }
+  { t: 'kill', reg: 1, n: 40 }, { t: 'boss', reg: 1, text: '왕국을 위협하는 오우거 대장 처치', story: 'human', title: '인간 왕국의 벗' },
+  { t: 'kill', reg: 2, n: 50, text: '오염된 정령의 숲 정화: 몬스터 50마리' }, { t: 'boss', reg: 2, text: '타락한 숲의 정령 정화', story: 'elf', pet: 'wisp', title: '숲의 친구' },
+  { t: 'kill', reg: 3, n: 60 }, { t: 'boss', reg: 3, text: '고대 광산의 주인 처치', story: 'dwarf', title: '광산의 영웅' },
+  { t: 'kill', reg: 4, n: 60 }, { t: 'boss', reg: 4, text: '부족 최강의 전사와 결투', story: 'beast', mount: true, title: '전설의 계승자' },
+  { t: 'kill', reg: 5, n: 60 }, { t: 'boss', reg: 5, text: '마왕 처치', story: 'end1', legend: true, pet: 'dragon', title: '마왕을 쓰러뜨린 자' },
+  { t: 'kill', reg: 6, n: 80 }, { t: 'boss', reg: 6 }, { t: 'kill', reg: 7, n: 80 }, { t: 'boss', reg: 7 },
+  { t: 'kill', reg: 8, n: 90 }, { t: 'boss', reg: 8, text: '고대신 처치', story: 'end2', title: '신을 넘어선 자' },
+  { t: 'kill', reg: 9, n: 90 }, { t: 'boss', reg: 9 }, { t: 'kill', reg: 10, n: 100 }, { t: 'boss', reg: 10 },
+  { t: 'kill', reg: 11, n: 100 }, { t: 'boss', reg: 11, text: '차원의 지배자 처치', story: 'end3', title: '차원의 수호자' }
 ];
 function questText() {
   var q = QUESTS[C.q]; if (!q) return '모든 이야기를 끝냈음! 🎉';
@@ -1081,7 +1085,9 @@ function questText() {
 function questHud() { $('quest').textContent = '📜 ' + questText(); }
 function questDone() {
   var q = QUESTS[C.q], L = q.reg != null ? (q.t === 'boss' ? REGIONS[q.reg].boss[2] : Math.max(3, REGIONS[q.reg].lv[0])) : C.lv;
-  var exp = q.t === 'boss' ? expNeed(L) * 2 : q.t === 'kill' ? expNeed(L) : 0, gold = q.gold || (q.t === 'boss' ? 60 * L : 25 * L), lines = ['📜 임무 완료!  +' + gold.toLocaleString() + '🪙' + (exp ? ' · +' + exp.toLocaleString() + ' 경험치' : '')];
+  var exp = q.t === 'boss' ? expNeed(L) * 2 : q.t === 'kill' ? expNeed(L) : 0;
+  if (q.reg >= 1) exp = Math.round(bandExp(q.reg) * (q.t === 'boss' ? (q.reg >= 6 ? 0.38 : 0.3) : (q.reg >= 6 ? 0.34 : 0.25))); // 임무만 따라가도 다음 지역 레벨이 되게 (v0.8.2)
+  var gold = q.gold || (q.t === 'boss' ? 60 * L : 25 * L), lines = ['📜 임무 완료!  +' + gold.toLocaleString() + '🪙' + (exp ? ' · +' + exp.toLocaleString() + ' 경험치' : '')];
   C.q++; C.qn = 0;
   if (q.pot) { C.pot = Math.min(POTION.max, C.pot + q.pot); lines.push('🧪 물약 ' + q.pot + '개'); }
   if (q.pet && C.pets.indexOf(q.pet) < 0) { C.pets.push(q.pet); if (!C.pet) C.pet = q.pet; setPet(); lines.push('🐾 새 펫: ' + PETS[q.pet].n + ' (' + PETS[q.pet].d + ')'); }
@@ -1091,6 +1097,16 @@ function questDone() {
   SFX.lvup(); gainExp(exp, gold); redress(); questHud(); rebuildSkills();
   if (q.story) showStory(q.story, lines); else msg(lines.join('\n'), 4);
   questLv();
+}
+// 그 지역 레벨 구간을 다 올리는 데 드는 경험치
+function bandExp(reg) { var a = REGIONS[reg].lv[0], b = REGIONS[reg].lv[1], t = 0; for (var l = a; l < b; l++) t += expNeed(l); return t; }
+// 밸런스 패치 선물 (한 번만): 예전 버전에서 이야기를 앞서 나간 캐릭터는 지금 임무에 맞는 레벨로 올려 줌
+var Q_ENTER = [0, 10, 27, 47, 67, 88, 105, 139, 174, 205, 239, 274];
+function balGift() {
+  if (C.bal1) return 0; C.bal1 = 1;
+  var r = Math.floor((C.q - 2) / 2); if (r < 1) return 0;
+  var fl = r > 11 ? 283 : C.q === 3 + 2 * r ? REGIONS[r].boss[2] - 8 : Q_ENTER[r];
+  if (C.lv >= fl) return 0; C.lv = fl; C.exp = 0; return fl;
 }
 function questLv() { var q = QUESTS[C.q]; if (q && q.t === 'lv' && C.lv >= q.n) questDone(); }
 function dailyCheck() { var d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (!C.daily || C.daily.d !== k) C.daily = { d: k, p: [0, 0, 0], c: [0, 0, 0] }; }
@@ -1898,5 +1914,5 @@ keeperDress();
 ['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠
 spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
-window.__lof = { buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+window.__lof = { item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
 })();
