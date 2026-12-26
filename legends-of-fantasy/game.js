@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v0.8';
+var VER = 'v0.8.1';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -835,7 +835,7 @@ function step(dt) {
         var reach = 1.5 + m.d.size * 0.7;
         if (d > reach) spd = m.d.spd * (m.rage ? 1.3 : 1);
         if (m.boss) bossAI(m, d, dt);
-        else if (m.atkCd <= 0) { m.atkCd = 1.2; m.lunge = 0.25; hurtPlayer(m); }
+        else if (d <= reach + 0.4 && m.atkCd <= 0) { m.atkCd = 1.2; m.lunge = 0.25; hurtPlayer(m); } // 바로 앞까지 와야만 때림 (v0.4~v0.8에서는 멀리서도 맞는 잘못이 있었음)
       }
     } else if (m.state === 'home') {
       var bx = m.hx - m.x, bz = m.hz - m.z;
