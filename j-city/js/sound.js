@@ -146,6 +146,13 @@
     warp() { tone(300, 0, 0.32, 'sine', 0.16, 1500); tone(1500, 0.18, 0.25, 'triangle', 0.08, 700); },
     fanfare() { [[0, 0.16], [2, 0.16], [4, 0.16], [7, 0.5]].forEach(([n, d], i) => { const f = (NOTE[n % 7] || NOTE[0]) * (n >= 7 ? 4 : 2); tone(f, i * 0.17, d, 'square', 0.06); tone(f, i * 0.17, d, 'triangle', 0.12); }); },
     crackle() { const f = 1300 + Math.random() * 900; tone(f, 0, 0.03, 'square', 0.025, f * 0.6); },
+    // 🚗 탈것(ride.js): 타기 뿅 · 부릉(자동차) · 찰랑(배) · 바람(글라이더) · 펄럭(용) — 작게
+    rideOn() { tone(392, 0, 0.12, 'triangle', 0.14); tone(523.25, 0.09, 0.12, 'triangle', 0.14); tone(783.99, 0.18, 0.28, 'triangle', 0.16); },
+    rideOff() { tone(523.25, 0, 0.1, 'triangle', 0.1); tone(392, 0.09, 0.16, 'triangle', 0.1); },
+    vroom(fast) { const f = fast ? 120 : 82; tone(f, 0, 0.11, 'sawtooth', 0.035, f * 0.8); tone(f * 2, 0, 0.06, 'square', 0.012); },
+    paddle() { tone(520, 0, 0.16, 'sine', 0.045, 260); tone(900, 0.05, 0.1, 'triangle', 0.015, 500); },
+    whoosh() { tone(700, 0, 0.3, 'sine', 0.02, 1100); tone(1100, 0.1, 0.28, 'sine', 0.012, 800); },
+    flap() { tone(190, 0, 0.14, 'triangle', 0.06, 110); },
     setMuted(m) { muted = !!m; try { localStorage.setItem('jc-mute', muted ? '1' : '0'); } catch (e) { } if (muted && ctx) ctx.suspend().catch(() => { }); else wake(); }
   };
 })(window.G);

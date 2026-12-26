@@ -193,6 +193,7 @@
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
   G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); G.Coaster.init(scene); G.Unicorn.init(scene); G.Firebird.init(scene); G.Hotspring.init(scene); G.Runes.init(scene); G.Sweets.init(scene); G.Toytown.init(scene); G.Rainbow.init(scene); G.Swing.init(scene); G.Gala.init(scene); G.Mill.init(scene); G.Gold.init(scene); G.Eve.init(scene); G.Merry.init(scene); G.Drift.init(scene); G.Melody.init(scene); G.Carnival.slim(scene); scene.background = null;
+  G.Ride && G.Ride.init(scene, cam);
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   G.Juice && G.Juice.init(scene, cam, hl); // ✋ 손에 든 블록·놓기 통·조각 (juice.js)
@@ -382,7 +383,7 @@
 
   // ---------- 캐기 / 놓기 ----------
   const dir = new THREE.Vector3();
-  function target() { cam.getWorldDirection(dir); return W.raycast(P.eye(), dir, 6); }
+  function target() { if (G.Ride && G.Ride.riding()) return null; cam.getWorldDirection(dir); return W.raycast(P.eye(), dir, 6); } // 🚗 탈것을 타는 동안엔 블록을 안 건드려요
   let fpGhost = null;
   // 왕국 세계: 친구가 지은 건물·놓은 블록은 지켜져요 (부수기·덮기 안 됨)
   G.isProtected = function (x, y, z) {
@@ -472,7 +473,7 @@
     renderBar(); queueSave();
   }
   const held = { dig: 0, place: 0 }, REPEAT = 0.28;
-  function press(a) { if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build || (G.Play && G.Play.stampOn()) ? 0 : REPEAT; place(); } }
+  function press(a) { if (G.Ride && G.Ride.riding()) { G.Ride.noBuild(); return; } if (a === 'dig') { held.dig = REPEAT; dig(); } else { held.place = build || (G.Play && G.Play.stampOn()) ? 0 : REPEAT; place(); } }
   const release = a => { held[a] = 0; };
 
   // ---------- 번개 ----------
@@ -827,7 +828,7 @@
 
     // 카메라
     if (cityView) { cam.position.set(cvc.x, 14 + cvc.h, cvc.z + cvc.h * 0.7); cam.lookAt(cvc.x, 14, cvc.z); }
-    else if (!(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam)) && !(G.Yard && G.Yard.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0) + (G.Juice ? G.Juice.camY() : 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
+    else if (!(G.Ride && G.Ride.cam(cam)) && !(G.Robot && G.Robot.cam(cam)) && !(G.Bowl && G.Bowl.cam(cam)) && !(G.Pizza && G.Pizza.cam(cam)) && !(G.Yard && G.Yard.cam(cam))) { cam.position.set(P.x, P.y + P.eyeH() + (P.emoHop || 0) + (G.Juice ? G.Juice.camY() : 0), P.z); cam.rotation.set(P.pitch, P.yaw, 0); } // 🤖 로봇 놀이는 위에서 내려다봐요
     const sa = C.t < DAY ? Math.PI * (C.t / DAY) : -1, ma = C.t >= DAY ? Math.PI * ((C.t - DAY) / NIGHT) : -1;
     sun.visible = sa >= 0; moon.visible = ma >= 0;
     if (sun.visible) { sun.position.set(cam.position.x + Math.cos(sa) * 150, cam.position.y + Math.sin(sa) * 120 + 5, cam.position.z - 50); sun.lookAt(cam.position); }
@@ -881,6 +882,7 @@
     G.Eve.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Merry.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Drift.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Ride && G.Ride.update(run ? dt : 0, { cam, time, cityView, me: P, L, night: nightU.value });
     G.Melody.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Juice && G.Juice.update(dt, { cam, L, time, cityView, me: P, sel, mode, started, paused, top: rv || bv });
     G.Looks.update(dt);
