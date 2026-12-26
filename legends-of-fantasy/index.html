@@ -70,7 +70,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 #boss{left:50%;top:50px;transform:translateX(-50%);width:min(420px,60vw);text-align:center}
 #boss b{font-weight:400;font-size:17px;color:#ffb0b0}#boss .bar{height:14px;margin-top:2px;border-color:#a03a3a}#boss .bar u{background:linear-gradient(90deg,#c8202a,#ff6a4a)}
 .card.lock{opacity:.45}.cards.two{grid-template-columns:repeat(2,1fr);width:min(520px,94vw)}
-#gate .cards{grid-template-columns:repeat(4,1fr);gap:7px}#gate .card{padding:6px 4px 8px;font-size:12.5px}#gate .card em{font-size:30px}#gate .card b{font-size:15px}#gate .card i{font-size:11.5px}
+#gate .cards{grid-template-columns:repeat(4,1fr);gap:6px}#gate .card{padding:4px 4px 6px}#gate .card{padding:6px 4px 8px;font-size:12.5px}#gate .card em{font-size:30px}#gate .card b{font-size:15px}#gate .card i{font-size:11.5px}
 #storyT{font-size:19px!important;color:var(--pale)!important;line-height:1.6!important;white-space:pre-line;min-height:70px}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(4,4,18,.5) 100%)}
 #flash2{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -85,6 +85,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0}
 #dodge i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.5) var(--cd,0deg),transparent 0);pointer-events:none}
 #bAwake{position:fixed;left:50%;bottom:146px;transform:translateX(-50%);font-size:24px;padding:10px 28px;border-radius:18px;background:linear-gradient(#fff6a8,#ffb02a);color:#3a1a00;box-shadow:0 5px 0 #8a4a00,0 0 34px #ffe14a;display:none;animation:glowp 0.8s ease-in-out infinite alternate}
 @keyframes glowp{to{box-shadow:0 5px 0 #8a4a00,0 0 60px #fff27a}}
+#emoP{position:fixed;right:max(12px,env(safe-area-inset-right));top:58px;display:none;gap:6px;background:rgba(8,10,30,.9);border:1px solid var(--line);border-radius:14px;padding:6px;z-index:5}
+#emoP button{width:46px;height:46px;font-size:26px;border-radius:12px;background:#1d2455}
+#tr button{width:42px;height:42px}
 #joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(238,240,255,.3);background:rgba(238,240,255,.07);left:max(40px,env(safe-area-inset-left));bottom:34px;pointer-events:none;opacity:.6;display:none}
 #joy i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(238,240,255,.45)}
 #flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.7) 100%);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -122,6 +125,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div id="flash2"></div>
 <canvas id="mini" width="120" height="120" style="display:none"></canvas>
 <div class="hud" id="combo"></div>
+<div id="emoP"></div>
 <div class="hud" id="banner"></div>
 
 <div class="hud" id="tl" style="display:none">
@@ -132,7 +136,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
   <div id="quest"></div>
 </div>
 <div class="hud" id="zone" style="display:none"></div>
-<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bBag">🎒</button><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
+<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bEmo">😀</button><button id="bBag">🎒</button><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
 <div class="hud chip" id="net" style="display:none"></div>
 <div class="hud" id="msg"></div>
 <button id="atk"><span id="atkE">⚔️</span><i></i></button>
@@ -159,10 +163,10 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div class="screen" id="gate"><h2>🌀 차원문</h2><p class="sub">갈 곳 고르기 · 지역마다 북쪽 끝에 👑 보스가 있음</p><div class="cards" id="gateC"></div><button class="ghostbtn" id="bGateX">닫기</button></div>
 <div class="screen" id="adv"><h2>✨ 2차 전직</h2><p class="sub">두 갈래 중 하나를 고르면 시험장으로 감 · 시험의 보스를 이기면 전직 성공</p><div class="cards two" id="advC"></div><button class="ghostbtn" id="bAdvX">나중에</button></div>
 <div class="screen" id="story"><div class="panel"><p id="storyT"></p><button class="big" id="bStory">다음 ▶</button></div></div>
-<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
+<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bName"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='85f8ff650d';
+(function(){var LFV='20eb4c3fd2';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;
