@@ -194,7 +194,7 @@ window.G = window.G || {};
   }
   function generate() {
     data.fill(0);
-    if (MODE === 'creative') return genFlat();
+    if (MODE === 'creative') { if (G.Lands) { G.Lands.gen({ data, SX, SZ, SY, B, SEA, hash, vn }); W.SITES = G.Lands.sites; } else genFlat(); return; } // 🏞 바깥 풍경(lands.js) — 한가운데는 평평한 풀밭 그대로
     if (MODE === 'war') return genWar();
     for (let x = 0; x < SX; x++) for (let z = 0; z < SZ; z++) {
       const h = heightAt(x, z), beach = h <= SEA + 1;

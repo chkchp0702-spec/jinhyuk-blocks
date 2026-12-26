@@ -95,6 +95,7 @@
     G.Letter && G.Letter.init(w);
     G.Trick && G.Trick.init(w, m);
     G.Explore && G.Explore.init(w, m);
+    G.Quest && G.Quest.start(w, m); // ⭐ 창조 세상 모험 임무·보물·별 조각 (quest.js)
     G.Net.start(w, m === 'kingdom' ? '' : m === 'creative' ? 'w6/' : coop ? 'w4/' : 'w3/');
   }
   const queue = [];
@@ -194,6 +195,7 @@
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
   G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); G.Coaster.init(scene); G.Unicorn.init(scene); G.Firebird.init(scene); G.Hotspring.init(scene); G.Runes.init(scene); G.Sweets.init(scene); G.Toytown.init(scene); G.Rainbow.init(scene); G.Swing.init(scene); G.Gala.init(scene); G.Mill.init(scene); G.Gold.init(scene); G.Eve.init(scene); G.Merry.init(scene); G.Drift.init(scene); G.Melody.init(scene); G.Carnival.slim(scene); scene.background = null;
   G.Ride && G.Ride.init(scene, cam);
+  G.Quest && G.Quest.init(scene);
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
   G.Juice && G.Juice.init(scene, cam, hl); // ✋ 손에 든 블록·놓기 통·조각 (juice.js)
@@ -215,6 +217,7 @@
   const onceT = {};
   G.toastOnce = (k, msg, sec) => { if ((onceT[k] || 0) > time) return; onceT[k] = time + sec; G.toast(msg); };
   // 😴 침대(home.js): 지금 밤인가요 · 밤 건너뛰기(아침 선물은 그대로 받아요)
+  let mood = 0; G.mood = () => mood; G.setMood = m => { mood = m | 0; }; // 창조 세상 시간: 0 낮 · 1 노을 · 2 밤
   G.isNight = () => isK() && C.t >= DAY;
   G.skipNight = () => { if (!isK() || C.t >= DAY + NIGHT || C.t < DAY) return false; C.t = DAY + NIGHT - 0.01; return true; };
   G.hurt = () => { const f = $('flash'); f.style.background = 'rgba(220,40,40,.35)'; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 160); };
@@ -807,7 +810,8 @@
     if (started && G.Frisbee) G.Frisbee.update(run ? dt : 0, { time, cityView });
     if (started && G.Explore) G.Explore.update(run ? dt : 0, { time, cityView });
 
-    // 하늘과 빛
+    // 하늘과 빛 (창조 세상: ☀️ 단추로 낮 → 노을 → 밤, 해가 스르륵 움직여요)
+    if (mode === 'creative') { const tg = [60, DAY - 9, DAY + 28][mood]; C.t += Math.max(-dt * 80, Math.min(dt * 80, tg - C.t)); }
     const L = light(C.t);
     const WD = G.Weather.dark; // 비·눈 올 땐 살짝 어둑하게
     const LF = L * (1 - WD * 0.28) + G.Nature.flash * 0.7; // 번개 칠 때 세상이 번쩍
@@ -822,7 +826,7 @@
     scene.fog.near = (cityView ? cvc.h + 40 : 40) * (1 - WD * 0.3); scene.fog.far = (cityView ? cvc.h * 2.6 + 90 : 100) * (1 - WD * 0.25);
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
-    nightU.value = isK() ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0;
+    nightU.value = isK() || mode === 'creative' ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0; // 창조 세상도 ☀️ 단추로 밤이 돼요
     cloudU.value = Math.max(0, Math.min(1, (L - 0.72) / 0.2)) * (1 - WD * 0.8) * 0.32; cloudT.value = time; // 해 쨍할 때 구름 그림자 진하게
     G.waterTick(time);
 
@@ -883,6 +887,7 @@
     G.Merry.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Drift.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Ride && G.Ride.update(run ? dt : 0, { cam, time, cityView, me: P, L, night: nightU.value });
+    if (started && G.Quest) G.Quest.update(run ? dt : 0, { cam, time, cityView, L });
     G.Melody.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Juice && G.Juice.update(dt, { cam, L, time, cityView, me: P, sel, mode, started, paused, top: rv || bv });
     G.Looks.update(dt);
