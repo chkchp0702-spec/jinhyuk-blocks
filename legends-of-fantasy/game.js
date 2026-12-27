@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v1.1';
+var VER = 'v1.2';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -659,7 +659,7 @@ function gainExp(n, g) { var ult0 = ultTier(C.lv);
 }
 function hurtMob(m, dmg, crit, peer) {
   if (m.dead) return;
-  if (!peer) dmg = perkHit(m, dmg);
+  if (!peer) { dmg = perkHit(m, dmg); if (m.wb) WB.hit = true; }
   dmg = Math.max(1, Math.round(dmg)); if (!(dmg > 0)) dmg = 1; // 숫자가 아닌 값이 들어와도 몬스터 체력이 망가지지 않게
   m.hp -= dmg; m.flash = 0.12; mobHit(m);
   if (m.camp) m.hate = peer ? 0 : 5;
@@ -669,13 +669,14 @@ function hurtMob(m, dmg, crit, peer) {
   SFX.hit(); m.bar.userData.draw(); hitFx(m, crit, peer);
   if (m.hp <= 0) {
     m.dead = m.deadMax = (soloReg() ? 1e7 : m.boss ? 45 : m.flee ? 90 + Math.random() * 60 : 8); m.state = 'dead'; SFX.kill(); deathFx(m); if (m.charge) { scene.remove(m.charge.mesh); m.charge = null; } if (m.boss) { shake = 0.5; ringFx(m.x, m.z, 0xf3cf6b, 16); BGM.vicT = 13; }
+    if (m.wb) wbDead(m);
     if (peer) return; // 친구가 잡은 몬스터: 내 화면에서도 쓰러지지만 보상은 잡은 사람만
     var cb = comboUp(), ex = Math.round(m.d.exp * cb), gd = Math.round(m.d.gold * cb); // 콤보가 이어지면 보상이 늘어남
     floatText(m.x, 3.2 * m.d.size, m.z, '+' + ex.toLocaleString() + ' 경험치 · +' + gd.toLocaleString() + '🪙', 'xp');
     lootFx(m); rage = Math.min(100, rage + (m.boss ? 40 : m.elite ? 12 : 5)); gainExp(ex, gd); dropRoll(m); onKill(m);
   }
 }
-function rollDmg() { var crit = Math.random() < P.st.crit; return { d: P.st.atk * (P.buff ? P.buff.atk : 1) * (P.awake > 0 ? 1.5 : 1) * rnd(0.9, 1.1) * (crit ? 2 + 0.25 * pk('critd') : 1), crit: crit }; }
+function rollDmg() { var crit = Math.random() < P.st.crit; return { d: P.st.atk * (1 + 0.02 * souls) * (P.buff ? P.buff.atk : 1) * (P.awake > 0 ? 1.5 : 1) * rnd(0.9, 1.1) * (crit ? 2 + 0.25 * pk('critd') : 1), crit: crit }; }
 function nearestMob(maxD) {
   var best = null, bd = maxD;
   for (var i = 0; i < mobs.length; i++) { var m = mobs[i]; if (m.dead) continue; var d = Math.hypot(m.x - P.x, m.z - P.z) - m.d.size * 0.6; if (d < bd) { bd = d; best = m; } }
@@ -686,18 +687,19 @@ function attack() {
   var j = JOBS[C.job]; P.riding = false;
   P.atkCd = j.cd * (1 - 0.06 * pk('aspd')); P.swing = 0.28; heroAct(P.mesh.userData, 'atk'); if (REG === CAMP) campChop();
   // 붙어서 누르면 알아서 가까운 적 쪽으로 몸을 돌림
-  var tg = nearestMob(j.range * (j.melee ? 1.5 : 1.05));
+  var tg = nearestMob(j.range * (j.melee ? 1.5 : 1.05) * (isReaper(C) ? 1.3 : 1));
   if (tg) P.rot = Math.atan2(tg.x - P.x, tg.z - P.z);
   var fxn = Math.sin(P.rot), fzn = Math.cos(P.rot);
   NET.send({ t: 'a', x: +P.x.toFixed(1), z: +P.z.toFixed(1), f: +P.rot.toFixed(2), k: tg ? tg.idx : -1 });
   if (j.melee) {
-    SFX.swing(); slashFx(P.x, P.z, P.rot, j.range, C.job === 'assassin' ? 0xb9a8ff : 0xffffff);
+    var reap = isReaper(C), rng = j.range * (reap ? 1.3 : 1), arc = reap ? 2.8 : j.arc;
+    SFX.swing(); slashFx(P.x, P.z, P.rot, rng, reap ? 0x9a5aff : C.job === 'assassin' ? 0xb9a8ff : 0xffffff); if (reap) slashFx(P.x, P.z, P.rot + 0.5, rng * 0.8, 0xd9c8ff);
     for (var i = 0; i < mobs.length; i++) {
       var m = mobs[i]; if (m.dead) continue;
       var dx = m.x - P.x, dz = m.z - P.z, d = Math.hypot(dx, dz);
-      if (d - m.d.size * 0.6 > j.range) continue;
+      if (d - m.d.size * 0.6 > rng) continue;
       var ang = Math.abs(Math.atan2(dx, dz) - P.rot); if (ang > Math.PI) ang = 6.283 - ang;
-      if (ang > j.arc / 2 && d > 1.2) continue;
+      if (ang > arc / 2 && d > 1.2) continue;
       var r = rollDmg(); hurtMob(m, r.d, r.crit);
     }
   } else {
@@ -1019,7 +1021,7 @@ function addMob(kind, d, hx, hz, rg, boss) {
 function spawnMobs() { // 초보자 마을 주변
   var rg = rngOf(777);
   Object.keys(MOBS).forEach(function (k) { var d = MOBS[k]; for (var i = 0; i < d.n; i++) { var a = rg() * 6.283, R = d.r0 + rg() * (d.r1 - d.r0); addMob(k, d, Math.cos(a) * R, Math.sin(a) * R, rg); } });
-  addGolden(4);
+  addGolden(4); wbAdd();
 }
 function bossPos(R) { return { x: 0, z: -(R.trial ? 22 : 86) }; }
 function spawnRegionMobs(id) {
@@ -1052,9 +1054,9 @@ function buildRegion(id) {
     o.position.set(x, 0, z); g.add(o); if (cr) sol.push({ x: x, z: z, r: cr });
     if (t === 'tree' || t === 'rock') envQ.push({ t: t, o: o, p: g, x: x, z: z, s: t === 'tree' ? s : s * 0.95, tint: id === 1 ? null : R.leaf });
   }
-  if (!R.trial) scatter(g, 7000 + id, 4200, 10, rad - 2, new T.Color(R.ground).lerp(new T.Color(R.leaf), 0.35).getHex(), new T.Color(R.ground).multiplyScalar(0.7).getHex(), id === 1 || id === 2 || id === 4 ? 300 : 0, function (x, z) { return Math.hypot(x - bp.x, z - bp.z) < 13; });
+  if (!R.trial) scatter(g, 7000 + id, 4200, 10, rad - 2, new T.Color(R.ground).lerp(new T.Color(R.leaf), 0.35).getHex(), new T.Color(R.ground).multiplyScalar(0.7).getHex(), id === 1 || id === 2 || id === 4 ? 300 : 0, function (x, z) { return Math.hypot(x - bp.x, z - bp.z) < 13 || inPond(id, x, z); });
   var fm = mat(new T.Color(R.fog).multiplyScalar(0.55).getHex()); for (var mt = 0; mt < 20; mt++) { var ma = mt / 20 * 6.283 + rg() * 0.2, mR = 165 + rg() * 30, mh = 40 + rg() * 60, mc = new T.Mesh(new T.ConeGeometry(26 + rg() * 16, mh, 6), fm); mc.position.set(Math.cos(ma) * mR, mh / 2 - 2, Math.sin(ma) * mR); g.add(mc); }
-  if (typeof groundDetail === 'function') { groundDetail(g, 229); aoBlobs(g, sol); }
+  if (typeof groundDetail === 'function') { groundDetail(g, 229); aoBlobs(g, sol); pondBuild(g, id); }
   scene.add(g); regGroups[id] = g; regSolids[id] = sol; envApply();
 }
 function loadRegion(id) {
@@ -1165,7 +1167,7 @@ var STORY = {
   end2: ['고대신이 빛이 되어 흩어졌음. 마왕을 조종하던 것은 잠들어 있던 고대신이었음.', '— 2차 이야기 끝 —', '그 순간 하늘이 갈라지며 차원의 균열이 열렸음. 균열 너머에서 무언가가 다가옴…'],
   end3: ['차원의 지배자가 쓰러지고 균열이 닫혔음.', '모든 차원이 평화를 되찾았음. 너는 진짜 전설이 되었음!', '— LEGENDS OF FANTASY 끝 — 함께해 줘서 고마워! 🎉'],
   job2: ['시험의 수호자가 무릎을 꿇었음. "그대는 새 힘을 가질 자격이 있다."'],
-  job3: ['전설의 그림자가 사라지며 빛이 몸을 감쌌음. 최종 직업에 올랐음!']
+  job3: ['전설의 그림자가 사라지며 빛이 몸을 감쌌음. 3차 전직 성공!']
 };
 var storyQ = [], storyThen = null;
 function showStory(key, extra, then) { storyQ = (STORY[key] || []).concat(extra || []); storyThen = then || null; paused = true; nextStory(); show('story'); }
@@ -1218,9 +1220,10 @@ function rebuildSkills() {
 }
 $('sk').addEventListener('pointerdown', function (e) { var b = e.target.closest ? e.target.closest('button') : null; if (b) { e.preventDefault(); useSkill(+b.dataset.k); } });
 window.addEventListener('keydown', function (e) { var k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code); if (k >= 0 && playing && !paused) useSkill(k); });
-function skHit(m, s) { var r = rollDmg(); hurtMob(m, r.d * s.m * (1 + 0.06 * pk('skill')) * (s.ult ? 1 + 0.08 * pk('ult') : 1), r.crit); if (s.stun && !m.dead) m.stun = m.boss ? s.stun * 0.4 : s.stun; }
+function skHit(m, s) { var r = rollDmg(); hurtMob(m, r.d * s.m * reapBoost * (1 + 0.06 * pk('skill')) * (s.ult ? 1 + 0.08 * pk('ult') : 1), r.crit); if (s.stun && !m.dead) m.stun = m.boss ? s.stun * 0.4 : s.stun; }
 function useSkill(k) {
   var s = skList[k]; if (!s || !playing || paused || P.dead || skCd[s.n] > 0) return;
+  reapBoost = 1; if (s.n === '사신의 낫' && isReaper(C) && souls >= SOUL_MAX) { reapBoost = 2; souls = 0; soulHud(); var rh = Math.round(P.st.maxHp * 0.2); P.hp = Math.min(P.st.maxHp, P.hp + rh); banner('💀 영혼 해방! 사신의 낫 2배'); ringFx(P.x, P.z, 0x9a5aff, 20); burst(P.x, 1.5, P.z, 0x9a5aff, 70, 12, 1.2, 0.8, 5); shake = 0.4; }
   var col = JOB_COL[C.job], tg = nearestMob(s.r && s.k !== 'nova' ? Math.max(s.r, 18) : 18), i, m, hit = 0;
   if (tg) P.rot = Math.atan2(tg.x - P.x, tg.z - P.z);
   var fx0 = Math.sin(P.rot), fz0 = Math.cos(P.rot), cx = P.x, cz = P.z, rr = s.r || 3;
@@ -1236,7 +1239,7 @@ function useSkill(k) {
     rr = 2;
   }
   if (s.k === 'buff') { P.buff = { t: s.t, atk: s.atk || 1, def: s.def || 1, spd: s.spd || 1 }; if (s.heal) { var hl = Math.round(P.st.maxHp * s.heal); P.hp = Math.min(P.st.maxHp, P.hp + hl); floatText(P.x, 3.4, P.z, '+' + hl, 'xp'); } rr = 4; }
-  skillFx(s, cx, cz, col, rr); if (s.ult) ultFx(s, cx, cz, col, rr); perkSkill();
+  skillFx(s, cx, cz, col, rr); if (s.ult) ultFx(s, cx, cz, col, rr); perkSkill(); reapBoost = 1;
   ringFx(cx, cz, col, rr * 1.7); if (s.cd >= 14) { ringFx(cx, cz, 0xffffff, rr * 2.4); shake = 0.3; }
   msgSkill(s); (s.k === 'buff' ? SFX.lvup : SFX.magic)(); NET.send({ t: 'sk', x: +cx.toFixed(1), z: +cz.toFixed(1), r: rr, c: col }); hud();
 }
@@ -1275,14 +1278,14 @@ $('bMount').onclick = function () { if (!C.mount || P.dead) return; if (EGG.carr
 // ── 한 프레임마다
 var ctxShown = '', advShown = false, bossShown = null;
 function advStep(dt) {
-  slamStep(dt); juiceStep(dt); v7Step(dt); v8Step(dt); v9Step(dt); v10Step(dt); v11Step(dt); ultStep(dt);
+  slamStep(dt); juiceStep(dt); v7Step(dt); v8Step(dt); v9Step(dt); v10Step(dt); v11Step(dt); v12Step(dt); ultStep(dt);
   for (var k in skCd) if (skCd[k] > 0) skCd[k] -= dt;
   var bs = $('sk').children; for (var i = 0; i < bs.length; i++) { var s = skList[i]; if (s) bs[i].firstElementChild.style.setProperty('--cd', Math.max(0, (skCd[s.n] || 0) / s.cd) * 360 + 'deg'); }
   if (skMsgT > 0) { skMsgT -= dt; if (skMsgT <= 0) $('skn').style.opacity = 0; }
   if (P.buff) { P.buff.t -= dt; if (P.buff.t <= 0) P.buff = null; }
   var ctx = P.dead ? '' : nearGate() ? (REG === 0 ? '🌀 차원문 열기' : '🏘️ 마을로 돌아가기') : '';
   if (ctx !== ctxShown) { ctxShown = ctx; $('bGate').style.display = ctx ? 'block' : 'none'; $('bGate').textContent = ctx; $('bGate').disabled = ctx.indexOf('끝내면') > 0; }
-  var ar = advReady(); if (ar !== advShown) { advShown = ar; $('bAdv').style.display = ar ? 'block' : 'none'; $('bAdv').textContent = C.adv === 0 ? '✨ 2차 전직 도전!' : '🌟 최종 직업 도전!'; }
+  var ar = advReady(); if (ar !== advShown) { advShown = ar; $('bAdv').style.display = ar ? 'block' : 'none'; $('bAdv').textContent = C.adv === 0 ? '✨ 2차 전직 도전!' : C.job === 'assassin' ? '💀 3차 전직: 사신 도전!' : '🌟 3차 전직 도전!'; }
   // 보스 체력 띠
   var b = null; for (i = 0; i < mobs.length; i++) if (mobs[i].boss && !mobs[i].dead && Math.hypot(mobs[i].x - P.x, mobs[i].z - P.z) < 45) b = mobs[i];
   if (b !== bossShown) { bossShown = b; $('boss').style.display = b ? 'block' : 'none'; if (b) $('bossN').textContent = 'Lv.' + b.d.lv + ' ' + b.d.name; }
@@ -1568,6 +1571,15 @@ function fpsWatch(dt) { // 폰이 버거워하면 그래픽을 한 단계 내림
   if (fpsT >= 5) { var f = fpsN / fpsT; fpsN = 0; fpsT = 0; if (f < 21) { opt.gfx = opt.gfx === 'high' ? 'mid' : 'low'; saveOpt(); applyGfx(); msg('화면이 느려서 그래픽을 「' + GFX_NAME[opt.gfx] + '」로 바꿨음', 3); } }
 }
 // ── 풀밭·꽃 (한 번에 그려서 가벼움)
+// ── 💧 연못 (v1.2): 지역마다 두세 곳. 보기만 하는 얕은 물 (걸어서 지나갈 수 있음)
+var PONDS = {};
+function pondList(id) {
+  if (PONDS[id]) return PONDS[id]; var rg = rngOf(9100 + id), l = [], n = id === 0 ? 3 : 2, R = REGIONS[id];
+  if (id !== 0 && (!R || R.trial || R.tower || R.camp)) return (PONDS[id] = l);
+  for (var i = 0; i < n; i++) { var a = rg() * 6.283, r = id === 0 ? 62 + i * 24 + rg() * 8 : 28 + i * 30 + rg() * 12, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 9 || Math.abs(z) < 9 || (id !== 0 && Math.hypot(x, z + 86) < 26)) { a += 0.8; x = Math.cos(a) * r; z = Math.sin(a) * r; } l.push({ x: x, z: z, r: 6.5 + rg() * 4 }); }
+  return (PONDS[id] = l);
+}
+function inPond(id, x, z) { var l = pondList(id); for (var i = 0; i < l.length; i++) if (Math.hypot(x - l[i].x, z - l[i].z) < l[i].r * 0.97) return true; return false; }
 var GRASS = [], grassU = { uT: { value: 0 }, uP: { value: new T.Vector3() }, uL: { value: 1 } }, grassM = null, grassG = null;
 function grassGeo() { // 풀포기 하나 = 잎 5장 (세모)
   if (grassG) return grassG; var rg = rngOf(99), p = [], k;
@@ -1600,7 +1612,7 @@ function scatter(parent, seed, n, r0, r1, c1, c2, flowers, skip) {
   return im;
 }
 (function () { // 초보자 마을 주변 풀밭
-  var g = new T.Group(); scatter(g, 4242, 5200, VILLAGE_R + 1.5, 126, 0x4fa84a, 0x2f7a3a, 420, function (x, z) { return Math.abs(x) < 3.4 || Math.abs(z) < 3.4; });
+  var g = new T.Group(); scatter(g, 4242, 5200, VILLAGE_R + 1.5, 126, 0x4fa84a, 0x2f7a3a, 420, function (x, z) { return Math.abs(x) < 3.4 || Math.abs(z) < 3.4 || inPond(0, x, z); });
   scene.add(g); r0Objs.push(g);
 })();
 // ── 분위기 입자: 지역마다 떠다니는 빛·눈·불씨
@@ -1623,7 +1635,8 @@ function heroExtras(g, c) {
     var cape = box(0.96, 1.5, 0.07, mat(j.trim)); cape.position.set(0, 1.35, -0.34); cape.rotation.x = 0.16; body.add(cape); u.cape = cape;
     [-1, 1].forEach(function (s) { var pad = box(0.52, 0.22, 0.56, mat(j.trim)); pad.position.set(s * 0.74, 2.08, 0); body.add(pad); });
   }
-  if (adv >= 2) {
+  if (adv >= 2 && isReaper(c)) { var sc0 = scytheMesh(1); sc0.position.set(0, -1.9, 0.2); if (u.armR) u.armR.add(sc0); soulRing(body, 1.3, 1.5, 4, 1); glow(body, 0x6a2ad0, 5.5, 1.4).material.opacity = 0.3; }
+  else if (adv >= 2) {
     var wc = { warrior: 0xfff6d8, mage: 0xb49bff, archer: 0xc8f4ff, assassin: 0x7a3ad0 }[c.job];
     [-1, 1].forEach(function (s) { for (var k = 0; k < 3; k++) { var w = new T.Mesh(new T.ConeGeometry(0.2, 1.5 - k * 0.3, 4), new T.MeshBasicMaterial({ color: wc, transparent: true, opacity: 0.9 })); w.position.set(s * (0.5 + k * 0.36), 2.1 - k * 0.12, -0.42); w.rotation.z = -s * (1.1 + k * 0.25); w.scale.z = 0.3; body.add(w); } });
     var halo = new T.Mesh(new T.TorusGeometry(0.42, 0.05, 6, 20), new T.MeshBasicMaterial({ color: 0xffe9a8 })); halo.rotation.x = Math.PI / 2; halo.position.y = 3.35; body.add(halo);
@@ -1850,9 +1863,40 @@ function mobDie(m, u, dt) { // 쓰러지는 동작을 보여 주고 사라짐. �
   if (c && u.curN !== 'die') aPlay(u, 'die', { once: 1, hold: 1, sp: c.duration / 0.8, fade: 0.05 });
   u.mx.update(dt); m.mesh.visible = true; m.mesh.scale.setScalar(m.d.size * Math.min(1, (win - el) / 0.28)); u.body.rotation.z = 0;
 }
+// ── 💀 사신 (암살자 3차 전직): 검은 두건·빛나는 눈·큰 낫·떠도는 영혼
+function isReaper(c) { return !!c && c.job === 'assassin' && (c.adv | 0) >= 2; }
+function scytheMesh(k) { // k: 크기 배율
+  var g = new T.Group(), dark = mat(0x241c33), edge = new T.MeshBasicMaterial({ color: 0xcdbcff });
+  var shaft = new T.Mesh(new T.CylinderGeometry(0.035 * k, 0.045 * k, 2.7 * k, 6), dark); shaft.position.y = 0.75 * k; shaft.castShadow = true; g.add(shaft);
+  var sh = new T.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.55, 0.42, 1.25, 0.05); sh.quadraticCurveTo(0.6, 0.2, 0.02, -0.3); sh.lineTo(0, 0);
+  var blade = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false }), edge); blade.scale.setScalar(k); blade.position.set(0, 2.02 * k, -0.02 * k); g.add(blade);
+  var back = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false }), dark); back.scale.set(k * 0.93, k * 0.8, k); back.position.set(0, 2.07 * k, -0.035 * k); g.add(back);
+  var knob = new T.Mesh(new T.SphereGeometry(0.075 * k, 8, 6), new T.MeshBasicMaterial({ color: 0x9a6aff })); knob.position.y = 2.08 * k; g.add(knob);
+  glow(g, 0x9a6aff, 1.5 * k, 2.1 * k).material.opacity = 0.45;
+  return g;
+}
+function soulRing(parent, r, y, n, k) { // 몸 둘레를 도는 영혼 불빛
+  var grp = new T.Group(); grp.position.y = y;
+  for (var i = 0; i < n; i++) { var a = i * 6.283 / n, sp = glow(grp, i % 2 ? 0xb49bff : 0x7fe0ff, 0.75 * k, 0); sp.position.set(Math.cos(a) * r, Math.sin(i * 2.1) * 0.25 * k, Math.sin(a) * r); sp.material.opacity = 0.7; }
+  var tick = new T.Mesh(new T.PlaneGeometry(0.01, 0.01), new T.MeshBasicMaterial({ visible: true, transparent: true, opacity: 0 })); tick.frustumCulled = false; tick.onBeforeRender = function () { grp.rotation.y = tNow * 1.4; }; grp.add(tick);
+  parent.add(grp); return grp;
+}
+var reapMats = {};
+function reapRobe(skin) { var k = skin ? 's' : 'n'; return reapMats[k] || (reapMats[k] = rimMat(new T.MeshLambertMaterial({ color: 0x17131f, skinning: !!skin, side: T.DoubleSide }))); }
+function reaperDress(u, inner, S) {
+  var k0 = 1 / S, hd = u.bone.head, dark = mat(0x16121f);
+  inner.traverse(function (o) { if (o.name === 'Knife' || o.name === 'Knife_Offhand') o.visible = false; else if (o.isMesh && /Body|Arm|Leg|Cape/.test(o.name)) o.material = reapRobe(o.isSkinnedMesh); }); // 단검 대신 낫, 옷은 검은 수의
+  if (hd) {
+    var hood = new T.Mesh(new T.SphereGeometry(0.64, 14, 10, 0.95, 4.38, 0, 2.1), dark); hood.material.side = T.DoubleSide; hood.position.set(0, 0.5, -0.03); hood.rotation.y = Math.PI / 2; hood.castShadow = true; hd.add(hood);
+    var tip = new T.Mesh(new T.ConeGeometry(0.3, 0.7, 7), dark); tip.position.set(0, 0.98, -0.34); tip.rotation.x = -0.75; hd.add(tip);
+  }
+  if (u.bone.hr) { var sc = scytheMesh(0.92); sc.rotation.set(0, Math.PI / 2, 0); u.bone.hr.add(sc); u.scythe = sc; } // 손 뼈의 위쪽(+Y)이 무기가 뻗는 방향
+  soulRing(inner, 1.25, 1.5, 4, 1);
+  glow(inner, 0x6a2ad0, 5.2, 1.3).material.opacity = 0.26; glow(inner, 0x05030a, 3.4, 0.3).material.blending = T.NormalBlending;
+}
 function glbHero(c) {
   var key = JMDL[c.job]; if (!MDL_OK || !key) return null; if (!MDL[key]) { mdlNeed(key); return null; }
-  var g = new T.Group(), inner = new T.Group(), u = mdlInst(key, c.tint), d = new T.Object3D(), S = MDL[key].s, j = JOBS[c.job];
+  var reap = isReaper(c), g = new T.Group(), inner = new T.Group(), u = mdlInst(key, reap ? 0x40365c : c.tint), d = new T.Object3D(), S = MDL[key].s, j = JOBS[c.job];
   g.add(inner); inner.add(u.model); u.legL = u.legR = u.armL = u.armR = d; u.body = new T.Object3D(); u.inner = inner;
   var hd = u.bone.head, skin = RACES[c.race] ? mat(RACES[c.race].skin) : null;
   // 종족 모습 (머리뼈에 붙여서 같이 움직임)
@@ -1867,7 +1911,8 @@ function glbHero(c) {
   var wg = c.wg | 0, adv = c.adv | 0;
   if (wg >= 2 && u.bone.hr) { var gw = glow(u.bone.hr, GRADES[wg].h, 1.7, 0.45); gw.material.opacity = 0.6; }
   if (adv >= 1 && j) glow(inner, j.trim, 4.2, 1.5).material.opacity = 0.22;
-  if (adv >= 2 && j) {
+  if (reap) reaperDress(u, inner, S);
+  else if (adv >= 2 && j) {
     var wc = { warrior: 0xfff6d8, mage: 0xb49bff, archer: 0xc8f4ff, assassin: 0x7a3ad0 }[c.job], at = u.bone.chest || inner, k0 = u.bone.chest ? 1 / S : 1, y0 = u.bone.chest ? 0.42 : 2.1;
     [-1, 1].forEach(function (s) { for (var k = 0; k < 3; k++) { var w = new T.Mesh(new T.ConeGeometry(0.2, 1.5 - k * 0.3, 4), new T.MeshBasicMaterial({ color: wc, transparent: true, opacity: 0.9 })); w.position.set(s * (0.45 + k * 0.34) * k0, y0 + (-k * 0.12) * k0, -0.42 * k0); w.rotation.z = -s * (1.1 + k * 0.25); w.scale.set(k0, k0, 0.3 * k0); at.add(w); } });
     var halo = new T.Mesh(new T.TorusGeometry(0.34, 0.04, 6, 20), new T.MeshBasicMaterial({ color: 0xffe9a8 })); halo.rotation.x = Math.PI / 2;
@@ -2047,6 +2092,7 @@ function perkHit(m, dmg) { // 내가 준 피해에 붙는 능력
   if ((l = pk('friend')) && partyBonus() > 1) mul += 0.06 * l;
   if ((l = pk('big')) && ++hitN % 5 === 0) { mul += 0.5 * l; floatText(m.x, 3.4 * m.d.size, m.z, '쾅!', 'crit'); }
   dmg *= mul; // 여러 카드의 보너스는 서로 더해짐 (곱해지지 않음)
+  if (isReaper(C) && !m.boss && m.hp > 0 && m.hp - dmg > 0 && m.hp - dmg < m.d.hp * 0.1) { dmg = m.hp; floatText(m.x, 3.6 * m.d.size, m.z, '💀 처형!', 'crit'); } // 사신: 거의 쓰러진 적은 바로 처형
   if ((l = pk('ice')) && Math.random() < 0.06 * l) { m.stun = Math.max(m.stun || 0, m.boss ? 0.5 : 1.5); floatText(m.x, 2.8 * m.d.size, m.z, '❄️', 'xp'); }
   if ((l = pk('psn'))) m.psn = { t: 3, d: P.st.atk * 0.2 * l };
   if ((l = pk('steal')) && !P.dead) P.hp = Math.min(P.st.maxHp, P.hp + Math.min(dmg * 0.01 * l, P.st.maxHp * 0.03));
@@ -2068,7 +2114,8 @@ function perkPhoenix() { // 쓰러지는 순간: 불사조
   var l = pk('phx'); if (!l || phxCd > 0) return false;
   phxCd = [0, 180, 120, 60][l]; P.hp = Math.round(P.st.maxHp * 0.5); P.inv = 2; banner('🦅 불사조! 다시 일어남'); burst(P.x, 1.5, P.z, 0xff9a3a, 60, 10, 1.2, 0.8, 5); ringFx(P.x, P.z, 0xff9a3a, 9); SFX.lvup(); return true;
 }
-function perkKill(m) { // 몬스터를 잡았을 때: 질주 · 폭발
+function perkKill(m) { // 몬스터를 잡았을 때: 질주 · 폭발 · (사신) 영혼
+  if (isReaper(C)) soulGain(m);
   if (pk('haste')) hasteT = 3;
   var l = pk('boom'); if (!l || boomD >= 3) return;
   boomD++; var was = perkBusy; perkBusy = true; ringFx(m.x, m.z, 0xff7a2a, 9); burst(m.x, 1, m.z, 0xff7a2a, 18, 7, 0.6, 0.6, 2);
@@ -2081,7 +2128,20 @@ function perkSkill() { // 스킬을 썼을 때: 폭풍
   for (var i = 0; i < l; i++) { var o = near[Math.floor(Math.random() * near.length)]; if (o.dead) continue; bolt(o.x, o.z - 0.01, o.x, o.z, 0xfff27a); burst(o.x, 1.2, o.z, 0xfff27a, 10, 6, 0.4, 0.5, 2); hurtMob(o, P.st.atk * (P.buff ? P.buff.atk : 1)); }
   perkBusy = was;
 }
+var souls = 0, soulT = 0, reapBoost = 1, SOUL_MAX = 10, soulEl = null, reapTip = false;
+function soulHud() {
+  if (!soulEl) { soulEl = document.createElement('div'); soulEl.className = 'hud'; soulEl.id = 'soul'; soulEl.style.cssText = 'left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));font-size:17px;color:#d9c8ff;background:rgba(20,10,40,.6);border:1px solid #6a4ad0;border-radius:14px;padding:3px 12px;white-space:nowrap;pointer-events:none'; document.body.appendChild(soulEl); }
+  var on = playing && isReaper(C); soulEl.style.display = on ? 'block' : 'none'; if (!on) return;
+  soulEl.textContent = '💀 영혼 ' + souls + '/' + SOUL_MAX + (souls >= SOUL_MAX ? ' · 사신의 낫 2배 준비!' : souls ? ' · 공격력 +' + souls * 2 + '%' : ''); soulEl.style.borderColor = souls >= SOUL_MAX ? '#f3cf6b' : '#6a4ad0';
+}
+function soulGain(m) { souls = Math.min(SOUL_MAX, souls + (m.boss ? SOUL_MAX : m.elite ? 3 : 1)); soulT = 20; burst(m.x, 1.2, m.z, 0xb49bff, 10, 3, 0.8, 0.6, 4); if (souls === SOUL_MAX) beep(520, 0.3, 'sine', 0.07, 1040); soulHud(); }
+function soulStep(dt) {
+  if (!isReaper(C)) { if (souls || (soulEl && soulEl.style.display !== 'none')) { souls = 0; soulHud(); } return; }
+  if (!reapTip) { reapTip = true; soulHud(); msg('💀 사신\n낫으로 넓게 벰 · 거의 쓰러진 적은 처형\n영혼 10개를 모으면 「사신의 낫」이 2배', 5); }
+  if (souls > 0) { soulT -= dt; if (soulT <= 0) { souls--; soulT = 4; soulHud(); } } // 20초 동안 아무것도 못 잡으면 영혼이 하나씩 흩어짐
+}
 function perkStep2(dt) {
+  soulStep(dt);
   var l, i, m, was;
   if (hasteT > 0) hasteT -= dt; if (shT > 0) shT -= dt; if (phxCd > 0) phxCd -= dt;
   if (P.dead) return;
@@ -2113,6 +2173,7 @@ guide.rotation.order = 'YXZ'; guide.visible = false; scene.add(guide); glow(guid
 function guideFind() {
   if (!C || P.dead) return null;
   if (EGG.carry) return { x: 0, z: 0, t: REG === 0 ? '마을 안으로!' : '차원문으로!' };
+  if (WB.m && !WB.m.dead && WB.go && REG === 0) return { x: WB.m.x, z: WB.m.z, t: '🐲 침공한 용' };
   if (REG === CAMP) return campGuide();
   var q = QUESTS[C.q]; if (!q) return null;
   var reg = q.reg != null ? q.reg : 0, i, m, best = null, bd = 1e9, d;
@@ -2284,6 +2345,8 @@ function envMat(tint) {
   var m = ENV.mat.clone(); if (tint != null) { var c = new T.Color(tint), mx = Math.max(c.r, c.g, c.b, 0.01); c.multiplyScalar(1 / mx); m.color.set(0xffffff).lerp(c, 0.55); }
   return (envMats[k] = m);
 }
+var treeMats = {};
+function treeMat(tint) { var k = tint == null ? 'n' : tint; if (treeMats[k]) return treeMats[k]; var m = envMat(tint).clone(); m.onBeforeCompile = swayShader; return (treeMats[k] = m); }
 function envMesh(name, s, tint) { var m = new T.Mesh(ENV.geo[name], envMat(tint)); m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; return m; }
 function envLoad() {
   if (!MDL_OK) return;
@@ -2307,7 +2370,7 @@ function envApply() { // 기다리던 나무·바위·집을 모델로 바꿈 (�
     (groups[key] = groups[key] || { name: name, p: q.p, tint: q.t === 'tree' ? q.tint : null, items: [] }).items.push(q); q.o.visible = false; q.o.userData.gone = 1; q.h = h;
   });
   Object.keys(groups).forEach(function (k) {
-    var G = groups[k], im = new T.InstancedMesh(ENV.geo[G.name], envMat(G.tint), G.items.length);
+    var G = groups[k], im = new T.InstancedMesh(ENV.geo[G.name], G.name.indexOf('tree') === 0 ? treeMat(G.tint) : envMat(G.tint), G.items.length);
     G.items.forEach(function (q, i) { var s = q.t === 'tree' ? q.s * 5.6 : q.s * (G.name === 'rock5' ? 4 : 6.5); d.position.set(q.x, q.t === 'tree' ? 0.5 * q.s : 0, q.z); d.rotation.set(0, q.h * 6.283, 0); d.scale.set(s, s * (0.9 + q.h * 0.25), s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.needsUpdate = true;
     if (G.p) G.p.add(im); else { scene.add(im); r0Objs.push(im); im.visible = REG === 0; }
@@ -2524,6 +2587,65 @@ function aoBlobs(parent, list) { // 나무·바위·집 밑에 부드러운 그�
 (function () { var g = new T.Group(); groundDetail(g, 229); aoBlobs(g, solids0); scene.add(g); r0Objs.push(g); g.visible = REG === 0; })();
 function v11Step(dt) { grassU.uT.value = tNow; grassU.uP.value.set(P.x, 0, P.z); grassU.uL.value = 0.3 + 0.7 * Math.min(1, hemi.intensity / 0.62); }
 
+
+// ───────── v1.2: 연못 물결 · 나무 흔들림 · 🐲 월드 보스 침공 ─────────
+var pondMats = {};
+function pondMat(id) {
+  if (pondMats[id]) return pondMats[id];
+  var R = REGIONS[id], deep = new T.Color(id === 0 ? 0x1f5fa8 : R.fog).lerp(new T.Color(0x1a4fb0), id === 0 ? 0 : 0.35), lite = new T.Color(id === 0 ? 0x7fe0ff : R.leaf).lerp(new T.Color(0xbff0ff), 0.45);
+  if (id === 5 || id === 9) { deep.set(0xa02a10); lite.set(0xffb04a); } // 마왕의 성·균열의 대지는 용암 웅덩이
+  var un = T.UniformsUtils.merge([T.UniformsLib.fog]); un.uT = grassU.uT; un.uL = grassU.uL; un.cA = { value: deep }; un.cB = { value: lite };
+  return (pondMats[id] = new T.ShaderMaterial({ uniforms: un, fog: true, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: 'uniform float uT; uniform float uL; uniform vec3 cA; uniform vec3 cB; varying vec2 vUv;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec2 q = vUv - 0.5; float ang = atan(q.y, q.x); float d = length(q) * 2.0; float edge = 1.0 + 0.045 * sin(ang * 5.0 + 1.3) + 0.03 * sin(ang * 9.0); float dn = d / edge; if (dn > 1.0) discard; float w = sin(dn * 26.0 - uT * 1.6 + sin(ang * 3.0) * 1.5) * 0.5 + 0.5; float w2 = sin(q.x * 38.0 + uT * 1.1) * sin(q.y * 31.0 - uT * 0.9); vec3 c = mix(cA, cB, smoothstep(0.25, 1.0, dn) * 0.75 + w * 0.12); c += vec3(0.9) * pow(max(w2, 0.0), 6.0) * 0.35; float foam = smoothstep(0.86, 0.97, dn) * (0.55 + 0.45 * sin(ang * 14.0 + uT * 2.0)); c = mix(c, vec3(0.92, 0.97, 1.0), foam * 0.6); gl_FragColor = vec4(c * uL, 0.9 * smoothstep(1.0, 0.93, dn));\n#include <encodings_fragment>\n#include <fog_fragment>\n}' }));
+}
+function pondBuild(parent, id) {
+  pondList(id).forEach(function (o) {
+    var bank = new T.Mesh(new T.CircleGeometry(o.r * 1.22, 36), new T.MeshBasicMaterial({ color: 0x0a0c12, transparent: true, opacity: 0.3, depthWrite: false, alphaMap: aoTex, fog: false })); bank.rotation.x = -Math.PI / 2; bank.position.set(o.x, 0.05, o.z); bank.renderOrder = -1; parent.add(bank);
+    var w = new T.Mesh(new T.CircleGeometry(o.r * 1.08, 40), pondMat(id)); w.rotation.x = -Math.PI / 2; w.position.set(o.x, 0.075, o.z); parent.add(w);
+  });
+}
+(function () { var g = new T.Group(); pondBuild(g, 0); scene.add(g); r0Objs.push(g); g.visible = REG === 0; })();
+var splashT = 0;
+function pondStep(dt) { // 물 위를 걸으면 물방울이 튐
+  splashT -= dt; if (splashT > 0 || P.dead || !playing) return;
+  if (inPond(REG, P.x, P.z) && Math.abs(P.x - pondStep.x) + Math.abs(P.z - pondStep.z) > 0.25) { splashT = 0.16; burst(P.x, 0.2, P.z, 0xcfefff, 5, 2.4, 0.4, 0.35, 3); ringFx(P.x, P.z, 0xcfefff, 2.2); }
+  pondStep.x = P.x; pondStep.z = P.z;
+}
+// 나무가 바람에 흔들림 (모델 나무만)
+function swayShader(sh) { sh.uniforms.uT = grassU.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23; float k = max(0.0, transformed.y - 0.12); transformed.x += sin(uT * 1.3 + ph) * 0.045 * k; transformed.z += cos(uT * 1.05 + ph * 1.3) * 0.03 * k; }\n#endif'); }
+
+// 🐲 월드 보스 침공: 5분마다(모든 폰이 같은 시각) 초보자 마을 밖에 큰 용이 내려옴. 한 번이라도 때린 사람은 모두 보상
+var WB = { m: null, slot: -1, hit: false, go: false, every: 300000, stay: 150 };
+function wbAdd() {
+  var d = mobDef('wolf', '침공한 용', 5, 0xb02a3a, true, false, 'dragon');
+  noElite = true; var m = addMob('wolf', d, 0, 60, Math.random, true); noElite = false;
+  m.wb = true; m.state = 'dead'; m.dead = m.deadMax = 1e7; m.mesh.visible = false; WB.m = m; WB.go = false; if (WB.beam) WB.beam.visible = false;
+}
+function wbAppear(slot, left) {
+  var m = WB.m, lv = Math.max(5, C.lv), rg = rngOf(slot % 100000 + 31), a = rg() * 6.283, r = 60 + rg() * 12;
+  var d = mobDef('wolf', '침공한 용', lv, 0xb02a3a, true, false, 'dragon'); d.hp = Math.round(d.hp * 0.55); d.size *= 1.25; d.name = '🐲 침공한 용';
+  m.d = d; m.hp = d.hp; m.dead = 0; m.rage = false; m.stun = 0; m.seen = true; m.slamT = 4; m.chargeT = 9; m.life = left; m.psn = null;
+  m.x = m.hx = m.tx = Math.cos(a) * r; m.z = m.hz = m.tz = Math.sin(a) * r; m.state = 'idle'; mobDress(m); m.mesh.visible = true; m.mesh.scale.setScalar(d.size); m.bar.userData.draw();
+  if (!WB.beam) { WB.beam = new T.Mesh(new T.CylinderGeometry(1.2, 2.2, 70, 12, 1, true), new T.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, fog: false })); scene.add(WB.beam); }
+  WB.beam.visible = true; WB.beam.position.set(m.x, 35, m.z); WB.hit = false; WB.go = true;
+  banner('🐲 월드 보스 침공!'); msg('마을 밖에 큰 용이 내려왔음! (붉은 빛기둥)\n한 번이라도 때리면 잡혔을 때 모두 알을 받음 · ' + Math.round(left) + '초', 5); shake = 0.5; beep(90, 0.7, 'sawtooth', 0.1, 45); burst(m.x, 3, m.z, 0xff5a3a, 60, 12, 1.4, 0.9, 6);
+}
+function wbGone(text) { var m = WB.m; WB.go = false; if (WB.beam) WB.beam.visible = false; if (!m.dead) { m.dead = m.deadMax = 1e7; m.state = 'dead'; m.mesh.visible = false; burst(m.x, 3, m.z, 0xff5a3a, 30, 8, 1, 0.8, 4); } if (m.charge) { scene.remove(m.charge.mesh); m.charge = null; } if (text) msg(text, 3); }
+function wbDead(m) { // 누가 잡았든, 한 번이라도 때렸으면 보상
+  m.dead = m.deadMax = 1e7; WB.go = false; if (WB.beam) WB.beam.visible = false;
+  if (!WB.hit || !C) { msg('🐲 침공한 용이 쓰러졌음', 3); return; }
+  WB.hit = false; C.st.wb = (C.st.wb | 0) + 1; var g = 150 * C.lv; C.gold += g; banner('🐲 월드 보스 처치!'); setTimeout(function () { if (C && playing) { eggHatch(); msg('🐲 침공을 막았음! +' + g.toLocaleString() + '🪙 · 🥚 용의 알이 깨어남', 5); } }, 1200);
+}
+function wbStep(dt) {
+  var m = WB.m; if (!m || !C || !playing) return;
+  if (REG !== 0) { if (WB.go) wbGone(''); return; }
+  var now = Date.now(), slot = Math.floor(now / WB.every), el = (now % WB.every) / 1000;
+  if (!WB.go && m.dead && slot !== WB.slot && el < WB.stay - 30 && C.lv >= 3 && !EGG.carry && !ctOn()) { WB.slot = slot; wbAppear(slot, WB.stay - el); }
+  if (WB.go && !m.dead) { m.life -= dt; WB.beam.rotation.y += dt; WB.beam.position.set(m.x, 35, m.z); if (m.life <= 0) wbGone('🐲 침공한 용이 날아가 버렸음…'); }
+}
+function v12Step(dt) { pondStep(dt); wbStep(dt); }
+
 // ───────── 시작 ─────────
 C = load();
 $('ver').textContent = VER;
@@ -2533,5 +2655,5 @@ keeperDress();
 ['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); envLoad(); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠
 spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
-window.__lof = { hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+window.__lof = { WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
 })();

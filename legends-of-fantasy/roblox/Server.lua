@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v1.1"
+local VERSION = "v1.2"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -219,7 +219,7 @@ function X.skillsOf(c)
 end
 -- 저장된 값에서 새 칸(능력 카드·펫·기록)을 안전하게 읽음
 function X.loadExtra(c, value)
-	c.pk, c.ps, c.pets, c.st, c.pc, c.pet = {}, {}, {}, { k = 0, eg = 0, cr = 0 }, nil, nil
+	c.pk, c.ps, c.pets, c.st, c.pc, c.pet = {}, {}, {}, { k = 0, eg = 0, cr = 0, wb = 0 }, nil, nil
 	if type(value) ~= "table" then
 		return
 	end
@@ -243,7 +243,7 @@ function X.loadExtra(c, value)
 		c.pet = value.pet
 	end
 	if type(value.st) == "table" then
-		for _, k in ipairs({ "k", "eg", "cr" }) do
+		for _, k in ipairs({ "k", "eg", "cr", "wb" }) do
 			c.st[k] = math.max(0, math.floor(tonumber(value.st[k]) or 0))
 		end
 	end
@@ -728,6 +728,10 @@ local function spawnMob(rec)
 			dropRoll(killer, rec, root.Position)
 		end
 		Debris:AddItem(model, 0.6)
+		if rec.wb then
+			X.wbDead(rec) -- 월드 보스는 다시 나오지 않고, 때린 사람 모두에게 보상
+			return
+		end
 		task.delay(8, function()
 			spawnMob(rec)
 		end)
@@ -1225,6 +1229,9 @@ local function hurtMob(player, rec, dmg, crit, quiet)
 		dmg = 1
 	end
 	rec.lastHit = player
+	if rec.hitters then
+		rec.hitters[player] = true
+	end
 	if rec.state ~= "home" then
 		rec.state = "chase"
 		rec.target = player
@@ -2259,6 +2266,7 @@ function X.loop()
 		if acc >= 1 then
 			acc = 0
 			X.raceStep()
+			X.wbStep()
 			local now = os.clock()
 			for _, rec in ipairs(mobs) do -- ☠️ 독
 				local ps = rec.psn
@@ -2323,6 +2331,108 @@ function X.loop()
 					end
 				end
 			end
+		end
+	end
+end
+
+---------------------------------------------------------------- 🐲 월드 보스 침공 (5분마다, 같은 서버의 모두가 함께)
+X.WBS = { every = 300, stay = 150, rec = nil, slot = math.floor(os.time() / 300) }
+function X.wbRemove(rec)
+	local k = table.find(mobs, rec)
+	if k then
+		table.remove(mobs, k)
+	end
+	if X.WBS.rec == rec then
+		X.WBS.rec = nil
+	end
+end
+function X.wbSpawn()
+	local n, sum = 0, 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		local info = pdata[player]
+		if info and info.c then
+			n = n + 1
+			sum = sum + info.c.lv
+		end
+	end
+	if n == 0 or sum / n < 3 or X.race then
+		return false
+	end
+	local lv = math.max(5, math.floor(sum / n + 0.5))
+	local d = table.clone(MOBS.wolf)
+	d.name = "🐲 침공한 용"
+	d.lv = lv
+	d.hp = math.floor((30 + 13 * lv) * 40 * 0.55)
+	d.atk = math.floor((4 + 1.9 * lv) * 1.5 + 0.5)
+	d.exp = math.floor(expNeed(lv) / (10 + lv * 0.03)) * 35
+	d.gold = (4 + 3 * lv) * 35
+	d.reach = MOBS.wolf.reach * 2.4
+	d.aggro = 70
+	local a = math.random() * math.pi * 2
+	local rec = { kind = "wolf", d = d, elite = true, wb = true, hitters = {}, home = Vector3.new(math.cos(a) * 130, 0, math.sin(a) * 130), endT = os.clock() + X.WBS.stay }
+	table.insert(mobs, rec)
+	spawnMob(rec)
+	pcall(function()
+		rec.model:ScaleTo(3.2)
+		rec.hum.HipHeight = rec.hum.HipHeight * 2.2
+	end)
+	for _, ch in ipairs(rec.model:GetDescendants()) do
+		if ch:IsA("BasePart") and ch.Name ~= "HumanoidRootPart" then
+			ch.Color = Color3.fromRGB(176, 42, 58)
+		end
+	end
+	X.WBS.rec = rec
+	for _, player in ipairs(Players:GetPlayers()) do
+		if pdata[player] and pdata[player].c then
+			evFx:FireClient(player, "banner", { text = "🐲 월드 보스 침공!", big = true })
+			evFx:FireClient(player, "say", { text = "마을 밖에 큰 용이 내려왔음! (노란 화살표를 따라가기)\n한 번이라도 때리면 잡혔을 때 모두 알을 받음 · " .. X.WBS.stay .. "초", t = 5 })
+		end
+	end
+	return true
+end
+function X.wbDead(rec)
+	X.wbRemove(rec)
+	for player in pairs(rec.hitters) do
+		local info = player.Parent and pdata[player]
+		if info and info.c then
+			local g = 150 * info.c.lv
+			info.c.gold = info.c.gold + g
+			info.c.st.wb = (info.c.st.wb or 0) + 1
+			info.dirty = true
+			evFx:FireClient(player, "banner", { text = "🐲 월드 보스 처치!", big = true })
+			task.delay(1.2, function()
+				if pdata[player] == info and info.c then
+					X.hatch(player)
+				end
+			end)
+		end
+	end
+end
+function X.wbStep()
+	local W = X.WBS
+	local rec = W.rec
+	if rec then
+		if rec.state == "dead" then
+			X.wbRemove(rec)
+		elseif os.clock() >= rec.endT then -- 시간이 다 되면 날아가 버림
+			rec.state = "dead"
+			if rec.model then
+				mobByModel[rec.model] = nil
+				rec.model:Destroy()
+			end
+			X.wbRemove(rec)
+			for _, player in ipairs(Players:GetPlayers()) do
+				if pdata[player] and pdata[player].c then
+					evFx:FireClient(player, "say", { text = "🐲 침공한 용이 날아가 버렸음…" })
+				end
+			end
+		end
+		return
+	end
+	local slot = math.floor(os.time() / W.every)
+	if slot ~= W.slot then
+		if X.wbSpawn() then
+			W.slot = slot
 		end
 	end
 end

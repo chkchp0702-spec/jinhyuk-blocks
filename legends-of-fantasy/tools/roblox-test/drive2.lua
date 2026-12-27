@@ -167,6 +167,27 @@ do
 	print("V1.1 CARDS OK")
 end
 
+-- 4.7) v1.2 월드 보스 침공
+do
+	h1.CFrame = CFrame.new(0, 3, 10); i1.c.lv = 30; task.spawn(applyCharacter, P1); STEP(0.05, 0.6)
+	if X.WBS.rec then print("(world boss had already come by itself)"); X.WBS.rec.endT = os.clock(); STEP(0.05, 2) end; X.WBS.slot = math.floor(os.time() / 300); assert(X.WBS.rec == nil, "world boss still here")
+	local n0 = #mobs
+	assert(X.wbSpawn(), "wb spawn"); local rec = X.WBS.rec; STEP(0.05, 0.5)
+	print("world boss lv", rec.d.lv, "hp", rec.d.hp, "atk", rec.d.atk, "mobs", n0, "->", #mobs)
+	assert(#mobs == n0 + 1 and rec.hum.Health == rec.d.hp and rec.model:GetAttribute("Lv") == rec.d.lv)
+	-- P1만 때리고 P2가 마무리 → 둘 다 보상, 안 때린 사람은 없음
+	local e1, e2 = i1.c.st.eg, i2.c.st.eg
+	hurtMob(P1, rec, 10, false); hurtMob(P2, rec, rec.d.hp * 2, false); STEP(0.05, 2.5)
+	print("after kill: eggs p1 +" .. (i1.c.st.eg - e1), "p2 +" .. (i2.c.st.eg - e2), "mobs", #mobs, "wb count", i1.c.st.wb)
+	assert(i1.c.st.eg == e1 + 1 and i2.c.st.eg == e2 + 1 and #mobs == n0 and X.WBS.rec == nil and i1.c.st.wb == 1)
+	STEP(0.05, 10); assert(#mobs == n0, "world boss respawned")
+	-- 시간이 다 되면 사라짐
+	assert(X.wbSpawn()); rec = X.WBS.rec; rec.endT = os.clock() + 1; STEP(0.05, 3); assert(X.WBS.rec == nil and #mobs == n0, "wb timeout")
+	-- 5분마다 저절로
+	X.WBS.slot = -1; STEP(0.05, 1.5); assert(X.WBS.rec ~= nil, "wb auto"); X.WBS.rec.endT = os.clock(); STEP(0.05, 2); assert(X.WBS.rec == nil)
+	print("WORLD BOSS OK")
+end
+
 -- 5) 사냥 대결 (둘이서)
 X.evPlay.OnServerEvent:Fire(P2, "race"); STEP(0.05, 0.2); assert(X.race, "race not started")
 X.evPlay.OnServerEvent:Fire(P1, "race")
