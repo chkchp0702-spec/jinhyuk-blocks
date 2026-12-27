@@ -143,7 +143,7 @@ cdCover.BorderSizePixel = 0
 cdCover.Active = false
 cdCover.Parent = atkBtn
 corner(cdCover, 48)
-local atkHint = label(hud, "공격: 마우스 왼쪽·F · 물약: Q · 가방: B", UDim2.new(0, 220, 0, 20), UDim2.new(1, -352, 1, -58), DIM, 14)
+local atkHint = label(hud, "공격: 마우스 왼쪽·F · 스킬: 1~5 · 물약: Q · 가방: B", UDim2.new(0, 300, 0, 20), UDim2.new(1, -392, 1, -58), DIM, 14)
 
 -- 물약 버튼 (공격 버튼 왼쪽) · 가방 버튼 (메뉴 버튼 왼쪽)
 local potBtn = button(hud, "🧪", UDim2.new(0, 64, 0, 64), UDim2.new(1, -366, 1, -130), Color3.fromRGB(178, 58, 58), PALE, 28)
@@ -168,7 +168,7 @@ local bagTitle = label(bag, "", UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 6), G
 local bagGold = label(bag, "", UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 0, 40), DIM, 15)
 local tabBuy = button(bag, "사기", UDim2.new(0, 90, 0, 32), UDim2.new(0.5, -200, 0, 64), INK, PALE, 17)
 local tabSell = button(bag, "팔기", UDim2.new(0, 90, 0, 32), UDim2.new(0.5, -100, 0, 64), INK, PALE, 17)
-local tabBag = button(bag, "내 장비·가방", UDim2.new(0, 190, 0, 32), UDim2.new(0.5, 0, 0, 64), INK, PALE, 17)
+local tabBag = button(bag, "내 장비·가방", UDim2.new(0, 120, 0, 32), UDim2.new(0.5, 0, 0, 64), INK, PALE, 16)
 local list = Instance.new("ScrollingFrame")
 list.Size = UDim2.new(1, -24, 1, -160)
 list.Position = UDim2.new(0, 12, 0, 104)
@@ -257,15 +257,15 @@ end)
 
 -- 메뉴
 local menu = Instance.new("Frame")
-menu.Size = UDim2.new(0, 420, 0, 330)
-menu.Position = UDim2.new(0.5, -210, 0.5, -165)
+menu.Size = UDim2.new(0, 420, 0, 420)
+menu.Position = UDim2.new(0.5, -210, 0.5, -210)
 menu.BackgroundColor3 = PANEL
 menu.Visible = false
 menu.Active = true
 menu.Parent = gui
 corner(menu, 18)
 label(menu, "메뉴", UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 8), GOLD, 30)
-local menuText = label(menu, "", UDim2.new(1, -30, 0, 130), UDim2.new(0, 15, 0, 52), PALE, 18)
+local menuText = label(menu, "", UDim2.new(1, -30, 0, 220), UDim2.new(0, 15, 0, 52), PALE, 17)
 local closeBtn = button(menu, "계속하기", UDim2.new(0, 390, 0, 44), UDim2.new(0.5, -195, 1, -112), GOLD, INK, 22)
 local jobBtn = button(menu, "직업 바꾸기", UDim2.new(0, 190, 0, 44), UDim2.new(0.5, -195, 1, -58), INK, PALE, 18)
 local resetBtn = button(menu, "캐릭터 새로 만들기", UDim2.new(0, 190, 0, 44), UDim2.new(0.5, 5, 1, -58), INK, PALE, 17)
@@ -289,7 +289,11 @@ local function showMsg(text, seconds)
 	end)
 end
 
+local U -- v1.0 화면 (아래에서 만듦)
 local function refresh()
+	if U then
+		U.refresh()
+	end
 	if not state or state.none then
 		hud.Visible = false
 		menu.Visible = false
@@ -317,6 +321,9 @@ local function refresh()
 		.. "\n❤️ 체력 " .. state.maxHp .. "  ⚔️ 공격력 " .. string.format("%.1f", state.atk)
 		.. "\n🛡️ 방어력 " .. string.format("%.1f", state.def) .. "  👟 속도 " .. string.format("%.1f", state.spd)
 		.. "\n🪙 골드 " .. state.gold
+		.. "\n🃏 능력 " .. #(state.perks or {}) .. "가지 · 🐾 펫 " .. #(state.pets or {}) .. "마리 · 🥚 알 " .. (state.eggs or 0) .. "개"
+		.. "\n⚔️ 잡은 몬스터 " .. (state.kills or 0) .. " · 🏁 대결 최고 " .. (state.best or 0) .. "점"
+		.. (state.nextSkill and state.nextSkill ~= "" and ("\n" .. state.nextSkill) or "")
 		.. "\n" .. (state.canSave and "저장: 켜짐 (자동 저장)" or "저장: 꺼짐 — 스튜디오 테스트이거나 저장소 연결 실패")
 		.. "\n버전 " .. tostring(state.version)
 end
@@ -366,6 +373,12 @@ local function renderBag()
 	tabSell.TextColor3 = bagMode == "sell" and INK or PALE
 	tabBag.BackgroundColor3 = bagMode == "bag" and GOLD or INK
 	tabBag.TextColor3 = bagMode == "bag" and INK or PALE
+	U.tabPet.BackgroundColor3 = bagMode == "pet" and GOLD or INK
+	U.tabPet.TextColor3 = bagMode == "pet" and INK or PALE
+	if bagMode == "pet" then
+		U.petRows()
+		return
+	end
 	if bagMode == "buy" then
 		local why = state.pot >= state.potMax and "가득 참" or state.gold < state.potPrice and "골드 부족" or nil
 		addRow("🧪 체력 물약", Color3.fromRGB(255, 138, 138), "체력을 절반 채움 · 최대 " .. state.potMax .. "개", why or ("사기 " .. state.potPrice .. "🪙"), why == nil, function()
@@ -402,6 +415,318 @@ local function renderBag()
 			addRow("[" .. it.gradeName .. "] " .. it.name, GRADE_COLORS[it.t + 1], it.slotName .. " · " .. it.desc, it.why ~= "" and it.why or "입기", it.why == "", function()
 				evBag:FireServer("on", k)
 			end)
+		end
+	end
+end
+
+---------------------------------------------------------------- v1.0: 스킬·필살기 · 능력 카드 · 펫 · 사냥 대결 · 길잡이
+-- 새 화면은 표 U 하나에 모음 (스크립트 하나에 지역 변수는 200개까지만 쓸 수 있어서)
+U = { skillBtns = {}, skillAt = {}, carry = false, raceOn = false, tips = {} }
+U.evSkill = remotes:WaitForChild("Skill")
+U.evPerk = remotes:WaitForChild("Perk")
+U.evPlay = remotes:WaitForChild("Play")
+
+-- 스킬 단추 5칸 (공격 단추 왼쪽 위에 한 줄). 숫자 1~5 키로도 씀
+function U.flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+U.SKILL_POS = { { -520, -238 }, { -450, -238 }, { -380, -238 }, { -310, -238 }, { -240, -238 } } -- 점프 단추(폰·태블릿)와 겹치지 않는 자리
+for i = 1, 5 do
+	local b = button(hud, "", UDim2.new(0, 62, 0, 62), UDim2.new(1, U.SKILL_POS[i][1], 1, U.SKILL_POS[i][2]), PANEL, PALE, 28)
+	corner(b, 31)
+	b.Visible = false
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(58, 69, 144)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = b
+	local cover = Instance.new("Frame")
+	cover.Size = UDim2.new(1, 0, 0, 0)
+	cover.BackgroundColor3 = Color3.new(0, 0, 0)
+	cover.BackgroundTransparency = 0.45
+	cover.BorderSizePixel = 0
+	cover.Active = false
+	cover.Parent = b
+	corner(cover, 31)
+	local key = label(b, tostring(i), UDim2.new(0, 18, 0, 16), UDim2.new(0, -4, 0, -4), DIM, 13)
+	key.Visible = not UserInputService.TouchEnabled
+	U.skillBtns[i] = { b = b, cover = cover, stroke = stroke }
+	b.Activated:Connect(function()
+		U.useSkill(i)
+	end)
+end
+
+function U.useSkill(i)
+	if not state or state.none or menu.Visible or jobFrame.Visible or bag.Visible or U.perkFrame.Visible then
+		return
+	end
+	local s = state.skills and state.skills[i]
+	if not s then
+		return
+	end
+	local at = U.skillAt[s.n]
+	if at and os.clock() - at < s.cd then
+		return
+	end
+	U.evSkill:FireServer(i)
+end
+
+function U.skillRefresh()
+	local list = state and state.skills or {}
+	for i = 1, 5 do
+		local o = U.skillBtns[i]
+		local s = list[i]
+		o.b.Visible = s ~= nil
+		if s then
+			o.b.Text = s.i
+			o.b.BackgroundColor3 = s.ult and Color3.fromRGB(120, 84, 20) or PANEL
+			o.stroke.Color = s.ult and GOLD or Color3.fromRGB(58, 69, 144)
+			local at = U.skillAt[s.n]
+			local left = at and (s.cd - (os.clock() - at)) or 0
+			if left > 0.05 then
+				o.cover.Size = UDim2.new(1, 0, left / s.cd, 0)
+				TweenService:Create(o.cover, TweenInfo.new(left, Enum.EasingStyle.Linear), { Size = UDim2.new(1, 0, 0, 0) }):Play()
+			else
+				o.cover.Size = UDim2.new(1, 0, 0, 0)
+			end
+		end
+	end
+end
+
+-- 큰 알림 글씨 (필살기 · 알 · 대결)
+U.banner = label(gui, "", UDim2.new(0.9, 0, 0, 64), UDim2.new(0.05, 0, 0.11, 0), GOLD, 44)
+U.banner.TextTransparency = 1
+U.banner.TextStrokeTransparency = 1
+U.banner.TextScaled = true
+function U.showBanner(text, big)
+	U.banner.Text = text
+	U.banner.TextColor3 = big and Color3.fromRGB(255, 236, 150) or GOLD
+	U.banner.TextTransparency = 0
+	U.banner.TextStrokeTransparency = 0.2
+	task.delay(big and 2.6 or 1.8, function()
+		if U.banner.Text == text then
+			TweenService:Create(U.banner, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+
+-- 🃏 능력 카드: 단추를 누르면 3장이 나오고 1장을 고름
+U.perkBtn = button(hud, "🃏", UDim2.new(0, 130, 0, 36), UDim2.new(0, 12, 0, 172), GOLD, INK, 18)
+U.perkBtn.Visible = false
+U.perkFrame = chooser("능력 카드 고르기", "셋 중 하나를 고르면 바로 강해짐")
+U.perkCards = {}
+for i = 1, 3 do
+	local b = button(U.perkFrame, "", UDim2.new(0.28, 0, 0.5, 0), UDim2.new(0.05 + (i - 1) * 0.31, 0, 0.34, 0), PANEL, PALE, 20)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = GOLD
+	stroke.Thickness = 2
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = b
+	local o = { b = b }
+	o.icon = label(b, "", UDim2.new(1, 0, 0.32, 0), UDim2.new(0, 0, 0.05, 0), PALE, 40)
+	o.icon.TextScaled = true
+	o.name = label(b, "", UDim2.new(1, 0, 0.15, 0), UDim2.new(0, 0, 0.4, 0), GOLD, 24)
+	o.name.TextScaled = true
+	o.desc = label(b, "", UDim2.new(0.9, 0, 0.26, 0), UDim2.new(0.05, 0, 0.57, 0), PALE, 17)
+	o.lv = label(b, "", UDim2.new(1, 0, 0.1, 0), UDim2.new(0, 0, 0.86, 0), DIM, 15)
+	U.perkCards[i] = o
+	b.Activated:Connect(function()
+		if o.id then
+			U.perkFrame.Visible = false
+			U.evPerk:FireServer(o.id)
+		end
+	end)
+end
+U.perkLater = button(U.perkFrame, "나중에 고르기", UDim2.new(0, 220, 0, 40), UDim2.new(0.5, -110, 0.88, 0), PANEL, PALE, 18)
+U.perkLater.Activated:Connect(function()
+	U.perkFrame.Visible = false
+end)
+U.perkBtn.Activated:Connect(function()
+	if state and state.pc then
+		U.perkFill()
+		U.perkFrame.Visible = true
+	end
+end)
+function U.perkFill()
+	local pc = state and state.pc or {}
+	for i = 1, 3 do
+		local o = U.perkCards[i]
+		local c = pc[i]
+		o.b.Visible = c ~= nil
+		o.id = c and c.id or nil
+		if c then
+			o.icon.Text = c.i
+			o.name.Text = c.n
+			o.desc.Text = c.d
+			o.lv.Text = c.lv == 0 and "새 능력" or ("Lv." .. c.lv .. " → Lv." .. (c.lv + 1) .. " (최대 " .. c.max .. ")")
+		end
+	end
+end
+function U.perkRefresh()
+	local has = state and not state.none and state.pc ~= nil
+	U.perkBtn.Visible = has == true
+	if has then
+		U.perkBtn.Text = "🃏 능력 카드 " .. (state.pa or 1)
+		if U.perkFrame.Visible then
+			U.perkFill()
+		end
+	else
+		U.perkFrame.Visible = false
+	end
+end
+
+-- 🏁 사냥 대결
+U.raceBtn = button(hud, "🏁 3분 대결", UDim2.new(0, 130, 0, 34), UDim2.new(0.5, -65, 0, 102), INK, PALE, 17)
+U.raceBtn.BackgroundTransparency = 0.25
+U.raceBox = label(hud, "", UDim2.new(0, 230, 0, 96), UDim2.new(1, -242, 0, 118), PALE, 16)
+U.raceBox.BackgroundTransparency = 0.35
+U.raceBox.BackgroundColor3 = INK
+U.raceBox.TextYAlignment = Enum.TextYAlignment.Top
+U.raceBox.Visible = false
+corner(U.raceBox, 12)
+U.raceBtn.Activated:Connect(function()
+	if not U.raceOn then
+		U.evPlay:FireServer("race")
+	end
+end)
+function U.raceShow(data)
+	if data.done then
+		U.raceOn = false
+		U.raceBtn.Text = "🏁 3분 대결"
+		task.delay(6, function()
+			if not U.raceOn then
+				U.raceBox.Visible = false
+			end
+		end)
+	else
+		U.raceOn = true
+		U.raceBtn.Text = string.format("🏁 %d:%02d", math.floor(data.left / 60), data.left % 60)
+	end
+	local rows = { data.done and "🏁 대결 끝!" or "🏁 사냥 대결" }
+	for i, o in ipairs(data.list) do
+		if i <= 4 then
+			table.insert(rows, i .. "등 " .. o.name .. "  " .. o.n .. "점")
+		end
+	end
+	U.raceBox.Text = table.concat(rows, "\n")
+	U.raceBox.Visible = true
+end
+
+-- ➤ 길잡이: 어디로 가면 좋을지 발밑 화살표와 글씨로 알려 줌
+U.guideText = label(hud, "", UDim2.new(0, 280, 0, 26), UDim2.new(0.5, -140, 0, 140), GOLD, 18)
+U.arrow = Instance.new("Part")
+U.arrow.Anchored = true
+U.arrow.CanCollide = false
+U.arrow.CanQuery = false
+U.arrow.CastShadow = false
+U.arrow.Material = Enum.Material.Neon
+U.arrow.Color = Color3.fromRGB(255, 225, 74)
+U.arrow.Size = Vector3.new(1.2, 0.3, 3.2)
+U.arrow.Transparency = 1
+U.arrow.Name = "LOF_Guide"
+U.arrow.Parent = workspace
+function U.guideStep(hrp)
+	local pos = hrp.Position
+	local goal, text = nil, nil
+	if U.carry then
+		goal, text = Vector3.new(0, pos.Y, 0), "🥚 마을 안으로!"
+	else
+		local mobFolder = workspace:FindFirstChild("LOF_Mobs")
+		local best, bestScore = nil, nil
+		if mobFolder then
+			for _, m in ipairs(mobFolder:GetChildren()) do
+				local root = m:FindFirstChild("HumanoidRootPart")
+				local mh = m:FindFirstChildOfClass("Humanoid")
+				local lv = m:GetAttribute("Lv")
+				if root and mh and mh.Health > 0 and type(lv) == "number" and (lv <= state.lv + 1 or lv <= 1) then
+					-- 내 레벨에 맞는 가장 센 몬스터 가운데 가까운 것
+					local score = U.flat(root.Position - pos).Magnitude - lv * 1000
+					if not bestScore or score < bestScore then
+						best, bestScore = m, score
+					end
+				end
+			end
+		end
+		if best then
+			goal = best.HumanoidRootPart.Position
+			text = string.gsub(best.Name, "★ 정예 ", "★")
+		end
+	end
+	if not goal then
+		U.arrow.Transparency = 1
+		U.guideText.Text = ""
+		return
+	end
+	local to = U.flat(goal - pos)
+	local dist = to.Magnitude
+	if dist < 14 and not U.carry then
+		U.arrow.Transparency = 1
+		U.guideText.Text = ""
+		return
+	end
+	local dir = to.Unit
+	local at = Vector3.new(pos.X, pos.Y - 2.4, pos.Z) + dir * 5
+	U.arrow.CFrame = CFrame.lookAt(at, at + dir)
+	U.arrow.Transparency = 0.15
+	U.guideText.Text = "➤ " .. text .. " · " .. math.floor(dist / 2 + 0.5) .. "m"
+end
+
+-- 처음 하는 아이를 위한 한 줄 도움말 (한 번씩만)
+function U.tip(key, text, seconds)
+	if U.tips[key] then
+		return
+	end
+	U.tips[key] = true
+	showMsg(text, seconds or 4)
+end
+
+-- 🐾 펫 칸 (가방 창 안)
+U.tabPet = button(bag, "🐾 펫", UDim2.new(0, 80, 0, 32), UDim2.new(0.5, 130, 0, 64), INK, PALE, 17)
+U.tabPet.Activated:Connect(function()
+	bagMode = "pet"
+	renderBag()
+end)
+function U.petRows()
+	local pets = state.pets or {}
+	if #pets == 0 then
+		addRow("아직 펫이 없음", DIM, "🥚 용의 둥지에서 알을 훔쳐 마을까지 가져오면 펫이 나옴", nil, false, nil)
+	end
+	for _, p in ipairs(pets) do
+		addRow(p.i .. " " .. p.n .. " " .. string.rep("★", p.stars), p.on and GOLD or PALE, p.d .. (p.stars > 1 and (" (별 보너스 +" .. (p.stars - 1) * 20 .. "%)") or ""), p.on and "쉬게 하기" or "데려가기", true, function()
+			if p.on then
+				U.evPlay:FireServer("pet", false)
+			else
+				U.evPlay:FireServer("pet", p.k)
+			end
+		end)
+	end
+end
+
+function U.fx(kind, data)
+	if kind == "say" then
+		showMsg(data.text, data.t or 3)
+	elseif kind == "banner" then
+		U.showBanner(data.text, data.big)
+	elseif kind == "skill" then
+		U.skillAt[data.n] = os.clock()
+		U.skillRefresh()
+		if data.ult then
+			U.showBanner("🌟 " .. data.n .. " " .. data.i, true)
+		end
+	elseif kind == "egg" then
+		U.carry = data.carry == true
+	elseif kind == "race" then
+		U.raceShow(data)
+	end
+end
+
+function U.refresh()
+	U.skillRefresh()
+	U.perkRefresh()
+	if state and not state.none then
+		U.carry = state.carry == true
+		if state.pc then
+			U.tip("perk", "🃏 능력 카드가 생겼음!\n왼쪽의 🃏 단추를 눌러 하나 고르기", 4)
 		end
 	end
 end
@@ -467,7 +792,7 @@ evState.OnClientEvent:Connect(function(s)
 		bag.Visible = false
 	end
 	if s and not s.none and (first or not had) then
-		showMsg("🏘️ 초보자 마을\n문 밖으로 나가 몬스터를 사냥해 보기", 4)
+		showMsg("🏘️ 초보자 마을\n노란 화살표 ➤ 를 따라가서 몬스터를 사냥해 보기", 4)
 	end
 	first = false
 end)
@@ -508,7 +833,7 @@ local function flat(v)
 end
 
 local function tryAttack()
-	if not state or state.none or menu.Visible or jobFrame.Visible or bag.Visible then
+	if not state or state.none or menu.Visible or jobFrame.Visible or bag.Visible or U.perkFrame.Visible then
 		return
 	end
 	local now = os.clock()
@@ -567,6 +892,16 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.F or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		holding = true
 		tryAttack()
+	elseif input.KeyCode == Enum.KeyCode.One then
+		U.useSkill(1)
+	elseif input.KeyCode == Enum.KeyCode.Two then
+		U.useSkill(2)
+	elseif input.KeyCode == Enum.KeyCode.Three then
+		U.useSkill(3)
+	elseif input.KeyCode == Enum.KeyCode.Four then
+		U.useSkill(4)
+	elseif input.KeyCode == Enum.KeyCode.Five then
+		U.useSkill(5)
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		usePotion()
 	elseif input.KeyCode == Enum.KeyCode.B then
@@ -612,6 +947,7 @@ local function floatText(pos, text, color, size)
 end
 
 evFx.OnClientEvent:Connect(function(kind, data)
+	U.fx(kind, data)
 	if kind == "dmg" then
 		if data.crit then
 			floatText(data.pos, "치명타! " .. data.n, GOLD, 30)
@@ -633,7 +969,7 @@ evFx.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "job" then
 		showMsg("🔄 직업을 " .. data.name .. "(으)로 바꿨음\n레벨·골드는 그대로", 3)
 	elseif kind == "lvup" then
-		showMsg("✨ 레벨 업! Lv." .. data.lv .. "\n체력과 공격력이 올랐음", 3)
+		showMsg("✨ 레벨 업! Lv." .. data.lv .. "\n체력과 공격력이 올랐음", 2.2)
 	elseif kind == "hurt" then
 		flash.BackgroundTransparency = 0.6
 		TweenService:Create(flash, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
@@ -671,6 +1007,15 @@ task.spawn(function()
 				lastZone = z
 				zone.Text = z
 			end
+			U.guideStep(hrp)
+			if r > VILLAGE_R + 6 then
+				U.tip("skill", "스킬 단추(🌀 같은 그림)를 누르면 센 기술이 나감\n빨간 바닥 표시는 피하기!", 4)
+			end
+			if state.nest and (flat(hrp.Position) - Vector3.new(state.nest.x, 0, state.nest.z)).Magnitude < 60 and not U.carry then
+				U.tip("egg", "🥚 용의 둥지!\n알을 훔쳐서 마을까지 달아나면 펫이 나옴 (어미 용 조심)", 5)
+			end
+		else
+			U.arrow.Transparency = 1
 		end
 	end
 end)

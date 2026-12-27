@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v0.3.1"
+local VERSION = "v1.0"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -28,17 +28,213 @@ local JOBS = {
 }
 -- 몬스터 이름·종류는 기획서의 몬스터 부분을 받기 전까지 임시
 local MOBS = {
-	slime = { name = "슬라임", lv = 1, hp = 40, atk = 5, exp = 12, gold = 5, spd = 5, aggro = 18, n = 28, r0 = 60, r1 = 112, reach = 5 },
-	goblin = { name = "고블린", lv = 4, hp = 110, atk = 11, exp = 35, gold = 14, spd = 7, aggro = 24, n = 24, r0 = 124, r1 = 180, reach = 5.5 },
-	wolf = { name = "늑대", lv = 8, hp = 220, atk = 20, exp = 80, gold = 30, spd = 10, aggro = 30, n = 20, r0 = 192, r1 = 244, reach = 7 },
+	slime = { name = "슬라임", lv = 1, hp = 40, atk = 5, exp = 30, gold = 5, spd = 5, aggro = 18, n = 28, r0 = 60, r1 = 112, reach = 5 },
+	goblin = { name = "고블린", lv = 4, hp = 110, atk = 11, exp = 85, gold = 14, spd = 7, aggro = 24, n = 24, r0 = 124, r1 = 180, reach = 5.5 },
+	wolf = { name = "늑대", lv = 8, hp = 220, atk = 20, exp = 190, gold = 30, spd = 10, aggro = 30, n = 20, r0 = 192, r1 = 244, reach = 7 },
 }
 local VILLAGE_R = 48
 local WORLD_R = 256
-local MAX_LV = 300
+local MAX_LV = 400
 local BASE_SPEED = 15
 
 local function expNeed(lv)
 	return math.floor(50 * (lv ^ 1.4))
+end
+
+---------------------------------------------------------------- v1.0 추가 데이터 (웹 v0.9~v1.0과 같은 내용)
+-- 새 기능은 표 X 하나에 모음 (스크립트 하나에 지역 변수는 200개까지만 쓸 수 있어서)
+local X = {}
+-- 무기 공격력 배율: 느리게 치는 직업일수록 한 방이 세게 (웹 v0.8.2와 같음)
+X.W_MULT = { warrior = 1.7, mage = 2.6, archer = 1.35, assassin = 1 }
+-- 스킬: Lv.1 · 4 · 8에 배움. 길이는 스터드(웹의 2배). k: nova 내 주변 · blast 적이 있는 곳 · chain 여러 발 · dash 돌진 · blink 순간이동 · buff 한동안 강해짐
+X.SKILLS = {
+	warrior = {
+		{ n = "회전 베기", i = "🌀", lv = 1, cd = 6, k = "nova", r = 9, m = 1.8 },
+		{ n = "방패 돌진", i = "🛡️", lv = 4, cd = 9, k = "dash", d = 18, m = 2.2, stun = 1.5 },
+		{ n = "전투의 함성", i = "📣", lv = 8, cd = 25, k = "buff", t = 8, atk = 1.4, def = 1.5, heal = 0.15 },
+	},
+	mage = {
+		{ n = "화염구", i = "🔥", lv = 1, cd = 5, k = "blast", r = 8, m = 2.4 },
+		{ n = "얼음 폭풍", i = "❄️", lv = 4, cd = 10, k = "nova", r = 14, m = 1.6, stun = 2.5 },
+		{ n = "번개 사슬", i = "⚡", lv = 8, cd = 14, k = "chain", c = 6, r = 32, m = 2.6 },
+	},
+	archer = {
+		{ n = "연속 사격", i = "🎯", lv = 1, cd = 5, k = "chain", c = 5, r = 40, m = 1.1 },
+		{ n = "바람 걸음", i = "💨", lv = 4, cd = 12, k = "buff", t = 6, spd = 1.6, atk = 1.3 },
+		{ n = "화살비", i = "🌧️", lv = 8, cd = 14, k = "blast", r = 12, m = 3 },
+	},
+	assassin = {
+		{ n = "그림자 찌르기", i = "👤", lv = 1, cd = 4, k = "blink", r = 28, m = 2.5 },
+		{ n = "연막", i = "🌫️", lv = 4, cd = 12, k = "nova", r = 10, m = 0.8, stun = 3 },
+		{ n = "칼날 폭풍", i = "🌪️", lv = 8, cd = 14, k = "nova", r = 9.6, m = 4.5 },
+	},
+}
+-- 🌟 필살기: Lv.80부터 20레벨마다 하나씩 (Lv.400까지 17개). 스킬 칸에는 가장 새 것 2개. 이름 끝의 !는 오래 기절
+X.ULT = {
+	warrior = { { "대지 가르기", "⛰️", "nova" }, { "용사의 포효", "🦁", "buff" }, { "천둥 망치", "🔨", "blast" }, { "강철 회오리", "🌪️", "nova" }, { "수호신의 방패", "🛡️", "buff" }, { "대지진", "🌋", "nova!" }, { "뮬리르 강림", "⚡", "blast" }, { "용 베기", "🐉", "blink" }, { "불멸의 투지", "🔥", "buff" }, { "하늘 가르기", "☄️", "nova" }, { "거인의 일격", "👊", "blast" }, { "폭풍의 군주", "🌩️", "nova" }, { "전쟁신의 축복", "⚔️", "buff" }, { "별 부수기", "💫", "blast" }, { "라그나로크", "🌑", "nova" }, { "신들의 심판", "⚖️", "blast" }, { "전설의 종결", "👑", "nova" } },
+	mage = { { "불새", "🦅", "blast" }, { "대눈보라", "🌨️", "nova!" }, { "별똥별 비", "🌠", "blast" }, { "마력 폭주", "🔮", "buff" }, { "번개 폭풍", "🌩️", "chain" }, { "블랙홀", "🕳️", "blast!" }, { "용의 숨결", "🐲", "nova" }, { "시간 정지", "⏳", "nova!" }, { "태양 낙하", "☀️", "blast" }, { "대마법사의 각성", "🧙", "buff" }, { "얼음 혜성", "🧊", "blast!" }, { "무한 번개", "⚡", "chain" }, { "차원 붕괴", "🌀", "nova" }, { "은하수", "🌌", "blast" }, { "창세의 빛", "✨", "nova" }, { "종말의 불꽃", "🔥", "blast" }, { "10서클: 빅뱅", "💥", "nova" } },
+	archer = { { "독수리의 눈", "🦅", "buff" }, { "폭발 화살", "💣", "blast" }, { "천 개의 화살", "🏹", "chain" }, { "회오리 사격", "🌪️", "nova" }, { "얼음 화살비", "❄️", "blast!" }, { "사냥꾼의 본능", "🐺", "buff" }, { "태양의 화살", "☀️", "blast" }, { "그림자 화살", "🌑", "chain" }, { "폭풍우", "⛈️", "nova" }, { "별빛 관통", "🌟", "blast" }, { "바람의 화신", "🍃", "buff" }, { "유성 사격", "🌠", "chain" }, { "달빛 폭격", "🌙", "blast" }, { "하늘의 그물", "🕸️", "nova!" }, { "불사조의 화살", "🔥", "blast" }, { "아폴론의 심판", "🎯", "chain" }, { "은하 관통", "🌌", "blast" } },
+	assassin = { { "그림자 습격", "🌑", "blink" }, { "독 폭풍", "☠️", "nova" }, { "천 번의 칼날", "🗡️", "nova" }, { "암살자의 집중", "🎭", "buff" }, { "그림자 폭발", "💥", "blast" }, { "유령 걸음", "👻", "blink" }, { "피의 달", "🩸", "nova" }, { "어둠의 장막", "🌫️", "nova!" }, { "사신의 춤", "💃", "nova" }, { "밤의 화신", "🦇", "buff" }, { "차원 베기", "🌀", "blast" }, { "영혼 수확", "💀", "nova" }, { "순간 처형", "⚰️", "blink" }, { "그림자 군단", "👥", "chain" }, { "크라노스의 일격", "⏳", "blast" }, { "암흑 성운", "🌌", "nova!" }, { "죽음의 지배자", "👑", "nova" } },
+}
+-- 🃏 능력 카드 (레벨이 오르면 3장 중 1장. Lv.30까지 레벨마다, 그 뒤 5레벨마다)
+X.PERKS = {
+	{ id = "atk", i = "🗡️", n = "힘", max = 5, d = function(l) return "공격력 +" .. 8 * l .. "%" end },
+	{ id = "hp", i = "❤️", n = "튼튼", max = 5, d = function(l) return "체력 +" .. 10 * l .. "%" end },
+	{ id = "spd", i = "👟", n = "날쌘 발", max = 4, d = function(l) return "이동 속도 +" .. 5 * l .. "%" end },
+	{ id = "crit", i = "💥", n = "급소 찌르기", max = 5, d = function(l) return "치명타 확률 +" .. 6 * l .. "%" end },
+	{ id = "leech", i = "🩸", n = "흡혈", max = 3, d = function(l) return "몬스터를 잡으면 체력 " .. 3 * l .. "% 회복" end },
+	{ id = "zap", i = "⚡", n = "번개", max = 5, d = function(l) return "때릴 때 가끔 번개가 주변 적 " .. (1 + l) .. "마리에게 튐" end },
+	{ id = "fire", i = "🔥", n = "불꽃 고리", max = 5, d = function(l) return "2초마다 내 주변 적이 불에 탐 (공격력 " .. 30 * l .. "%)" end },
+	{ id = "gold", i = "🧲", n = "황금 손", max = 5, d = function(l) return "골드 +" .. 10 * l .. "%" end },
+	{ id = "exp", i = "📚", n = "빠른 배움", max = 5, d = function(l) return "경험치 +" .. 5 * l .. "%" end },
+	{ id = "cd", i = "⏱️", n = "빠른 스킬", max = 4, d = function(l) return "스킬을 " .. 8 * l .. "% 더 자주 씀" end },
+	{ id = "thorn", i = "🛡️", n = "가시 갑옷", max = 3, d = function(l) return "나를 때린 적이 아픔 (공격력 " .. 150 * l .. "%)" end },
+	{ id = "pet", i = "🐾", n = "펫의 공격", max = 5, need = "pet", d = function(l) return "펫이 3초마다 적을 공격 (공격력 " .. 60 * l .. "%)" end },
+	{ id = "dbl", i = "🎯", n = "두 번 치기", max = 4, d = function(l) return 12 * l .. "% 확률로 피해가 두 배" end },
+}
+X.PERK = {}
+for _, p in ipairs(X.PERKS) do
+	X.PERK[p.id] = p
+end
+-- 🐾 알에서 나오는 펫. b: 보너스 (별 하나에 20%씩 더 좋아짐)
+X.PETS = {
+	bat = { n = "꼬마 박쥐", i = "🦇", d = "치명타 +5%", b = { crit = 0.05 } },
+	crab = { n = "집게 게", i = "🦀", d = "체력 +10%", b = { hp = 0.1 } },
+	imp = { n = "꼬마 도깨비", i = "👺", d = "골드 +15%", b = { gold = 0.15 } },
+	wolf = { n = "아기 늑대", i = "🐺", d = "이동 속도 +6%", b = { spd = 0.06 } },
+	tree = { n = "새싹 정령", i = "🌱", d = "체력 +15%", b = { hp = 0.15 } },
+	yeti = { n = "꼬마 예티", i = "⛄", d = "공격력 +6%", b = { atk = 0.06 } },
+	skel = { n = "해골 친구", i = "💀", d = "경험치 +12%", b = { exp = 0.12 } },
+	cyc = { n = "외눈이", i = "👁️", d = "공격력 +4% · 체력 +8%", b = { atk = 0.04, hp = 0.08 } },
+	demon = { n = "꼬마 악마", i = "😈", d = "공격력 +10% · 치명타 +5%", b = { atk = 0.1, crit = 0.05 } },
+}
+X.EGG_POOL = { { "bat", "crab", "imp", "wolf" }, { "tree", "yeti", "skel", "cyc" }, { "demon" } }
+
+function X.pk(c, id)
+	return c and c.pk and c.pk[id] or 0
+end
+function X.perkPts(lv)
+	return math.min(lv - 1, 29) + math.floor(math.max(0, lv - 30) / 5)
+end
+function X.perkAvail(c)
+	local s = 0
+	for _, v in pairs(c.pk or {}) do
+		s = s + v
+	end
+	return math.max(0, X.perkPts(c.lv) - s)
+end
+function X.stars(c, k)
+	return math.clamp(c.ps and c.ps[k] or 1, 1, 5)
+end
+function X.petB(c, t)
+	local p = c and c.pet and X.PETS[c.pet]
+	if not p or not p.b[t] then
+		return 0
+	end
+	return p.b[t] * (1 + 0.2 * (X.stars(c, c.pet) - 1))
+end
+function X.ultTier(lv)
+	return math.clamp(math.floor((lv - 60) / 20), 0, 17)
+end
+X.ultCache = {}
+function X.ultOf(job, t)
+	local key = job .. t
+	if X.ultCache[key] then
+		return X.ultCache[key]
+	end
+	local q = X.ULT[job][t]
+	local stun = string.sub(q[3], -1) == "!"
+	local kd = stun and string.sub(q[3], 1, -2) or q[3]
+	local s = { n = q[1], i = q[2], lv = 60 + t * 20, ult = t, k = kd, cd = kd == "buff" and 45 or 30 }
+	if kd == "nova" then
+		s.r = math.min(26, 16 + t * 0.6)
+		s.m = 7 + t * 1.4
+	elseif kd == "blast" then
+		s.r = math.min(24, 14 + t * 0.6)
+		s.m = 8 + t * 1.5
+	elseif kd == "chain" then
+		s.c = 10 + t
+		s.r = 52
+		s.m = 2.6 + t * 0.35
+	elseif kd == "blink" then
+		s.r = 44
+		s.m = 14 + t * 2.5
+	else
+		s.t = 12
+		s.atk = 1.5 + t * 0.04
+		s.def = 1.6
+		s.spd = 1.2
+		s.heal = 0.5
+	end
+	if stun then
+		s.stun = 4.5
+		s.m = s.m * 0.6
+	end
+	X.ultCache[key] = s
+	return s
+end
+function X.skillsOf(c)
+	local out = {}
+	for _, s in ipairs(X.SKILLS[c.job]) do
+		if c.lv >= s.lv then
+			table.insert(out, s)
+		end
+	end
+	local t = X.ultTier(c.lv)
+	if t >= 2 then
+		table.insert(out, X.ultOf(c.job, t - 1))
+	end
+	if t >= 1 then
+		table.insert(out, X.ultOf(c.job, t))
+	end
+	return out
+end
+-- 저장된 값에서 새 칸(능력 카드·펫·기록)을 안전하게 읽음
+function X.loadExtra(c, value)
+	c.pk, c.ps, c.pets, c.st, c.pc, c.pet = {}, {}, {}, { k = 0, eg = 0, cr = 0 }, nil, nil
+	if type(value) ~= "table" then
+		return
+	end
+	if type(value.pk) == "table" then
+		for _, p in ipairs(X.PERKS) do
+			local v = tonumber(value.pk[p.id])
+			if v and v >= 1 then
+				c.pk[p.id] = math.min(p.max, math.floor(v))
+			end
+		end
+	end
+	if type(value.pets) == "table" then
+		for _, k in ipairs(value.pets) do
+			if X.PETS[k] and not table.find(c.pets, k) then
+				table.insert(c.pets, k)
+				c.ps[k] = math.clamp(math.floor(tonumber(type(value.ps) == "table" and value.ps[k]) or 1), 1, 5)
+			end
+		end
+	end
+	if type(value.pet) == "string" and table.find(c.pets, value.pet) then
+		c.pet = value.pet
+	end
+	if type(value.st) == "table" then
+		for _, k in ipairs({ "k", "eg", "cr" }) do
+			c.st[k] = math.max(0, math.floor(tonumber(value.st[k]) or 0))
+		end
+	end
+	if type(value.pc) == "table" then
+		c.pc = {}
+		for _, id in ipairs(value.pc) do
+			if X.PERK[id] and #c.pc < 3 then
+				table.insert(c.pc, id)
+			end
+		end
+	end
+end
+-- 한동안 강해지는 스킬(버프)이 켜져 있으면 그 내용을 돌려줌
+function X.buffOf(info)
+	local b = info and info.buff
+	if b and os.clock() < b.t then
+		return b
+	end
+	return nil
 end
 
 ---------------------------------------------------------------- 아이템 (개발 3단계: 장비·인벤토리·상점)
@@ -77,7 +273,7 @@ local function item(id)
 	end
 	local o
 	if parts[1] == "w" and #parts == 3 and W_NAMES[parts[2]] then
-		o = { slot = "w", job = parts[2], name = W_NAMES[parts[2]][t + 1], desc = "공격력 +" .. W_ATK[t + 1] .. " · " .. JOBS[parts[2]].name .. " 전용" }
+		o = { slot = "w", job = parts[2], name = W_NAMES[parts[2]][t + 1], desc = "공격력 +" .. math.floor(W_ATK[t + 1] * X.W_MULT[parts[2]] + 0.5) .. " · " .. JOBS[parts[2]].name .. " 전용" }
 	elseif parts[1] == "a" and #parts == 2 then
 		o = { slot = "a", name = A_NAMES[t + 1], desc = "방어력 +" .. A_DEF[t + 1] .. " · 체력 +" .. A_HP[t + 1] }
 	elseif parts[1] == "c" and #parts == 2 then
@@ -103,11 +299,12 @@ local function calcStats(c)
 	if w and w.job ~= c.job then
 		w = nil
 	end
+	-- 능력 카드와 펫 보너스 (웹 버전과 같은 규칙)
 	return {
-		maxHp = math.floor(j.hp * r.hp * (1 + 0.10 * g) + 0.5) + (a and A_HP[a.t + 1] or 0),
-		atk = j.atk * r.atk * (1 + 0.08 * g) + (w and W_ATK[w.t + 1] or 0),
+		maxHp = math.floor((j.hp * r.hp * (1 + 0.10 * g) + (a and A_HP[a.t + 1] or 0)) * (1 + 0.10 * X.pk(c, "hp") + X.petB(c, "hp")) + 0.5),
+		atk = (j.atk * r.atk * (1 + 0.08 * g) + (w and math.floor(W_ATK[w.t + 1] * X.W_MULT[c.job] + 0.5) or 0)) * (1 + 0.08 * X.pk(c, "atk") + X.petB(c, "atk")),
 		def = j.def * r.def + 0.6 * g + (a and A_DEF[a.t + 1] or 0),
-		spd = BASE_SPEED * r.spd * (1 + (ac and R_SPD[ac.t + 1] or 0) / 100),
+		spd = BASE_SPEED * r.spd * (1 + (ac and R_SPD[ac.t + 1] or 0) / 100) * (1 + 0.05 * X.pk(c, "spd") + X.petB(c, "spd")),
 	}
 end
 
@@ -470,6 +667,8 @@ local function spawnMob(rec)
 	rec.wanderT = 0
 	rec.atkT = 0
 	rec.lastHit = nil
+	rec.sp, rec.spT, rec.stun = nil, nil, nil
+	model:SetAttribute("Lv", rec.d.lv) -- 길잡이 화살표가 내 레벨에 맞는 몬스터를 찾을 때 씀
 	model.Parent = mobFolder
 	mobByModel[model] = rec
 	pcall(function()
@@ -480,6 +679,7 @@ local function spawnMob(rec)
 		mobByModel[model] = nil
 		local killer = rec.lastHit
 		if killer and killer.Parent then
+			X.killed(killer, rec)
 			gainExp(killer, rec.d.exp, rec.d.gold, root.Position)
 			dropRoll(killer, rec, root.Position)
 		end
@@ -557,6 +757,7 @@ local function loadData(player)
 							end
 						end
 					end
+					X.loadExtra(info.c, value)
 					if type(value.eq) == "table" then
 						for _, slot in ipairs({ "w", "a", "c" }) do
 							local it = item(value.eq[slot])
@@ -583,7 +784,7 @@ local function saveData(player)
 	local c = info.c
 	local ok = pcall(function()
 		if c then
-			store:SetAsync("p_" .. player.UserId, { race = c.race, job = c.job, lv = c.lv, exp = c.exp, gold = c.gold, inv = c.inv, eq = c.eq, pot = c.pot, v = 2 })
+			store:SetAsync("p_" .. player.UserId, { race = c.race, job = c.job, lv = c.lv, exp = c.exp, gold = c.gold, inv = c.inv, eq = c.eq, pot = c.pot, pk = c.pk, ps = c.ps, pets = c.pets, pet = c.pet, st = c.st, pc = c.pc, v = 3 })
 		else
 			store:RemoveAsync("p_" .. player.UserId)
 		end
@@ -645,14 +846,16 @@ local function sendState(player)
 	end
 	local st = info.stats or calcStats(c)
 	local j = JOBS[c.job]
-	evState:FireClient(player, {
+	local t = {
 		race = c.race, job = c.job, raceName = RACES[c.race].name, jobName = j.name,
 		lv = c.lv, exp = c.exp, gold = c.gold, need = expNeed(c.lv), maxLv = MAX_LV,
 		maxHp = st.maxHp, atk = st.atk, def = st.def, spd = st.spd,
 		cd = j.cd, range = j.range, melee = j.melee == true, canSave = info.canSave, version = VERSION,
 		pot = c.pot, potMax = POTION.max, potPrice = POTION.price, potCd = POTION.cd, invMax = INV_MAX,
 		inv = bagList(c), eq = eqList(c), shop = shopList(c),
-	})
+	}
+	X.stateExtra(player, info, c, t)
+	evState:FireClient(player, t)
 end
 
 ---------------------------------------------------------------- 캐릭터 꾸미기
@@ -704,9 +907,12 @@ local function applyCharacter(player)
 	else
 		hum.Health = math.min(hum.Health, st.maxHp)
 	end
-	hum.WalkSpeed = st.spd
+	local buff = X.buffOf(info)
+	hum.WalkSpeed = st.spd * (buff and buff.spd or 1)
 
 	clearLOF(char)
+	info.dressN = (info.dressN or 0) + 1
+	local dressN = info.dressN
 	-- 종족 모습: 드워프는 작고 넓게, 엘프는 조금 크게 (R15 아바타만)
 	local hs = hum:FindFirstChild("BodyHeightScale")
 	local ws = hum:FindFirstChild("BodyWidthScale")
@@ -721,6 +927,9 @@ local function applyCharacter(player)
 		end
 	end
 	task.wait(0.1)
+	if info.dressN ~= dressN or pdata[player] ~= info or not info.c then
+		return -- 그 사이에 다시 꾸미기 시작했으면 이번 것은 그만둠 (장식이 두 번 붙지 않게)
+	end
 	local head = char:FindFirstChild("Head")
 	if head then
 		if c.race == "beast" then
@@ -783,6 +992,7 @@ local function applyCharacter(player)
 			end
 		end
 	end
+	X.dress(char, c)
 end
 
 ---------------------------------------------------------------- 성장
@@ -792,6 +1002,9 @@ gainExp = function(player, exp, gold, pos)
 		return
 	end
 	local c = info.c
+	local lv0 = c.lv
+	exp = math.floor(exp * (1 + 0.05 * X.pk(c, "exp") + X.petB(c, "exp")) + 0.5)
+	gold = math.floor(gold * (1 + 0.10 * X.pk(c, "gold") + X.petB(c, "gold")) + 0.5)
 	c.gold = c.gold + gold
 	local up = false
 	if c.lv < MAX_LV then
@@ -800,6 +1013,9 @@ gainExp = function(player, exp, gold, pos)
 			c.exp = c.exp - expNeed(c.lv)
 			c.lv = c.lv + 1
 			up = true
+		end
+		if c.lv >= MAX_LV then
+			c.exp = 0
 		end
 	end
 	info.dirty = true
@@ -812,6 +1028,7 @@ gainExp = function(player, exp, gold, pos)
 			hum.Health = info.stats.maxHp -- 레벨이 오르면 체력을 가득 채움
 		end
 		evFx:FireClient(player, "lvup", { lv = c.lv })
+		X.onLevelUp(player, info, lv0)
 		task.spawn(saveData, player)
 	end
 	sendState(player)
@@ -947,14 +1164,22 @@ end
 
 local function rollDamage(info)
 	local j = JOBS[info.c.job]
-	local crit = j.crit ~= nil and math.random() < j.crit
-	local dmg = info.stats.atk * (0.9 + math.random() * 0.2) * (crit and 2 or 1)
+	local c = info.c
+	local crit = math.random() < (j.crit or 0) + 0.06 * X.pk(c, "crit") + X.petB(c, "crit")
+	local buff = X.buffOf(info)
+	local dmg = info.stats.atk * (buff and buff.atk or 1) * (0.9 + math.random() * 0.2) * (crit and 2 or 1)
 	return math.max(1, math.floor(dmg + 0.5)), crit
 end
 
-local function hurtMob(player, rec, dmg, crit)
+local function hurtMob(player, rec, dmg, crit, quiet)
 	if rec.state == "dead" or not rec.hum or rec.hum.Health <= 0 then
 		return
+	end
+	if not quiet and X.perkHit then
+		dmg = X.perkHit(player, rec, dmg) -- 두 번 치기 · 번개
+	end
+	if not (dmg > 0) then
+		dmg = 1
 	end
 	rec.lastHit = player
 	if rec.state ~= "home" then
@@ -1079,12 +1304,878 @@ local function outsideVillage(pos)
 	return Vector3.new(f.X, pos.Y, f.Z)
 end
 
+---------------------------------------------------------------- v1.0: 스킬·필살기 · 능력 카드 · 몬스터 특수 공격 · 알 훔치기·펫 · 3분 사냥 대결
+X.evSkill = remote("Skill") -- 나 → 서버: 스킬 쓰기 (몇 번째 칸)
+X.evPerk = remote("Perk") -- 나 → 서버: 능력 카드 고름
+X.evPlay = remote("Play") -- 나 → 서버: 펫 데려가기 · 사냥 대결 시작
+X.GY = 0.35 -- 땅 높이 (바닥 표시를 그릴 높이)
+X.PET_COLOR = { bat = Color3.fromRGB(122, 90, 160), crab = Color3.fromRGB(230, 96, 70), imp = Color3.fromRGB(90, 170, 90), wolf = Color3.fromRGB(150, 150, 165), tree = Color3.fromRGB(110, 200, 100), yeti = Color3.fromRGB(220, 235, 255), skel = Color3.fromRGB(235, 232, 215), cyc = Color3.fromRGB(120, 170, 220), demon = Color3.fromRGB(200, 60, 80) }
+
+function X.alive(player)
+	local info = pdata[player]
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if info and info.c and info.stats and hum and hrp and hum.Health > 0 then
+		return info, hum, hrp
+	end
+	return nil
+end
+
+function X.mobsNear(pos, r)
+	local out = {}
+	for _, rec in ipairs(mobs) do
+		if rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 then
+			local d = flat(rec.root.Position - pos).Magnitude - 1.2
+			if d <= r then
+				table.insert(out, { rec = rec, d = d })
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.d < b.d
+	end)
+	return out
+end
+
+-- 바닥에 퍼지는 둥근 빛
+function X.ring(pos, r, color, life)
+	local p = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(pos.X, X.GY, pos.Z) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = Enum.Material.Neon, Transparency = 0.35, Name = "Ring" }, life + 0.05)
+	TweenService:Create(p, TweenInfo.new(life), { Size = Vector3.new(0.3, r * 2, r * 2), Transparency = 1 }):Play()
+end
+-- 곧 공격이 떨어질 자리를 빨갛게 미리 보여 줌 (보고 피할 수 있게)
+function X.tele(pos, r, life)
+	local p = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, r * 2, r * 2), CFrame = CFrame.new(pos.X, X.GY, pos.Z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 60, 50), Material = Enum.Material.Neon, Transparency = 0.75, Name = "Warn" }, life)
+	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Linear), { Transparency = 0.3 }):Play()
+end
+function X.bolt(a, b, color)
+	local mid = (a + b) / 2
+	local len = (b - a).Magnitude
+	if len < 0.2 then
+		return
+	end
+	local p = fxPart({ Size = Vector3.new(0.35, 0.35, len), CFrame = CFrame.lookAt(mid, b), Color = color, Material = Enum.Material.Neon, Name = "Bolt" }, 0.2)
+	TweenService:Create(p, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+end
+function X.pillar(pos, r, color)
+	local p = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(60, r * 0.5, r * 0.5), CFrame = CFrame.new(pos.X, 30, pos.Z) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = Enum.Material.Neon, Transparency = 0.45, Name = "Pillar" }, 0.6)
+	TweenService:Create(p, TweenInfo.new(0.55), { Size = Vector3.new(60, r * 1.6, r * 1.6), Transparency = 1 }):Play()
+end
+
+---------------------------------------------------------------- 스킬·필살기
+function X.skillHit(player, info, rec, s, mul)
+	local dmg, crit = rollDamage(info)
+	hurtMob(player, rec, math.max(1, math.floor(dmg * s.m * (mul or 1) + 0.5)), crit)
+	if s.stun and rec.state ~= "dead" then
+		rec.stun = os.clock() + s.stun
+	end
+end
+
+X.evSkill.OnServerEvent:Connect(function(player, idx)
+	local info, hum, hrp = X.alive(player)
+	if not info or type(idx) ~= "number" then
+		return
+	end
+	local c = info.c
+	local s = X.skillsOf(c)[idx]
+	if not s then
+		return
+	end
+	info.scd = info.scd or {}
+	local now = os.clock()
+	local cd = s.cd * (1 - 0.08 * X.pk(c, "cd"))
+	if now - (info.scd[s.n] or -999) < cd * 0.95 then
+		return -- 서버가 다시 쓰는 시간을 확인함
+	end
+	local pos = hrp.Position
+	local reach = (s.k == "blink" or s.k == "chain") and s.r or s.k == "blast" and 44 or s.k == "dash" and 30 or 0
+	local near = X.mobsNear(pos, reach)
+	local target = near[1] and near[1].rec
+	if (s.k == "blink" or s.k == "chain") and not target then
+		evFx:FireClient(player, "say", { text = "가까이에 적이 없음" })
+		return
+	end
+	info.scd[s.n] = now
+	local dir = flat(hrp.CFrame.LookVector)
+	if target then
+		local to = flat(target.root.Position - pos)
+		if to.Magnitude > 0.1 then
+			dir = to
+		end
+	end
+	if dir.Magnitude < 0.01 then
+		dir = Vector3.new(0, 0, -1)
+	end
+	dir = dir.Unit
+	local color = s.ult and Color3.fromRGB(255, 214, 90) or c.job == "mage" and Color3.fromRGB(180, 155, 255) or c.job == "archer" and Color3.fromRGB(255, 233, 176) or c.job == "assassin" and Color3.fromRGB(185, 168, 255) or Color3.fromRGB(255, 255, 255)
+
+	if s.k == "nova" then
+		X.ring(pos, s.r, color, 0.35)
+		if s.ult then
+			X.pillar(pos, s.r, color)
+		end
+		for _, o in ipairs(X.mobsNear(pos, s.r)) do
+			X.skillHit(player, info, o.rec, s)
+		end
+	elseif s.k == "blast" then
+		local center = target and target.root.Position or (pos + dir * 16)
+		local ball = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3, 3), Position = center + Vector3.new(0, 26, 0), Color = color, Material = Enum.Material.Neon, Name = "Blast" }, 0.3)
+		TweenService:Create(ball, TweenInfo.new(0.22, Enum.EasingStyle.Linear), { Position = center }):Play()
+		task.delay(0.22, function()
+			if not pdata[player] or pdata[player] ~= info or not info.c or not info.stats then
+				return
+			end
+			X.ring(center, s.r, color, 0.4)
+			if s.ult then
+				X.pillar(center, s.r, color)
+			end
+			for _, o in ipairs(X.mobsNear(center, s.r)) do
+				X.skillHit(player, info, o.rec, s)
+			end
+		end)
+	elseif s.k == "chain" then
+		for i = 1, s.c do
+			local rec = near[((i - 1) % #near) + 1].rec
+			task.delay(0.07 * i, function()
+				if pdata[player] ~= info or not info.c or not info.stats then
+					return
+				end
+				if rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 and hrp.Parent then
+					X.bolt(hrp.Position, rec.root.Position, color)
+					X.skillHit(player, info, rec, s)
+				end
+			end)
+		end
+	elseif s.k == "dash" then
+		local len = s.d
+		if target then
+			len = math.min(s.d, near[1].d + 3)
+		end
+		local dest = pos + dir * len
+		local f = flat(dest)
+		if f.Magnitude > WORLD_R - 6 then
+			f = f.Unit * (WORLD_R - 6)
+			dest = Vector3.new(f.X, pos.Y, f.Z)
+		end
+		X.bolt(pos, dest, color)
+		for _, o in ipairs(X.mobsNear(pos, len + 6)) do
+			local to = flat(o.rec.root.Position - pos)
+			local along = math.clamp(to:Dot(dir), 0, len)
+			if (to - dir * along).Magnitude <= 6 then
+				X.skillHit(player, info, o.rec, s)
+			end
+		end
+		hrp.CFrame = CFrame.lookAt(dest, dest + dir)
+	elseif s.k == "blink" then
+		local tp = target.root.Position
+		local dest = Vector3.new(tp.X, pos.Y, tp.Z) - dir * 3.5
+		X.bolt(pos, dest, color)
+		hrp.CFrame = CFrame.lookAt(dest, dest + dir)
+		X.skillHit(player, info, target, s)
+		if s.ult then
+			X.ring(tp, 9, color, 0.35)
+			X.pillar(tp, 9, color)
+			for _, o in ipairs(X.mobsNear(tp, 9)) do
+				if o.rec ~= target then
+					X.skillHit(player, info, o.rec, s, 0.5)
+				end
+			end
+		end
+	else -- buff
+		info.buff = { t = now + s.t, atk = s.atk or 1, def = s.def or 1, spd = s.spd or 1 }
+		if s.heal then
+			local add = math.floor(info.stats.maxHp * s.heal)
+			hum.Health = math.min(hum.MaxHealth, hum.Health + add)
+			evFx:FireClient(player, "heal", { n = add })
+		end
+		hum.WalkSpeed = info.stats.spd * (s.spd or 1)
+		X.ring(pos, 7, color, 0.5)
+		if s.ult then
+			X.pillar(pos, 8, color)
+		end
+		local mine = info.buff
+		task.delay(s.t, function()
+			if info.buff == mine then
+				info.buff = nil
+				local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if h and info.stats then
+					h.WalkSpeed = info.stats.spd
+				end
+			end
+		end)
+	end
+	evFx:FireClient(player, "skill", { idx = idx, n = s.n, i = s.i, cd = cd, ult = s.ult ~= nil })
+end)
+
+---------------------------------------------------------------- 능력 카드
+function X.offer(c)
+	if c.pc or X.perkAvail(c) <= 0 then
+		return
+	end
+	local pool = {}
+	for _, p in ipairs(X.PERKS) do
+		if X.pk(c, p.id) < p.max and (p.need ~= "pet" or c.pet) then
+			table.insert(pool, p.id)
+		end
+	end
+	if #pool == 0 then
+		return
+	end
+	c.pc = {}
+	for _ = 1, math.min(3, #pool) do
+		table.insert(c.pc, table.remove(pool, math.random(#pool)))
+	end
+end
+
+X.evPerk.OnServerEvent:Connect(function(player, id)
+	local info = pdata[player]
+	local c = info and info.c
+	if not c or type(id) ~= "string" or not c.pc or not table.find(c.pc, id) then
+		return
+	end
+	local p = X.PERK[id]
+	if not p or X.pk(c, id) >= p.max or X.perkAvail(c) <= 0 then
+		c.pc = nil
+		X.offer(c)
+		sendState(player)
+		return
+	end
+	c.pk[id] = X.pk(c, id) + 1
+	c.pc = nil
+	X.offer(c)
+	info.dirty = true
+	applyCharacter(player)
+	sendState(player)
+	evFx:FireClient(player, "say", { text = p.i .. " " .. p.n .. " Lv." .. c.pk[id] .. "\n" .. p.d(c.pk[id]) })
+	task.spawn(saveData, player)
+end)
+
+-- 내가 준 피해에 붙는 능력: 두 번 치기 · 번개
+function X.perkHit(player, rec, dmg)
+	local info = pdata[player]
+	local c = info and info.c
+	if not c then
+		return dmg
+	end
+	local l = X.pk(c, "dbl")
+	if l > 0 and math.random() < 0.12 * l then
+		dmg = dmg * 2
+	end
+	l = X.pk(c, "zap")
+	if l > 0 and math.random() < 0.22 then
+		local n = 1 + l
+		local from = rec.root.Position
+		for _, o in ipairs(X.mobsNear(rec.root.Position, 18)) do
+			if n <= 0 then
+				break
+			end
+			if o.rec ~= rec then
+				X.bolt(from, o.rec.root.Position, Color3.fromRGB(255, 242, 122))
+				from = o.rec.root.Position
+				hurtMob(player, o.rec, math.max(1, math.floor(dmg * 0.6 + 0.5)), false, true)
+				n = n - 1
+			end
+		end
+	end
+	return dmg
+end
+
+-- 몬스터가 플레이어를 때림 (방어력·버프·가시 갑옷 계산)
+function X.hitPlayer(player, phum, rec, raw)
+	local info = pdata[player]
+	if not info or not info.c or not phum or phum.Health <= 0 then
+		return
+	end
+	local def = info.stats and info.stats.def or 0
+	local b = X.buffOf(info)
+	if b then
+		def = def * b.def
+	end
+	local dmg = math.max(1, math.floor(raw * (0.9 + math.random() * 0.2) - def * 0.5 + 0.5))
+	phum:TakeDamage(dmg)
+	evFx:FireClient(player, "hurt", { n = dmg })
+	local l = X.pk(info.c, "thorn")
+	if rec and l > 0 and info.stats and rec.state ~= "dead" and rec.hum and rec.hum.Health > 0 then
+		hurtMob(player, rec, math.max(1, math.floor(info.stats.atk * 1.5 * l + 0.5)), false, true)
+	end
+end
+
+-- 몬스터를 잡았을 때: 기록 · 흡혈 · 대결 점수
+function X.killed(player, rec)
+	local info = pdata[player]
+	local c = info and info.c
+	if not c then
+		return
+	end
+	c.st.k = c.st.k + 1
+	local l = X.pk(c, "leech")
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if l > 0 and hum and hum.Health > 0 then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * 0.03 * l)
+	end
+	if X.race then
+		X.race.score[player] = (X.race.score[player] or 0) + (rec.elite and 3 or 1)
+	end
+end
+
+-- 레벨이 올랐을 때: 능력 카드 · 새 스킬 · 새 필살기 알림
+function X.onLevelUp(player, info, lv0)
+	local c = info.c
+	X.offer(c)
+	for _, s in ipairs(X.SKILLS[c.job]) do
+		if lv0 < s.lv and c.lv >= s.lv then
+			evFx:FireClient(player, "banner", { text = "✨ 새 스킬 「" .. s.n .. "」 " .. s.i })
+		end
+	end
+	local t = X.ultTier(c.lv)
+	if t > X.ultTier(lv0) then
+		local u = X.ultOf(c.job, t)
+		evFx:FireClient(player, "banner", { text = "🌟 새 필살기 「" .. u.n .. "」 " .. u.i, big = true })
+	end
+end
+
+---------------------------------------------------------------- 몬스터 특수 공격 (빨간 표시를 보고 피하기)
+X.SP = { slime = { cd = 7, min = 8, max = 26 }, goblin = { cd = 5, min = 12, max = 38 }, wolf = { cd = 7, min = 10, max = 30 } }
+function X.special(rec, player, pp, dist)
+	if rec.sp then
+		rec.hum:MoveTo(rec.root.Position)
+		return true
+	end
+	local sp = X.SP[rec.kind]
+	local now = os.clock()
+	if not sp then
+		return false
+	end
+	if not rec.spT then
+		rec.spT = now + 2 + math.random() * 3
+		return false
+	end
+	if dist < sp.min or dist > sp.max or now < rec.spT then
+		return false
+	end
+	rec.spT = now + sp.cd + math.random() * 3
+	rec.sp = true
+	local d = rec.d
+	local from = rec.root.Position
+	local spot = outsideVillage(pp)
+	local function ok()
+		return rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0
+	end
+	local function hitAt(center, r, mul)
+		local p2, h2 = playerPos(player)
+		if p2 and flat(p2).Magnitude > VILLAGE_R + 2 and flat(p2 - center).Magnitude <= r then
+			X.hitPlayer(player, h2, rec, d.atk * mul)
+		end
+	end
+	rec.hum:MoveTo(from)
+	if rec.kind == "slime" then -- 펄쩍 뛰어 덮치기
+		X.tele(spot, 6, 0.9)
+		task.delay(0.9, function()
+			rec.sp = nil
+			if ok() then
+				rec.root.CFrame = CFrame.new(spot.X, from.Y + 0.5, spot.Z)
+				X.ring(spot, 6, Color3.fromRGB(120, 220, 120), 0.3)
+				hitAt(spot, 6, 1.5)
+			end
+		end)
+	elseif rec.kind == "goblin" then -- 돌 던지기
+		X.tele(spot, 5, 1.0)
+		local rock = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), Position = from + Vector3.new(0, 3, 0), Color = Color3.fromRGB(120, 110, 100), Material = Enum.Material.Slate, Name = "Rock" }, 1.05)
+		TweenService:Create(rock, TweenInfo.new(1.0, Enum.EasingStyle.Linear), { Position = Vector3.new(spot.X, X.GY + 0.6, spot.Z) }):Play()
+		task.delay(0.5, function()
+			rec.sp = nil
+		end)
+		task.delay(1.0, function()
+			X.ring(spot, 5, Color3.fromRGB(200, 180, 150), 0.25)
+			if ok() then
+				hitAt(spot, 5, 1.3)
+			end
+		end)
+	else -- 늑대: 한 줄로 달려들기
+		local dir = flat(pp - from)
+		dir = dir.Magnitude > 0.1 and dir.Unit or Vector3.new(1, 0, 0)
+		local len = math.min(dist + 8, 34)
+		local dest = outsideVillage(from + dir * len)
+		local mid = Vector3.new((from.X + dest.X) / 2, X.GY, (from.Z + dest.Z) / 2)
+		local line = fxPart({ Size = Vector3.new(4, 0.25, len), CFrame = CFrame.lookAt(mid, Vector3.new(dest.X, X.GY, dest.Z)), Color = Color3.fromRGB(255, 60, 50), Material = Enum.Material.Neon, Transparency = 0.7, Name = "Warn" }, 0.7)
+		TweenService:Create(line, TweenInfo.new(0.7, Enum.EasingStyle.Linear), { Transparency = 0.3 }):Play()
+		task.delay(0.7, function()
+			rec.sp = nil
+			if ok() then
+				local p2, h2 = playerPos(player)
+				if p2 and flat(p2).Magnitude > VILLAGE_R + 2 then
+					local to = flat(p2 - from)
+					local along = math.clamp(to:Dot(dir), 0, len)
+					if (to - dir * along).Magnitude <= 4.5 then
+						X.hitPlayer(player, h2, rec, d.atk * 1.6)
+					end
+				end
+				rec.root.CFrame = CFrame.lookAt(Vector3.new(dest.X, from.Y, dest.Z), Vector3.new(dest.X, from.Y, dest.Z) + dir)
+			end
+		end)
+	end
+	return true
+end
+
+---------------------------------------------------------------- 🥚 알 훔치기 · 🐾 펫
+X.NEST = Vector3.new(math.cos(1.1) * 124, 0, math.sin(1.1) * 124)
+X.EG = { carrier = nil, cd = 0, awake = false, wake = 0, fireT = 0, biteT = 0, pos = X.NEST + Vector3.new(7, 0, 3) }
+function X.eggBuild()
+	local m = Instance.new("Model")
+	m.Name = "LOF_Nest"
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		part({ Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6), Position = X.NEST + Vector3.new(math.cos(a) * 4.4, 0.9, math.sin(a) * 4.4), Color = Color3.fromRGB(107, 90, 72), Material = Enum.Material.Slate, Name = "NestRock" }).Parent = m
+	end
+	part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7.6, 7.6), CFrame = CFrame.new(X.NEST + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(201, 164, 74), Material = Enum.Material.Grass, Name = "Straw" }).Parent = m
+	local egg = part({ Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 3.4, 2.6), Position = X.NEST + Vector3.new(0, 2.4, 0), Color = Color3.fromRGB(255, 233, 168), Material = Enum.Material.Neon, CanCollide = false, Name = "Egg" })
+	egg.Parent = m
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 200, 0, 40)
+	bb.StudsOffset = Vector3.new(0, 5, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 160
+	bb.Parent = egg
+	local tl = Instance.new("TextLabel")
+	tl.BackgroundTransparency = 1
+	tl.Size = UDim2.new(1, 0, 1, 0)
+	tl.Font = Enum.Font.SourceSansBold
+	tl.TextSize = 24
+	tl.TextColor3 = Color3.fromRGB(255, 233, 168)
+	tl.TextStrokeTransparency = 0.2
+	tl.Text = "🥚 용의 둥지"
+	tl.Parent = bb
+	m.Parent = workspace
+	X.EG.egg = egg
+	-- 어미 용 (움직이는 건 서버가 직접 옮김)
+	local dm = Instance.new("Model")
+	dm.Name = "어미 용"
+	local red = Color3.fromRGB(208, 74, 58)
+	local body = part({ Size = Vector3.new(5, 4.4, 9), CFrame = CFrame.new(X.EG.pos + Vector3.new(0, 3.4, 0)), Color = red, CanCollide = false, Name = "Body" })
+	body.Parent = dm
+	dm.PrimaryPart = body
+	local function add(size, off, color, mat)
+		local p = part({ Size = size, CFrame = body.CFrame * off, Color = color or red, Material = mat or Enum.Material.SmoothPlastic, CanCollide = false, Name = "DragonPart" })
+		p.Parent = dm
+		return p
+	end
+	add(Vector3.new(3.2, 3, 4), CFrame.new(0, 2.2, -5.6))
+	add(Vector3.new(0.7, 0.7, 0.4), CFrame.new(-0.9, 2.8, -7.6), Color3.fromRGB(255, 230, 90), Enum.Material.Neon)
+	add(Vector3.new(0.7, 0.7, 0.4), CFrame.new(0.9, 2.8, -7.6), Color3.fromRGB(255, 230, 90), Enum.Material.Neon)
+	add(Vector3.new(8, 0.4, 5), CFrame.new(-5.6, 2.6, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color3.fromRGB(150, 40, 40))
+	add(Vector3.new(8, 0.4, 5), CFrame.new(5.6, 2.6, 0) * CFrame.Angles(0, 0, math.rad(20)), Color3.fromRGB(150, 40, 40))
+	add(Vector3.new(1.8, 1.8, 7), CFrame.new(0, -0.4, 7.4), Color3.fromRGB(170, 55, 45))
+	for _, sx in ipairs({ -1.8, 1.8 }) do
+		for _, sz in ipairs({ -3, 3 }) do
+			add(Vector3.new(1.4, 2.6, 1.4), CFrame.new(sx, -2.6, sz), Color3.fromRGB(170, 55, 45))
+		end
+	end
+	dm.Parent = workspace
+	X.EG.dragon = dm
+end
+
+function X.eggDrop(text)
+	local e = X.EG
+	local who = e.carrier
+	e.carrier = nil
+	e.awake = false
+	e.cd = os.clock() + 6
+	if e.held then
+		e.held:Destroy()
+		e.held = nil
+	end
+	if who and who.Parent and pdata[who] then
+		evFx:FireClient(who, "egg", { carry = false })
+		evFx:FireClient(who, "say", { text = text })
+	end
+end
+
+function X.hatch(player)
+	local info = pdata[player]
+	local c = info and info.c
+	if not c then
+		return
+	end
+	local r = math.random()
+	local tier = r < 0.05 and 3 or r < 0.32 and 2 or 1
+	local pool = X.EGG_POOL[tier]
+	local k = pool[math.random(#pool)]
+	local p = X.PETS[k]
+	local gold = 40 * c.lv
+	local text
+	c.st.eg = c.st.eg + 1
+	if not table.find(c.pets, k) then
+		table.insert(c.pets, k)
+		c.ps[k] = 1
+		if not c.pet then
+			c.pet = k
+		end
+		text = "🐣 알에서 새 펫 「" .. p.n .. "」이(가) 나왔음!\n" .. p.d .. " · 🎒 가방의 펫 칸에서 데려가기"
+	elseif X.stars(c, k) < 5 then
+		c.ps[k] = X.stars(c, k) + 1
+		text = "🐣 「" .. p.n .. "」 별이 올랐음! " .. string.rep("★", c.ps[k]) .. "\n능력이 더 좋아짐"
+	else
+		gold = gold * 5
+		text = "🐣 「" .. p.n .. "」은(는) 이미 ★★★★★ → 골드를 더 받음"
+	end
+	c.gold = c.gold + gold
+	info.dirty = true
+	X.offer(c)
+	applyCharacter(player)
+	sendState(player)
+	evFx:FireClient(player, "banner", { text = ({ "🥚 알 훔치기 성공!", "💎 희귀한 알!", "🌟 영웅의 알!!" })[tier], big = tier > 1 })
+	evFx:FireClient(player, "say", { text = text .. "\n+" .. gold .. "🪙", t = 5 })
+	task.spawn(saveData, player)
+end
+
+function X.eggStep(dt)
+	local e = X.EG
+	if not e.egg or not e.dragon then
+		return
+	end
+	local now = os.clock()
+	local here = not e.carrier and now >= e.cd
+	e.egg.Transparency = here and 0 or 1
+	if here then
+		for _, player in ipairs(Players:GetPlayers()) do
+			local info, _, hrp = X.alive(player)
+			if info and flat(hrp.Position - X.NEST).Magnitude < 7 then
+				e.carrier = player
+				e.awake = true
+				e.wake = now + 1.4 -- 어미 용이 깨어나는 동안 달아날 틈
+				e.fireT = now + 3
+				local held = Instance.new("Part")
+				held.Shape = Enum.PartType.Ball
+				held.Size = Vector3.new(2, 2.6, 2)
+				held.Color = Color3.fromRGB(255, 233, 168)
+				held.Material = Enum.Material.Neon
+				held.CanCollide = false
+				held.Massless = true
+				held.Name = "LOF_Egg"
+				held.CFrame = hrp.CFrame * CFrame.new(0, 4.6, 0)
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = hrp
+				w.Part1 = held
+				w.Parent = held
+				held.Parent = player.Character
+				e.held = held
+				evFx:FireClient(player, "egg", { carry = true })
+				evFx:FireClient(player, "banner", { text = "🥚 알을 훔쳤다! 달려!" })
+				evFx:FireClient(player, "say", { text = "어미 용이 쫓아옴! 마을 안까지 달아나기", t = 3 })
+				for _, other in ipairs(Players:GetPlayers()) do
+					if other ~= player and pdata[other] and pdata[other].c then
+						evFx:FireClient(other, "say", { text = "🥚 " .. player.Name .. " 이(가) 알을 훔쳤음! 어미 용을 막아 주기" })
+					end
+				end
+				break
+			end
+		end
+	end
+	local target = nil
+	if e.carrier then
+		local info, hum, hrp = nil, nil, nil
+		if e.carrier.Parent then
+			info, hum, hrp = X.alive(e.carrier)
+		end
+		if not info then
+			X.eggDrop("💫 알을 떨어뜨렸음… 알은 둥지로 돌아감")
+		elseif flat(hrp.Position).Magnitude < VILLAGE_R - 2 then
+			local who = e.carrier
+			e.carrier = nil
+			e.awake = false
+			e.cd = now + 75
+			if e.held then
+				e.held:Destroy()
+				e.held = nil
+			end
+			evFx:FireClient(who, "egg", { carry = false })
+			X.hatch(who)
+		else
+			target = hrp.Position
+			-- 어미 용: 물기 · 불덩이
+			local d = flat(target - e.pos).Magnitude
+			if now >= e.wake then
+				if d < 6 and now >= e.biteT then
+					e.biteT = now + 1.2
+					X.hitPlayer(e.carrier, hum, nil, 15 * 1.5)
+				end
+				if now >= e.fireT and d > 6 and d < 52 then
+					e.fireT = now + 2.3
+					local spot = Vector3.new(target.X, 0, target.Z)
+					local who = e.carrier
+					X.tele(spot, 5, 1.1)
+					local fb = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), Position = e.pos + Vector3.new(0, 6, 0), Color = Color3.fromRGB(255, 122, 42), Material = Enum.Material.Neon, Name = "Fireball" }, 1.15)
+					TweenService:Create(fb, TweenInfo.new(1.1, Enum.EasingStyle.Linear), { Position = spot + Vector3.new(0, 1, 0) }):Play()
+					task.delay(1.1, function()
+						X.ring(spot, 5, Color3.fromRGB(255, 122, 42), 0.3)
+						local p2, h2 = playerPos(who)
+						if p2 and flat(p2).Magnitude > VILLAGE_R and flat(p2 - spot).Magnitude <= 5 then
+							X.hitPlayer(who, h2, nil, 15 * 1.2)
+						end
+					end)
+				end
+			end
+		end
+	end
+	-- 어미 용 움직임: 깨어 있으면 알 도둑을 쫓고, 아니면 둥지 옆으로 돌아감
+	local goal = target or (X.NEST + Vector3.new(7, 0, 3))
+	local spd = target and (now >= e.wake and 12 or 0) or 16
+	local to = flat(goal - e.pos)
+	local d = to.Magnitude
+	if spd > 0 and d > (target and 3.5 or 0.6) then
+		local step = math.min(spd * dt, d)
+		local np = e.pos + to.Unit * step
+		local f = flat(np)
+		if f.Magnitude < VILLAGE_R + 6 then
+			f = f.Unit * (VILLAGE_R + 6)
+		end
+		e.pos = Vector3.new(f.X, 0, f.Z)
+		local at = e.pos + Vector3.new(0, 3.4 + (target and 2 or 0), 0)
+		e.dragon:PivotTo(CFrame.lookAt(at, at + to.Unit))
+	end
+end
+
+-- 캐릭터 옆에 펫을 붙임 (applyCharacter 끝에서 부름)
+function X.dress(char, c)
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local p = c.pet and X.PETS[c.pet]
+	if not hrp or not p then
+		return
+	end
+	local body = attach(char, hrp, Vector3.new(1.6, 1.6, 1.6), CFrame.new(2.6, 1.4, 1.4), X.PET_COLOR[c.pet] or Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic)
+	body.Shape = Enum.PartType.Ball
+	body.Name = "LOF_Pet"
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 60, 0, 60)
+	bb.StudsOffset = Vector3.new(0, 1.6, 0)
+	bb.MaxDistance = 80
+	bb.Parent = body
+	local tl = Instance.new("TextLabel")
+	tl.BackgroundTransparency = 1
+	tl.Size = UDim2.new(1, 0, 1, 0)
+	tl.TextSize = 34
+	tl.Font = Enum.Font.SourceSansBold
+	tl.Text = p.i
+	tl.Parent = bb
+end
+
+---------------------------------------------------------------- 🏁 3분 사냥 대결 (같은 서버의 모두가 함께)
+function X.raceList()
+	local l = {}
+	for player, n in pairs(X.race.score) do
+		if player.Parent then
+			table.insert(l, { p = player, name = player.Name, n = n })
+		end
+	end
+	table.sort(l, function(a, b)
+		if a.n ~= b.n then
+			return a.n > b.n
+		end
+		return a.name < b.name
+	end)
+	return l
+end
+function X.raceSend(final)
+	local l = X.raceList()
+	local out = {}
+	for _, o in ipairs(l) do
+		table.insert(out, { name = o.name, n = o.n })
+	end
+	local left = math.max(0, math.ceil(X.race.endT - os.clock()))
+	for _, player in ipairs(Players:GetPlayers()) do
+		if pdata[player] and pdata[player].c then
+			evFx:FireClient(player, "race", { left = left, list = out, done = final == true, me = X.race.score[player] or 0 })
+		end
+	end
+	return l
+end
+function X.raceStep()
+	local r = X.race
+	if not r then
+		return
+	end
+	if os.clock() < r.endT then
+		X.raceSend(false)
+		return
+	end
+	local l = X.raceSend(true)
+	local solo = #l < 2
+	for i, o in ipairs(l) do
+		local info = pdata[o.p]
+		local c = info and info.c
+		if c then
+			local win = i == 1
+			local g = c.lv * (solo and 20 or win and 80 or 30)
+			local best = o.n > c.st.cr
+			if best then
+				c.st.cr = o.n
+			end
+			c.gold = c.gold + g
+			info.dirty = true
+			local head = solo and (best and ("🏁 새 기록! " .. o.n .. "점") or ("🏁 " .. o.n .. "점")) or win and "🏆 사냥 대결 우승!" or "🏁 대결 끝!"
+			local rows = {}
+			for k, q in ipairs(l) do
+				table.insert(rows, k .. "등 " .. q.name .. " " .. q.n .. "점")
+			end
+			evFx:FireClient(o.p, "banner", { text = head, big = win and not solo })
+			evFx:FireClient(o.p, "say", { text = (solo and "" or table.concat(rows, " · ") .. "\n") .. "+" .. g .. "🪙", t = 5 })
+			sendState(o.p)
+		end
+	end
+	X.race = nil
+	X.raceDone = os.clock()
+end
+
+X.evPlay.OnServerEvent:Connect(function(player, act, arg)
+	local info = pdata[player]
+	local c = info and info.c
+	if not c or type(act) ~= "string" then
+		return
+	end
+	if act == "race" then
+		if X.race or os.clock() - (X.raceDone or -99) < 4 then
+			return
+		end
+		X.race = { endT = os.clock() + 180, score = {} }
+		for _, p in ipairs(Players:GetPlayers()) do
+			if pdata[p] and pdata[p].c then
+				X.race.score[p] = 0
+				evFx:FireClient(p, "banner", { text = "🏁 3분 사냥 대결 시작!" })
+				evFx:FireClient(p, "say", { text = player.Name .. " 이(가) 대결을 열었음 · 3분 동안 몬스터를 더 많이 잡기 (★ 정예는 3점)", t = 4 })
+			end
+		end
+		X.raceSend(false)
+	elseif act == "pet" then
+		if arg == nil or arg == false then
+			c.pet = nil
+		elseif type(arg) == "string" and table.find(c.pets, arg) then
+			c.pet = arg
+		else
+			return
+		end
+		info.dirty = true
+		applyCharacter(player)
+		sendState(player)
+	end
+end)
+
+---------------------------------------------------------------- 계속 도는 일 (불꽃 고리 · 펫 공격 · 알 · 대결)
+function X.loop()
+	local DT = 0.1
+	local acc = 0
+	while true do
+		task.wait(DT)
+		X.eggStep(DT)
+		acc = acc + DT
+		if acc >= 1 then
+			acc = 0
+			X.raceStep()
+			local now = os.clock()
+			for _, player in ipairs(Players:GetPlayers()) do
+				local info, _, hrp = X.alive(player)
+				if info then
+					local c = info.c
+					local l = X.pk(c, "fire")
+					if l > 0 and now >= (info.fireT or 0) then
+						info.fireT = now + 2
+						local list = X.mobsNear(hrp.Position, 10)
+						if #list > 0 then
+							X.ring(hrp.Position, 10, Color3.fromRGB(255, 122, 42), 0.35)
+							for _, o in ipairs(list) do
+								hurtMob(player, o.rec, math.max(1, math.floor(info.stats.atk * 0.3 * l + 0.5)), false, true)
+							end
+						end
+					end
+					l = X.pk(c, "pet")
+					if l > 0 and c.pet and now >= (info.petT or 0) then
+						local o = X.mobsNear(hrp.Position, 24)[1]
+						if o then
+							info.petT = now + 3
+							X.bolt(hrp.Position + Vector3.new(2.6, 1.4, 1.4), o.rec.root.Position, Color3.fromRGB(127, 224, 255))
+							hurtMob(player, o.rec, math.max(1, math.floor(info.stats.atk * 0.6 * l + 0.5)), false, true)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- 화면에 보낼 내용에 새 칸을 더함
+function X.stateExtra(player, info, c, t)
+	local cdMul = 1 - 0.08 * X.pk(c, "cd")
+	t.skills = {}
+	for _, s in ipairs(X.skillsOf(c)) do
+		table.insert(t.skills, { n = s.n, i = s.i, cd = s.cd * cdMul, ult = s.ult ~= nil })
+	end
+	t.nextSkill = ""
+	for _, s in ipairs(X.SKILLS[c.job]) do
+		if s.lv > c.lv then
+			t.nextSkill = "다음 스킬: Lv." .. s.lv .. " " .. s.i .. " " .. s.n
+			break
+		end
+	end
+	if t.nextSkill == "" and X.ultTier(c.lv) < 17 then
+		local nt = X.ultTier(c.lv) + 1
+		local u = X.ultOf(c.job, nt)
+		t.nextSkill = "다음 필살기: Lv." .. u.lv .. " " .. u.i .. " " .. u.n
+	end
+	t.pa = X.perkAvail(c)
+	if c.pc then
+		t.pc = {}
+		for _, id in ipairs(c.pc) do
+			local p = X.PERK[id]
+			local l = X.pk(c, id)
+			table.insert(t.pc, { id = id, i = p.i, n = p.n, d = p.d(l + 1), lv = l, max = p.max })
+		end
+	end
+	t.perks = {}
+	for _, p in ipairs(X.PERKS) do
+		local l = X.pk(c, p.id)
+		if l > 0 then
+			table.insert(t.perks, p.i .. " " .. p.n .. " Lv." .. l)
+		end
+	end
+	t.pets = {}
+	for _, k in ipairs(c.pets) do
+		local p = X.PETS[k]
+		table.insert(t.pets, { k = k, n = p.n, i = p.i, d = p.d, stars = X.stars(c, k), on = c.pet == k })
+	end
+	t.kills = c.st.k
+	t.eggs = c.st.eg
+	t.best = c.st.cr
+	t.carry = X.EG.carrier == player
+	t.nest = { x = X.NEST.X, z = X.NEST.Z }
+	-- 로블록스 순위표 (오른쪽 위)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then
+		ls = Instance.new("Folder")
+		ls.Name = "leaderstats"
+		local a = Instance.new("IntValue")
+		a.Name = "레벨"
+		a.Parent = ls
+		local b = Instance.new("IntValue")
+		b.Name = "처치"
+		b.Parent = ls
+		ls.Parent = player
+	end
+	local a, b = ls:FindFirstChild("레벨"), ls:FindFirstChild("처치")
+	if a then
+		a.Value = c.lv
+	end
+	if b then
+		b.Value = c.st.k
+	end
+end
+
 local function mobLoop()
 	local STEP = 0.25
 	while true do
 		task.wait(STEP)
 		for _, rec in ipairs(mobs) do
-			if rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 then
+			if rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 and rec.stun and os.clock() < rec.stun then
+				rec.hum:MoveTo(rec.root.Position) -- 기절: 잠깐 못 움직임
+			elseif rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 then
 				local d = rec.d
 				local pos = rec.root.Position
 				local homeDist = flat(pos - rec.home).Magnitude
@@ -1119,17 +2210,15 @@ local function mobLoop()
 					else
 						local dist = flat(pp - pos).Magnitude
 						rec.hum.WalkSpeed = d.spd
-						if dist > d.reach then
+						if X.special(rec, rec.target, pp, dist) then
+							-- 특수 공격 중
+						elseif dist > d.reach then
 							rec.hum:MoveTo(outsideVillage(pp))
 						else
 							rec.hum:MoveTo(pos)
 							if os.clock() - rec.atkT >= 1.2 then
 								rec.atkT = os.clock()
-								local info = pdata[rec.target]
-								local def = info and info.stats and info.stats.def or 0
-								local dmg = math.max(1, math.floor(d.atk * (0.9 + math.random() * 0.2) - def * 0.5 + 0.5))
-								phum:TakeDamage(dmg)
-								evFx:FireClient(rec.target, "hurt", { n = dmg })
+								X.hitPlayer(rec.target, phum, rec, d.atk)
 							end
 						end
 					end
@@ -1192,6 +2281,7 @@ evChoose.OnServerEvent:Connect(function(player, race, job)
 		return
 	end
 	info.c = { race = race, job = job, lv = 1, exp = 0, gold = 0, inv = {}, eq = {}, pot = 2 }
+	X.loadExtra(info.c, nil)
 	info.dirty = true
 	applyCharacter(player)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -1244,6 +2334,12 @@ evReset.OnServerEvent:Connect(function(player)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	if X.EG.carrier == player then
+		X.eggDrop("")
+	end
+	if X.race then
+		X.race.score[player] = nil
+	end
 	saveData(player)
 	pdata[player] = nil
 end)
@@ -1257,7 +2353,9 @@ end)
 ---------------------------------------------------------------- 시작
 buildWorld()
 spawnAllMobs()
+X.eggBuild()
 task.spawn(mobLoop)
+task.spawn(X.loop)
 task.spawn(function()
 	while true do
 		task.wait(60)
