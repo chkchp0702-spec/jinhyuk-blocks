@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v2.3.1';
+var VER = 'v2.3.2';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -193,7 +193,7 @@ scene.background = canvasTex(16, 512, function (g, w, h) {
   gr.addColorStop(0, '#0a0d33'); gr.addColorStop(0.45, '#2a2f7a'); gr.addColorStop(0.72, '#7a4fa8'); gr.addColorStop(0.9, '#f08a6b'); gr.addColorStop(1, '#ffd08a');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
-var HEMI0 = 0.8, SUN0 = 1.12; // 기본 빛 세기 (v2.0에서 더 밝고 따뜻하게)
+var HEMI0 = 0.72, SUN0 = 1.0; // 기본 빛 세기 (v2.0에서 더 밝고 따뜻하게)
 var hemi = new T.HemisphereLight(0xb4b0ff, 0x4a5a48, HEMI0); scene.add(hemi);
 var sun = new T.DirectionalLight(0xffdcae, SUN0); sun.position.set(-40, 55, 30);
 sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -34; sun.shadow.camera.right = 34; sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34; sun.shadow.camera.far = 160; sun.shadow.bias = -0.0015;
@@ -253,9 +253,9 @@ function house(x, z, rot, wall, roof) {
 var crystal, sparks, shopGems = [], SHOP = { x: 9.5, z: 9.5 }, shopKeeperAt = null;
 (function village() {
   // 가운데 분수 + 떠 있는 수정
-  var base = new T.Mesh(new T.CylinderGeometry(3.4, 3.8, 0.9, 20), mat(0x8d8fa8)); base.position.y = 0.45; base.castShadow = true; base.receiveShadow = true; scene.add(base);
-  var water = new T.Mesh(new T.CylinderGeometry(3, 3, 0.2, 20), new T.MeshBasicMaterial({ color: 0x6fd6ff, transparent: true, opacity: 0.75 })); water.position.y = 0.88; scene.add(water);
-  crystal = new T.Mesh(new T.OctahedronGeometry(1.1, 0), new T.MeshBasicMaterial({ color: 0x8f7bff })); crystal.position.y = 3.2; scene.add(crystal);
+  var base = new T.Mesh(new T.CylinderGeometry(3.4, 3.8, 0.9, 20), mat(0x6c6e88)); base.position.y = 0.45; base.castShadow = true; base.receiveShadow = true; scene.add(base);
+  var water = new T.Mesh(new T.CylinderGeometry(3, 3, 0.2, 20), new T.MeshBasicMaterial({ color: 0x3f9fd8, transparent: true, opacity: 0.75 })); water.position.y = 0.88; scene.add(water);
+  crystal = new T.Mesh(new T.OctahedronGeometry(1.1, 0), new T.MeshLambertMaterial({ color: 0x6a58d8, emissive: 0x2a2060 })); // 스스로 빛나는 흰 덩어리로 보이지 않게 (v2.3.2) crystal.position.y = 3.2; scene.add(crystal);
   var pl = new T.PointLight(0x9f8bff, 0.6, 26); pl.position.y = 3.4; scene.add(pl);
   solids.push({ x: 0, z: 0, r: 3.9 });
   // 상점: 천막 가판대 + 상점 주인
@@ -411,8 +411,9 @@ function hpSprite(m) {
 }
 
 // ───────── 상태 ─────────
-var P = { x: 0, z: 9, rot: Math.PI, hp: 1, st: null, mesh: null, atkCd: 0, swing: 0, lastHurt: 99, dead: 0, moving: false };
+var P = { x: 0, z: 15, rot: Math.PI, hp: 1, st: null, mesh: null, atkCd: 0, swing: 0, lastHurt: 99, dead: 0, moving: false };
 var mobs = [], projs = [], fx = [];
+var CAM_FOUNT = [{ x: 0, z: 0, r: 4.2, h: 7 }];
 var cam = { yaw: Math.PI, pitch: 0.32, dist: 11 }; // v2.2: 조금 더 가까이·낮게 (영웅이 더 크게, 먼 풍경이 더 보이게)
 var playing = false, paused = false, tNow = 0, shake = 0, potCd = 0;
 
@@ -842,7 +843,7 @@ function step(dt) {
   // 플레이어
   if (P.dead > 0) {
     P.dead -= dt; u.body.rotation.x = Math.min(1.5, u.body.rotation.x + dt * 5);
-    if (P.dead <= 0) { if (REG !== 0) loadRegion(0); P.x = 0; P.z = 9; P.hp = P.st.maxHp; u.body.rotation.x = 0; mobs.forEach(function (m) { if (!m.dead) m.state = 'home'; }); hud(); msg('🏘️ 초보자 마을에서 다시 일어났음', 2); }
+    if (P.dead <= 0) { if (REG !== 0) loadRegion(0); P.x = 0; P.z = 15; P.hp = P.st.maxHp; u.body.rotation.x = 0; mobs.forEach(function (m) { if (!m.dead) m.state = 'home'; }); hud(); msg('🏘️ 초보자 마을에서 다시 일어났음', 2); }
   } else {
     var mx = joy.x + ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
     var mz = joy.y + ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - ((keys.KeyW || keys.ArrowUp) ? 1 : 0);
@@ -954,7 +955,8 @@ function placeCam() {
   if (cam.tx == null || Math.hypot(P.x - cam.tx, P.z - cam.tz) > 12) { cam.tx = P.x; cam.tz = P.z; } cam.tx += (P.x - cam.tx) * 0.22; cam.tz += (P.z - cam.tz) * 0.22; // 카메라가 부드럽게 따라옴
   var cp = Math.cos(cam.pitch), tx = cam.tx, tz = cam.tz;
   // 언덕·큰 건물이 카메라를 가리면 카메라를 당겨 옴 (v1.4)
-  var cd = cam.dist, ol = OBST[REG], cdx = Math.sin(cam.yaw) * cp, cdy = Math.sin(cam.pitch), cdz = Math.cos(cam.yaw) * cp;
+  var cd = cam.dist, ol = REG === 0 ? CAM_FOUNT.concat(OBST[0] || []) : OBST[REG], // 마을에서는 가운데 분수·수정도 카메라가 피함 (v2.3.2: 카메라가 수정 속에 들어가 화면이 하얗게 가려지던 것)
+       cdx = Math.sin(cam.yaw) * cp, cdy = Math.sin(cam.pitch), cdz = Math.cos(cam.yaw) * cp;
   if (ol && ol.length) for (var cq = 1; cq <= 10; cq++) { var cf = cq / 10 * cam.dist, cpx = tx + cdx * cf, cpy = 2 + cdy * cf, cpz = tz + cdz * cf, chit = false; for (var ci = 0; ci < ol.length; ci++) { var co = ol[ci]; if (cpy < (co.h || 8) + 0.8 && Math.hypot(cpx - co.x, cpz - co.z) < co.r * 1.03 + 0.5) { chit = true; break; } } if (chit) { cd = Math.max(3, cf - cam.dist / 10 - 0.3); break; } }
   cam.cd = cam.cd == null ? cd : cam.cd + (cd - cam.cd) * (cd < cam.cd ? 0.5 : 0.08);
   var th = terrH(tx, tz); cam.th = cam.th == null ? th : cam.th + (th - cam.th) * 0.25; // 땅 높이를 따라 카메라도 오르내림
@@ -991,7 +993,7 @@ function enterGame() {
   if (P.mesh) scene.remove(P.mesh);
   P.mesh = buildHero({ race: C.race, job: C.job, wg: myWg(), adv: C.adv }); scene.add(P.mesh);
   ensure(C); var gift = balGift(); if (REG !== 0) loadRegion(0);
-  P.st = calcStats(C); P.hp = P.st.maxHp; P.x = 0; P.z = 9; P.rot = 0; P.dead = 0; P.atkCd = 0; P.buff = null; P.riding = false; P.awake = 0; P.inv = 0; P.rollT = 0; if (!chests.length) placeChests();
+  P.st = calcStats(C); P.hp = P.st.maxHp; P.x = 0; P.z = 15; P.rot = 0; P.dead = 0; P.atkCd = 0; P.buff = null; P.riding = false; P.awake = 0; P.inv = 0; P.rollT = 0; if (!chests.length) placeChests();
   cam.yaw = Math.PI; cam.pitch = 0.32;
   $('atkE').textContent = JOBS[C.job].icon;
   show(null); hudOn(true); playing = true; paused = false; hud(); save(); NET.start(); rebuildSkills(); setPet(); questHud(); $('bMount').style.display = C.mount ? 'block' : 'none';
@@ -1122,7 +1124,7 @@ function loadRegion(id) {
   r0Objs.forEach(function (o) { o.visible = id === 0 && !o.userData.gone; });
   if (id !== 0 && !regGroups[id]) buildRegion(id);
   for (var k in regGroups) regGroups[k].visible = (+k === id);
-  if (id === 0) { solids = solids0; curR = WORLD_R; SAFE = VILLAGE_R; scene.fog.color.set(0x2a2f6e); hemi.color.set(0xa9a2ff); spawnMobs(); P.x = 0; P.z = 9; P.rot = 0; cam.yaw = Math.PI; }
+  if (id === 0) { solids = solids0; curR = WORLD_R; SAFE = VILLAGE_R; scene.fog.color.set(0x2a2f6e); hemi.color.set(0xa9a2ff); spawnMobs(); P.x = 0; P.z = 15; P.rot = 0; cam.yaw = Math.PI; }
   else { solids = regSolids[id]; curR = R.trial ? 42 : 100; SAFE = 9; scene.fog.color.set(R.fog); hemi.color.set(new T.Color(R.fog).lerp(new T.Color(0xffffff), 0.6)); if (R.tower) { towerF = Math.floor(C.st.t / 10) * 10 + 1; towerWait = 0; towerSpawn(); } else if (R.camp) campStart(); else spawnRegionMobs(id); P.x = 0; P.z = 4.5; P.rot = Math.PI; cam.yaw = 0; }
   if (!R.camp) campLeave(); v9Region(); BGM.vicT = 0; P.riding = false; zoneNow = ''; $('boss').style.display = 'none'; scene.background = skyFor(id); skyApply(id); placeChests(); hazardClear(); ambFor(id); combo = 0; comboT = 0; $('combo').style.opacity = 0;
   if (id !== 0 && !R.tower && !R.camp) msg(R.icon + ' ' + R.name + (R.trial ? '\n👑 시험의 보스를 쓰러뜨리기' : '\n몬스터 Lv.' + R.lv[0] + '~' + R.lv[1] + ' · 북쪽 끝에 👑 보스' + (R.raid ? ' (친구와 함께 추천)' : '')), 4);
@@ -1602,7 +1604,7 @@ function ppInit() {
   PP.bright = sm('uniform sampler2D t; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.86, 1.0, l) * 0.9, 1.0); }', { t: { value: null } });
   PP.blur = sm('uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227; c += (texture2D(t, vUv + d * 1.38).rgb + texture2D(t, vUv - d * 1.38).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.23).rgb + texture2D(t, vUv - d * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, d: { value: new T.Vector2() } });
   PP.copy = sm('uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
-  PP.fin = sm('uniform sampler2D t; uniform sampler2D b; uniform sampler2D f; uniform float k; void main(){ vec3 s0 = texture2D(t, vUv).rgb; float fa = smoothstep(0.27, 0.5, abs(vUv.y - 0.53)) * 0.8; vec3 c = mix(s0, texture2D(f, vUv).rgb, fa) + texture2D(b, vUv).rgb * k; vec3 hi = max(c - 0.72, 0.0); c = c - hi + hi / (1.0 + hi * 2.2); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(g), c, 1.2); c = (c - 0.5) * 1.08 + 0.5; c += (g - 0.5) * vec3(0.035, 0.005, -0.04); float vg = smoothstep(0.55, 1.05, length(vUv - 0.5) * 1.25); c *= 1.0 - vg * 0.22; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, b: { value: null }, f: { value: null }, k: { value: 0.55 } });
+  PP.fin = sm('uniform sampler2D t; uniform sampler2D b; uniform sampler2D f; uniform float k; void main(){ vec3 s0 = texture2D(t, vUv).rgb; float fa = smoothstep(0.27, 0.5, abs(vUv.y - 0.53)) * 0.8; vec3 c = mix(s0, texture2D(f, vUv).rgb, fa) + texture2D(b, vUv).rgb * k; vec3 hi = max(c - 0.72, 0.0); c = c - hi + hi / (1.0 + hi * 2.2); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(g), c, 1.2); c = (c - 0.5) * 1.08 + 0.5; c += (g - 0.5) * vec3(0.035, 0.005, -0.04); float vg = smoothstep(0.55, 1.05, length(vUv - 0.5) * 1.25); c *= 1.0 - vg * 0.22; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, b: { value: null }, f: { value: null }, k: { value: 0.4 } });
 }
 function ppSize() {
   var sz = renderer.getDrawingBufferSize(new T.Vector2()), w = sz.x, h = sz.y; if (PP.w === w && PP.h === h) return;
@@ -3264,7 +3266,8 @@ function driftStep(dt) {
     else { q.y += q.sp * 1.7 * dt; q.x += Math.sin(tNow * 1.3 + q.ph) * 0.7 * dt; q.z += Math.cos(tNow * 1.1 + q.ph) * 0.7 * dt; }
     if (q.y < 0.1) q.y = 9; else if (q.y > 9) q.y = 0.2;
     if (q.x - P.x > 25) q.x -= 50; else if (q.x - P.x < -25) q.x += 50; if (q.z - P.z > 25) q.z -= 50; else if (q.z - P.z < -25) q.z += 50;
-    driftO.position.set(q.x, q.y, q.z); driftO.rotation.set(tNow * q.sp * 2.1 + q.ph, q.ph, tNow * q.sp * 1.3); var sc = driftMode === 2 ? 0.55 : 1; driftO.scale.set(sc, sc, sc); driftO.updateMatrix(); drift.setMatrixAt(i, driftO.matrix);
+    driftO.position.set(q.x, q.y, q.z); driftO.rotation.set(tNow * q.sp * 2.1 + q.ph, q.ph, tNow * q.sp * 1.3); var sc = driftMode === 2 ? 0.55 : 1, cdq = Math.hypot(q.x - camera.position.x, q.y + terrH(q.x, q.z) - camera.position.y, q.z - camera.position.z); if (cdq < 5) sc *= Math.max(0, (cdq - 2.5) / 2.5); // 카메라 코앞의 잎은 안 그림 (렌즈를 덮어 화면이 하얗게 가려지던 것, v2.3.2)
+    driftO.scale.set(sc, sc, sc); driftO.updateMatrix(); drift.setMatrixAt(i, driftO.matrix);
   }
   drift.instanceMatrix.needsUpdate = true;
 }
