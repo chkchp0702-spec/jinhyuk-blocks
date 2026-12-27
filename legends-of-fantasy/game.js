@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v1.2';
+var VER = 'v1.3';
 var T = THREE;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -128,7 +128,7 @@ function applyGfx() {
   var hi = opt.gfx !== 'low'; // 최고(빛 번짐+그림자) · 좋게(그림자) · 가볍게
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opt.gfx === 'high' ? 1.5 : hi ? 2 : 1));
   renderer.shadowMap.enabled = hi;
-  if (sun) sun.castShadow = hi;
+  if (sun) { sun.castShadow = hi; var sz = opt.gfx === 'high' ? 2048 : 1024; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   $('vig').style.display = opt.gfx === 'low' ? 'none' : '';
   scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
   resize(); gfxModels(); if (typeof grassCount === 'function') grassCount();
@@ -1543,16 +1543,17 @@ function ppInit() {
   PP.quad = new T.Mesh(new T.PlaneGeometry(2, 2), null); PP.quad.frustumCulled = false; PP.qs.add(PP.quad);
   PP.bright = sm('uniform sampler2D t; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.86, 1.0, l) * 0.9, 1.0); }', { t: { value: null } });
   PP.blur = sm('uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227; c += (texture2D(t, vUv + d * 1.38).rgb + texture2D(t, vUv - d * 1.38).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.23).rgb + texture2D(t, vUv - d * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, d: { value: new T.Vector2() } });
-  PP.fin = sm('uniform sampler2D t; uniform sampler2D b; uniform float k; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * k; vec3 hi = max(c - 0.72, 0.0); c = c - hi + hi / (1.0 + hi * 2.2); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(g), c, 1.2); c = (c - 0.5) * 1.08 + 0.5; c += (g - 0.5) * vec3(0.035, 0.005, -0.04); gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, b: { value: null }, k: { value: 0.55 } });
+  PP.copy = sm('uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }', { t: { value: null } });
+  PP.fin = sm('uniform sampler2D t; uniform sampler2D b; uniform sampler2D f; uniform float k; void main(){ vec3 s0 = texture2D(t, vUv).rgb; float fa = smoothstep(0.27, 0.5, abs(vUv.y - 0.53)) * 0.8; vec3 c = mix(s0, texture2D(f, vUv).rgb, fa) + texture2D(b, vUv).rgb * k; vec3 hi = max(c - 0.72, 0.0); c = c - hi + hi / (1.0 + hi * 2.2); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(g), c, 1.2); c = (c - 0.5) * 1.08 + 0.5; c += (g - 0.5) * vec3(0.035, 0.005, -0.04); float vg = smoothstep(0.55, 1.05, length(vUv - 0.5) * 1.25); c *= 1.0 - vg * 0.22; gl_FragColor = vec4(c, 1.0); }', { t: { value: null }, b: { value: null }, f: { value: null }, k: { value: 0.55 } });
 }
 function ppSize() {
   var sz = renderer.getDrawingBufferSize(new T.Vector2()), w = sz.x, h = sz.y; if (PP.w === w && PP.h === h) return;
-  ['rtS', 'rtA', 'rtB'].forEach(function (k) { if (PP[k]) PP[k].dispose(); });
+  ['rtS', 'rtA', 'rtB', 'rtC', 'rtD'].forEach(function (k) { if (PP[k]) PP[k].dispose(); });
   var o = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
   PP.rtS = renderer.capabilities.isWebGL2 ? new T.WebGLMultisampleRenderTarget(w, h, o) : new T.WebGLRenderTarget(w, h, o);
   PP.rtS.texture.encoding = T.sRGBEncoding;
   var w4 = Math.max(2, w >> 2), h4 = Math.max(2, h >> 2); o.depthBuffer = false;
-  PP.rtA = new T.WebGLRenderTarget(w4, h4, o); PP.rtB = new T.WebGLRenderTarget(w4, h4, o); PP.w = w; PP.h = h; PP.w4 = w4; PP.h4 = h4;
+  PP.rtA = new T.WebGLRenderTarget(w4, h4, o); PP.rtB = new T.WebGLRenderTarget(w4, h4, o); PP.rtC = new T.WebGLRenderTarget(w4, h4, o); PP.rtD = new T.WebGLRenderTarget(w4, h4, o); PP.w = w; PP.h = h; PP.w4 = w4; PP.h4 = h4;
 }
 function ppRender() {
   if (!PP) ppInit(); ppSize();
@@ -1563,7 +1564,10 @@ function ppRender() {
     PP.blur.uniforms.t.value = PP.rtA.texture; PP.blur.uniforms.d.value.set((1 + i * 1.6) / PP.w4, 0); pass(PP.blur, PP.rtB);
     PP.blur.uniforms.t.value = PP.rtB.texture; PP.blur.uniforms.d.value.set(0, (1 + i * 1.6) / PP.h4); pass(PP.blur, PP.rtA);
   }
-  PP.fin.uniforms.t.value = PP.rtS.texture; PP.fin.uniforms.b.value = PP.rtA.texture; pass(PP.fin, null);
+  PP.copy.uniforms.t.value = PP.rtS.texture; pass(PP.copy, PP.rtC);
+  PP.blur.uniforms.t.value = PP.rtC.texture; PP.blur.uniforms.d.value.set(1.5 / PP.w4, 0); pass(PP.blur, PP.rtD);
+  PP.blur.uniforms.t.value = PP.rtD.texture; PP.blur.uniforms.d.value.set(0, 1.5 / PP.h4); pass(PP.blur, PP.rtC);
+  PP.fin.uniforms.t.value = PP.rtS.texture; PP.fin.uniforms.b.value = PP.rtA.texture; PP.fin.uniforms.f.value = PP.rtC.texture; pass(PP.fin, null);
 }
 var GFX_NAME = { high: '최고 ✨', mid: '좋게', low: '가볍게 ⚡' }, fpsN = 0, fpsT = 0;
 function fpsWatch(dt) { // 폰이 버거워하면 그래픽을 한 단계 내림
@@ -2644,7 +2648,40 @@ function wbStep(dt) {
   if (!WB.go && m.dead && slot !== WB.slot && el < WB.stay - 30 && C.lv >= 3 && !EGG.carry && !ctOn()) { WB.slot = slot; wbAppear(slot, WB.stay - el); }
   if (WB.go && !m.dead) { m.life -= dt; WB.beam.rotation.y += dt; WB.beam.position.set(m.x, 35, m.z); if (m.life <= 0) wbGone('🐲 침공한 용이 날아가 버렸음…'); }
 }
-function v12Step(dt) { pondStep(dt); wbStep(dt); }
+function v12Step(dt) { pondStep(dt); wbStep(dt); lifeStep(dt); }
+
+
+// ───────── v1.3 (그래픽): 구름 모양·구름 그림자 · 빛줄기 · 나비·새 ─────────
+var cloudTex = canvasTex(256, 128, function (g, w, h) { var rg = rngOf(77), i; g.clearRect(0, 0, w, h); for (i = 0; i < 26; i++) { var x = 40 + rg() * (w - 80), y = 54 + rg() * 34 - Math.abs(x - w / 2) * 0.08, r = 16 + rg() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } });
+clouds.children.forEach(function (s, i) { s.material.map = cloudTex; s.material.opacity = 0.5 + (i % 4) * 0.08; s.scale.set(70 + (i % 5) * 16, 30 + (i % 3) * 7, 1); s.material.needsUpdate = true; });
+var shadeTex = canvasTex(256, 256, function (g, w, h) { var rg = rngOf(808), i, dx, dy; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (i = 0; i < 13; i++) { var x = rg() * w, y = rg() * h, r = 30 + rg() * 46; for (dx = -1; dx <= 1; dx++) for (dy = -1; dy <= 1; dy++) { var cx = x + dx * w, cy = y + dy * h, gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(20,30,70,.3)'); gr.addColorStop(1, 'rgba(20,30,70,0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); } } });
+shadeTex.wrapS = shadeTex.wrapT = T.RepeatWrapping; shadeTex.repeat.set(3.2, 3.2);
+var shadeMesh = new T.Mesh(new T.CircleGeometry(229, 40), new T.MeshBasicMaterial({ map: shadeTex, blending: T.MultiplyBlending, transparent: true, depthWrite: false, fog: false })); shadeMesh.rotation.x = -Math.PI / 2; shadeMesh.position.y = 0.11; shadeMesh.renderOrder = 1; scene.add(shadeMesh);
+// 빛줄기: 해 쪽에서 비스듬히 내려오는 옅은 빛 (플레이어 둘레를 따라다님)
+var rayTex = canvasTex(32, 128, function (g, w, h) { var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.25, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); var gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, w, h); });
+var rays = new T.Group(), rayList = [];
+(function () { var rg = rngOf(31); for (var i = 0; i < 9; i++) { var m = new T.Mesh(new T.PlaneGeometry(5 + rg() * 5, 44), new T.MeshBasicMaterial({ map: rayTex, color: 0xffe2b0, transparent: true, opacity: 0.085, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide })); var a = rg() * 6.283, r = 16 + rg() * 30; m.userData = { ox: Math.cos(a) * r, oz: Math.sin(a) * r, ph: rg() * 6 }; m.rotation.set(0, 0.6, 0.62); m.position.y = 17; rays.add(m); rayList.push(m); } scene.add(rays); })();
+// 나비 (밝은 곳)와 새 (하늘)
+var bflies = [], birds = [];
+(function () {
+  var cols = [0xffd24a, 0xff8ab0, 0x9fdcff, 0xffffff, 0xb49bff, 0xffa24a], wg = new T.PlaneGeometry(0.34, 0.26); wg.translate(0.17, 0, 0);
+  for (var i = 0; i < 16; i++) { var g = new T.Group(), mt = new T.MeshBasicMaterial({ color: cols[i % 6], side: T.DoubleSide }), a = new T.Mesh(wg, mt), b = new T.Mesh(wg, mt); b.scale.x = -1; g.add(a); g.add(b); g.userData = { a: a, b: b, x: 0, z: 0, tx: 0, tz: 0, y: 1, ph: i * 1.7, t: 0, far: true }; scene.add(g); bflies.push(g); }
+  var bg = new T.PlaneGeometry(1.5, 0.5); bg.translate(0.75, 0, 0); var bm = new T.MeshBasicMaterial({ color: 0x1a1c2e, side: T.DoubleSide, fog: false });
+  for (i = 0; i < 7; i++) { g = new T.Group(); a = new T.Mesh(bg, bm); b = new T.Mesh(bg, bm); b.scale.x = -1; a.rotation.x = b.rotation.x = -Math.PI / 2; g.add(a); g.add(b); g.userData = { a: a, b: b, r: 30 + i * 9, sp: 0.1 + (i % 3) * 0.035, ph: i * 0.9, y: 30 + (i % 4) * 4 }; scene.add(g); birds.push(g); }
+})();
+function lifeStep(dt) {
+  var R = REGIONS[REG], hi = opt.gfx !== 'low', open = !(R.trial && !R.camp), bright = REG === 0 || REG === 1 || REG === 2 || REG === 4 || (REG === CAMP && !(CP.dark > 0.4)), k = Math.min(1, hemi.intensity / 0.62), i, u;
+  shadeMesh.visible = hi && open; if (shadeMesh.visible) { shadeTex.offset.x = tNow * 0.006; shadeTex.offset.y = tNow * 0.0035; }
+  rays.visible = hi && open && k > 0.6 && REG !== 3; if (rays.visible) for (i = 0; i < rayList.length; i++) { u = rayList[i].userData; rayList[i].position.x = P.x + u.ox; rayList[i].position.z = P.z + u.oz; rayList[i].material.opacity = 0.05 + 0.04 * Math.sin(tNow * 0.5 + u.ph); }
+  for (i = 0; i < bflies.length; i++) {
+    var f = bflies[i]; u = f.userData; f.visible = hi && bright; if (!f.visible) continue;
+    if (u.far || Math.hypot(u.x - P.x, u.z - P.z) > 34) { var a = Math.random() * 6.283, r = 8 + Math.random() * 20; u.x = P.x + Math.cos(a) * r; u.z = P.z + Math.sin(a) * r; u.tx = u.x; u.tz = u.z; u.far = false; }
+    u.t -= dt; if (u.t <= 0) { u.t = 1 + Math.random() * 2.5; u.tx = u.x + (Math.random() - 0.5) * 9; u.tz = u.z + (Math.random() - 0.5) * 9; }
+    var dx = u.tx - u.x, dz = u.tz - u.z, d = Math.hypot(dx, dz); if (d > 0.1) { u.x += dx / d * 1.6 * dt; u.z += dz / d * 1.6 * dt; f.rotation.y = Math.atan2(dx, dz) + Math.PI / 2; }
+    f.position.set(u.x, 1.1 + Math.sin(tNow * 2.3 + u.ph) * 0.45 + Math.sin(tNow * 7 + u.ph) * 0.08, u.z); var w = Math.sin(tNow * 16 + u.ph) * 1.1; u.a.rotation.z = w; u.b.rotation.z = -w;
+  }
+  for (i = 0; i < birds.length; i++) { var b = birds[i]; u = b.userData; b.visible = open; if (!b.visible) continue; var ba = tNow * u.sp + u.ph; b.position.set(P.x + Math.cos(ba) * u.r, u.y + Math.sin(tNow * 0.7 + u.ph) * 1.5, P.z + Math.sin(ba) * u.r); b.rotation.y = -ba; var bw = Math.sin(tNow * 6 + u.ph) * 0.55; u.a.rotation.y = bw; u.b.rotation.y = -bw; }
+}
 
 // ───────── 시작 ─────────
 C = load();
