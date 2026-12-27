@@ -2,7 +2,8 @@ EXTRA_STATE = function(st)
 	st.maxLv = 400; st.lv = 120
 	st.skills = { { n = "회전 베기", i = "🌀", cd = 6, ult = false }, { n = "방패 돌진", i = "🛡️", cd = 9, ult = false }, { n = "전투의 함성", i = "📣", cd = 25, ult = false }, { n = "용사의 포효", i = "🦁", cd = 45, ult = true }, { n = "천둥 망치", i = "🔨", cd = 30, ult = true } }
 	st.nextSkill = "다음 필살기: Lv.140 🌪️ 강철 회오리"; st.pa = 4
-	st.pc = { { id = "atk", i = "🗡️", n = "힘", d = "공격력 +8%", lv = 0, max = 5 }, { id = "zap", i = "⚡", n = "번개", d = "x", lv = 2, max = 5 }, { id = "hp", i = "❤️", n = "튼튼", d = "y", lv = 1, max = 5 } }
+	st.reroll = 2400; st.orb = 3; st.cards = 39; st.gold = 99999
+	st.pc = { { id = "atk", i = "🗡️", n = "힘", d = "공격력 +8%", lv = 0, max = 5, r = 0, rn = "일반" }, { id = "orb", i = "🔮", n = "수호 구슬", d = "z", lv = 0, max = 4, r = 3, rn = "전설" }, { id = "zap", i = "⚡", n = "번개", d = "x", lv = 2, max = 5 }, { id = "hp", i = "❤️", n = "튼튼", d = "y", lv = 1, max = 5 } }
 	st.perks = { "🗡️ 힘 Lv.1" }; st.pets = { { k = "bat", n = "꼬마 박쥐", i = "🦇", d = "치명타 +5%", stars = 3, on = true }, { k = "imp", n = "꼬마 도깨비", i = "👺", d = "골드 +15%", stars = 1, on = false } }
 	st.kills = 12; st.eggs = 2; st.best = 9; st.carry = false; st.nest = { x = 56, z = 110 }
 end
@@ -21,6 +22,7 @@ CLIENT_EXTRA = function(R, st)
 	print("guide:", string.match(all, "➤[^|]*"), "arrow visible:", arrow.Transparency < 1)
 	-- 효과들
 	R.Fx.OnClientEvent:Fire("skill", { idx = 4, n = "용사의 포효", i = "🦁", cd = 45, ult = true })
+	R.Fx.OnClientEvent:Fire("tag", { text = "회피!" }); game:GetService("RunService").Heartbeat:Fire(0.03); STEP(0.05, 0.2); local no = 0; for _, ch in ipairs(workspace:GetChildren()) do if ch.Name == "LOF_Orb" then no += 1 end end; assert(no == 3, "orbs " .. no); print("orbs shown", no)
 	R.Fx.OnClientEvent:Fire("say", { text = "말", t = 1 }); R.Fx.OnClientEvent:Fire("banner", { text = "큰 알림", big = true })
 	R.Fx.OnClientEvent:Fire("race", { left = 125, list = { { name = "a", n = 3 }, { name = "b", n = 1 } }, done = false, me = 3 }); STEP(0.05, 0.3)
 	R.Fx.OnClientEvent:Fire("race", { left = 0, list = { { name = "a", n = 3 } }, done = true, me = 3 })

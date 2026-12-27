@@ -522,8 +522,9 @@ for i = 1, 3 do
 	stroke.Thickness = 2
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = b
-	local o = { b = b }
-	o.icon = label(b, "", UDim2.new(1, 0, 0.32, 0), UDim2.new(0, 0, 0.05, 0), PALE, 40)
+	local o = { b = b, stroke = stroke }
+	o.rare = label(b, "", UDim2.new(1, 0, 0.08, 0), UDim2.new(0, 0, 0.01, 0), DIM, 14)
+	o.icon = label(b, "", UDim2.new(1, 0, 0.3, 0), UDim2.new(0, 0, 0.08, 0), PALE, 40)
 	o.icon.TextScaled = true
 	o.name = label(b, "", UDim2.new(1, 0, 0.15, 0), UDim2.new(0, 0, 0.4, 0), GOLD, 24)
 	o.name.TextScaled = true
@@ -537,7 +538,14 @@ for i = 1, 3 do
 		end
 	end)
 end
-U.perkLater = button(U.perkFrame, "나중에 고르기", UDim2.new(0, 220, 0, 40), UDim2.new(0.5, -110, 0.88, 0), PANEL, PALE, 18)
+U.RARE_COLOR = { Color3.fromRGB(154, 163, 216), Color3.fromRGB(79, 168, 255), Color3.fromRGB(176, 112, 255), Color3.fromRGB(243, 207, 107) }
+U.perkLater = button(U.perkFrame, "나중에 고르기", UDim2.new(0, 200, 0, 40), UDim2.new(0.5, 10, 0.88, 0), PANEL, PALE, 18)
+U.perkRe = button(U.perkFrame, "🔄 다시 뽑기", UDim2.new(0, 200, 0, 40), UDim2.new(0.5, -210, 0.88, 0), PANEL, GOLD, 17)
+U.perkRe.Activated:Connect(function()
+	if state and state.pc and state.gold >= (state.reroll or 0) then
+		U.evPerk:FireServer("!reroll")
+	end
+end)
 U.perkLater.Activated:Connect(function()
 	U.perkFrame.Visible = false
 end)
@@ -549,6 +557,8 @@ U.perkBtn.Activated:Connect(function()
 end)
 function U.perkFill()
 	local pc = state and state.pc or {}
+	U.perkRe.Text = "🔄 다시 뽑기 (" .. (state and state.reroll or 0) .. "🪙)"
+	U.perkRe.TextColor3 = state and state.gold >= (state.reroll or 0) and GOLD or DIM
 	for i = 1, 3 do
 		local o = U.perkCards[i]
 		local c = pc[i]
@@ -556,6 +566,10 @@ function U.perkFill()
 		o.id = c and c.id or nil
 		if c then
 			o.icon.Text = c.i
+			o.rare.Text = c.rn or ""
+			o.rare.TextColor3 = U.RARE_COLOR[(c.r or 0) + 1]
+			o.stroke.Color = U.RARE_COLOR[(c.r or 0) + 1]
+			o.stroke.Thickness = (c.r or 0) >= 2 and 4 or 2
 			o.name.Text = c.n
 			o.desc.Text = c.d
 			o.lv.Text = c.lv == 0 and "새 능력" or ("Lv." .. c.lv .. " → Lv." .. (c.lv + 1) .. " (최대 " .. c.max .. ")")
@@ -705,6 +719,11 @@ end
 function U.fx(kind, data)
 	if kind == "say" then
 		showMsg(data.text, data.t or 3)
+	elseif kind == "tag" then
+		local hrp0 = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if hrp0 and U.floatText then
+			U.floatText(hrp0.Position, data.text, Color3.fromRGB(159, 220, 255), 24)
+		end
 	elseif kind == "banner" then
 		U.showBanner(data.text, data.big)
 	elseif kind == "skill" then
@@ -719,6 +738,39 @@ function U.fx(kind, data)
 		U.raceShow(data)
 	end
 end
+
+U.orbs = {}
+function U.orbStep()
+	local n = state and not state.none and state.orb or 0
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	for i = 1, math.max(n, #U.orbs) do
+		local o = U.orbs[i]
+		if i <= n and hrp then
+			if not o then
+				o = Instance.new("Part")
+				o.Shape = Enum.PartType.Ball
+				o.Size = Vector3.new(1.3, 1.3, 1.3)
+				o.Anchored = true
+				o.CanCollide = false
+				o.CanQuery = false
+				o.CastShadow = false
+				o.Material = Enum.Material.Neon
+				o.Color = Color3.fromRGB(143, 123, 255)
+				o.Name = "LOF_Orb"
+				o.Parent = workspace
+				U.orbs[i] = o
+			end
+			local a = os.clock() * 2.2 + (i - 1) * math.pi * 2 / n
+			o.Position = hrp.Position + Vector3.new(math.cos(a) * 6.2, -0.4 + math.sin(os.clock() * 3 + i) * 0.4, math.sin(a) * 6.2)
+			o.Transparency = 0
+		elseif o then
+			o.Transparency = 1
+		end
+	end
+end
+game:GetService("RunService").Heartbeat:Connect(function()
+	U.orbStep()
+end)
 
 function U.refresh()
 	U.skillRefresh()
@@ -925,7 +977,8 @@ else
 end
 
 ---------------------------------------------------------------- 숫자·효과
-local function floatText(pos, text, color, size)
+local floatText
+floatText = function(pos, text, color, size)
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -946,6 +999,7 @@ local function floatText(pos, text, color, size)
 	Debris:AddItem(anchor, 0.9)
 end
 
+U.floatText = floatText
 evFx.OnClientEvent:Connect(function(kind, data)
 	U.fx(kind, data)
 	if kind == "dmg" then

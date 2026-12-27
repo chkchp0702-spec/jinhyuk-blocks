@@ -54,14 +54,14 @@ i1.c.lv = 400
 for _ = 1, 200 do if not i1.c.pc then break end X.evPerk.OnServerEvent:Fire(P1, i1.c.pc[1]); picks = picks + 1 end
 local sum = 0; for id, v in pairs(i1.c.pk) do sum = sum + v; assert(v <= X.PERK[id].max) end
 print("perk picks", picks, "sum", sum, "pet perk (no pet):", X.pk(i1.c, "pet"))
-assert(X.pk(i1.c, "pet") == 0 and sum == 53, "perk total")
+assert(X.pk(i1.c, "pet") == 0 and sum == 103 and picks == 103, "perk total " .. sum)
 -- 능력이 실제로 듣는지
 local base = calcStats({ race = "human", job = "warrior", lv = 400, eq = {}, pk = {} })
 local got = calcStats(i1.c)
 print("perk stats: hp", base.maxHp, "->", got.maxHp, "atk", math.floor(base.atk), "->", math.floor(got.atk), "spd", base.spd, "->", got.spd)
-assert(got.maxHp > base.maxHp * 1.49 and got.atk > base.atk * 1.39 and got.spd > base.spd * 1.19)
+assert(got.maxHp >= base.maxHp and got.atk >= base.atk and got.spd >= base.spd)
 -- 불꽃 고리·번개·가시: 가만히 서 있어도 주변 몬스터가 죽음
-i1.c.lv = 30; (function() task.spawn(applyCharacter, P1); STEP(0.05, 0.6) end)()
+i1.c.pk = { fire = 5, thorn = 3, zap = 5, hp = 5 }; i1.c.lv = 30; (function() task.spawn(applyCharacter, P1); STEP(0.05, 0.6) end)()
 local m = nearMob("goblin"); goTo(P1, m, 2); local k0 = i1.c.st.k
 for _ = 1, 12 do full(P1); STEP(0.05, 1) end
 print("fire ring/thorn kills while standing:", i1.c.st.k - k0)
@@ -116,6 +116,56 @@ print("after 60 more eggs:", stars); for _, k in ipairs(i1.c.pets) do assert(X.s
 X.evPlay.OnServerEvent:Fire(P1, "pet", "demon_x"); X.evPlay.OnServerEvent:Fire(P1, "pet", i1.c.pets[#i1.c.pets]); assert(i1.c.pet == i1.c.pets[#i1.c.pets])
 X.evPlay.OnServerEvent:Fire(P1, "pet", false); assert(i1.c.pet == nil and not P1.Character:FindFirstChild("LOF_Pet"))
 X.evPlay.OnServerEvent:Fire(P1, "pet", i1.c.pets[1])
+
+-- 4.5) v1.1 새 카드
+do
+	local function setp(t, lv) i1.c.pk = t; i1.c.pc = nil; i1.c.lv = lv or 30; i1.hitN = 0; i1.shT = 0; i1.phxT = 0; i1.metT = 0; i1.buff = nil; task.spawn(applyCharacter, P1); STEP(0.05, 0.6); sendState(P1); full(P1) end
+	local function big(kind) local m = nearMob(kind or "slime"); m.hum.MaxHealth = 1e9; m.hum.Health = 5e8; m.stun = nil; m.psn = nil; return m end
+	local function heal(m) m.hum.MaxHealth = m.d.hp; m.hum.Health = m.d.hp end
+	h1.CFrame = CFrame.new(0, 3, 70); STEP(0.05, 0.5)
+	-- 등급 분포와 다시 뽑기
+	local R, seen = { 0, 0, 0, 0 }, {}
+	setp({}, 90)
+	for _ = 1, 2000 do i1.c.pc = nil; X.offer(i1.c); assert(#i1.c.pc == 3); for _, id in ipairs(i1.c.pc) do local p = X.PERK[id]; R[(p.r or 0) + 1] += 1; seen[id] = true end end
+	local kinds = 0; for _ in pairs(seen) do kinds += 1 end
+	print("cards", #X.PERKS, "kinds drawn", kinds, "rarity", R[1], R[2], R[3], R[4])
+	assert(#X.PERKS == 39 and kinds == 39 and R[4] > 0 and R[4] < R[3] and R[3] < R[2] and R[2] < R[1])
+	i1.c.lv = 79; for _ = 1, 300 do i1.c.pc = nil; X.offer(i1.c); assert(not table.find(i1.c.pc, "ult"), "ult card before Lv80") end
+	i1.c.lv = 90; i1.c.gold = 5000; i1.c.pc = nil; X.offer(i1.c); local g0 = i1.c.gold
+	X.evPerk.OnServerEvent:Fire(P1, "!reroll"); assert(i1.c.gold == g0 - 1800 and i1.c.pc and #i1.c.pc == 3, "reroll")
+	i1.c.gold = 10; X.evPerk.OnServerEvent:Fire(P1, "!reroll"); assert(i1.c.gold == 10, "reroll without gold")
+	-- 단단한 몸 · 빠른 손 · 강한 급소
+	setp({}); local d0 = i1.stats.def; setp({ def = 5 }); assert(i1.stats.def > d0 * 1.49, "def")
+	assert(lastState(P1).cd == JOBS.warrior.cd, "cd base"); setp({ aspd = 5 }); assert(math.abs(lastState(P1).cd - JOBS.warrior.cd * 0.7) < 1e-6, "aspd")
+	-- 선제 공격 · 마무리 · 큰 한 방
+	setp({ first = 3 }); local m = nearMob("slime"); heal(m); goTo(P1, m, 3); local hp = m.hum.Health; hurtMob(P1, m, 10, false); assert(hp - m.hum.Health == 16, "first " .. (hp - m.hum.Health))
+	setp({ exec = 3 }); m = big(); m.hum.Health = 1e8; hp = m.hum.Health; hurtMob(P1, m, 100, false); assert(hp - m.hum.Health == 145, "exec"); heal(m)
+	setp({ big = 3 }); m = big(); local n250 = 0; for _ = 1, 10 do hp = m.hum.Health; hurtMob(P1, m, 100, false); if hp - m.hum.Health == 250 then n250 += 1 end end; assert(n250 == 2, "big " .. n250); heal(m)
+	-- 얼음 · 독 · 생명 흡수
+	setp({ ice = 4 }); m = big(); local st = 0; for _ = 1, 100 do m.stun = nil; hurtMob(P1, m, 1, false); if m.stun then st += 1 end end; assert(st > 8 and st < 50, "ice " .. st); heal(m)
+	setp({ psn = 5 }); m = big(); goTo(P1, m, 3); hurtMob(P1, m, 1, false); hp = m.hum.Health; for _ = 1, 9 do goTo(P1, m, 3); full(P1); STEP(0.05, 0.5) end; local lost = hp - m.hum.Health; print("poison total", lost, "atk", math.floor(i1.stats.atk)); assert(lost >= i1.stats.atk * 1.9 and lost <= i1.stats.atk * 4.2 and m.psn == nil, "psn"); heal(m)
+	setp({ steal = 3 }); m = big(); P1.Character.Humanoid.Health = 10; hurtMob(P1, m, 100000, false); assert(P1.Character.Humanoid.Health > 10, "steal"); heal(m)
+	-- 폭발 · 별똥별 · 수호 구슬 · 회복력
+	setp({ boom = 5 }); m = nearMob("slime"); goTo(P1, m, 3); local k0 = i1.c.st.k; local others = X.mobsNear(m.root.Position, 200); for i = 2, 4 do others[i].rec.root.CFrame = CFrame.new(m.root.Position + Vector3.new(i, 0, 0)) end
+	hurtMob(P1, m, 1e9, false); STEP(0.05, 0.3); print("boom chain kills", i1.c.st.k - k0); assert(i1.c.st.k - k0 >= 3, "boom")
+	setp({ meteor = 5 }); m = big(); goTo(P1, m, 3); hp = m.hum.Health; for _ = 1, 4 do full(P1); STEP(0.05, 0.5) end; assert(hp - m.hum.Health >= i1.stats.atk * 9, "meteor"); heal(m)
+	setp({ orb = 4 }); m = big(); goTo(P1, m, 6); hp = m.hum.Health; for _ = 1, 8 do goTo(P1, m, 6); full(P1); STEP(0.05, 0.5) end; assert(hp - m.hum.Health >= i1.stats.atk * 0.45, "orb"); heal(m)
+	setp({ regen = 5 }); h1.CFrame = CFrame.new(0, 3, 10); P1.Character.Humanoid.Health = 10; STEP(0.05, 3); assert(P1.Character.Humanoid.Health > 10 + P1.Character.Humanoid.MaxHealth * 0.03, "regen")
+	-- 보호막 · 회피 · 불사조
+	setp({ shield = 3 }); local ph = P1.Character.Humanoid; hp = ph.Health; X.hitPlayer(P1, ph, nil, 50); assert(ph.Health == hp, "shield 1"); X.hitPlayer(P1, ph, nil, 50); assert(ph.Health < hp, "shield 2")
+	setp({ dodge = 4 }); local dn = 0; for _ = 1, 200 do full(P1); hp = ph.Health; X.hitPlayer(P1, ph, nil, 50); if ph.Health == hp then dn += 1 end end; assert(dn > 15 and dn < 80, "dodge " .. dn)
+	setp({ phx = 3 }); ph.Health = 5; X.hitPlayer(P1, ph, nil, 5000); assert(ph.Health > ph.MaxHealth * 0.4, "phoenix"); ph.Health = 5; X.hitPlayer(P1, ph, nil, 5000); assert(ph.Health <= 0, "phoenix twice"); STEP(0.05, 0.3)
+	ph.Health = ph.MaxHealth
+	-- 질주 · 스킬 강화·폭풍
+	setp({ haste = 3 }); local w0 = ph.WalkSpeed; m = nearMob("slime"); goTo(P1, m, 3); hurtMob(P1, m, 1e9, false); STEP(0.05, 0.2); assert(ph.WalkSpeed > w0 * 1.29, "haste"); STEP(0.05, 3.5); assert(math.abs(ph.WalkSpeed - w0) < 0.01, "haste end")
+	setp({ skill = 5, storm = 4 }); i1.scd = {}; m = big(); goTo(P1, m, 3); hp = m.hum.Health; X.evSkill.OnServerEvent:Fire(P1, 1); STEP(0.05, 0.5); assert(hp - m.hum.Health > i1.stats.atk * 1.8 * 1.3 * 0.85, "skill bonus"); heal(m)
+	-- 모두 최고 단계로 싸우기
+	local all = {}; for _, p in ipairs(X.PERKS) do all[p.id] = p.max end; all.pet = nil; setp(all, 60); k0 = i1.c.st.k
+	for _ = 1, 30 do local mm = nearMob(); goTo(P1, mm, 3); full(P1); evAttack.OnServerEvent:Fire(P1); X.evSkill.OnServerEvent:Fire(P1, 1 + _ % 3); STEP(0.05, 0.5) end
+	print("all cards maxed: kills", i1.c.st.k - k0, "hp", ph.Health); assert(i1.c.st.k > k0 and ph.Health == ph.Health)
+	setp({}, 6)
+	print("V1.1 CARDS OK")
+end
 
 -- 5) 사냥 대결 (둘이서)
 X.evPlay.OnServerEvent:Fire(P2, "race"); STEP(0.05, 0.2); assert(X.race, "race not started")

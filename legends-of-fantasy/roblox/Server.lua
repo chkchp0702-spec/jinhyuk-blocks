@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v1.0"
+local VERSION = "v1.1"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -82,16 +82,44 @@ X.PERKS = {
 	{ id = "hp", i = "❤️", n = "튼튼", max = 5, d = function(l) return "체력 +" .. 10 * l .. "%" end },
 	{ id = "spd", i = "👟", n = "날쌘 발", max = 4, d = function(l) return "이동 속도 +" .. 5 * l .. "%" end },
 	{ id = "crit", i = "💥", n = "급소 찌르기", max = 5, d = function(l) return "치명타 확률 +" .. 6 * l .. "%" end },
-	{ id = "leech", i = "🩸", n = "흡혈", max = 3, d = function(l) return "몬스터를 잡으면 체력 " .. 3 * l .. "% 회복" end },
-	{ id = "zap", i = "⚡", n = "번개", max = 5, d = function(l) return "때릴 때 가끔 번개가 주변 적 " .. (1 + l) .. "마리에게 튐" end },
-	{ id = "fire", i = "🔥", n = "불꽃 고리", max = 5, d = function(l) return "2초마다 내 주변 적이 불에 탐 (공격력 " .. 30 * l .. "%)" end },
+	{ id = "leech", i = "🩸", n = "흡혈", r = 1, max = 3, d = function(l) return "몬스터를 잡으면 체력 " .. 3 * l .. "% 회복" end },
+	{ id = "zap", i = "⚡", n = "번개", r = 1, max = 5, d = function(l) return "때릴 때 가끔 번개가 주변 적 " .. (1 + l) .. "마리에게 튐" end },
+	{ id = "fire", i = "🔥", n = "불꽃 고리", r = 1, max = 5, d = function(l) return "2초마다 내 주변 적이 불에 탐 (공격력 " .. 30 * l .. "%)" end },
 	{ id = "gold", i = "🧲", n = "황금 손", max = 5, d = function(l) return "골드 +" .. 10 * l .. "%" end },
 	{ id = "exp", i = "📚", n = "빠른 배움", max = 5, d = function(l) return "경험치 +" .. 5 * l .. "%" end },
-	{ id = "cd", i = "⏱️", n = "빠른 스킬", max = 4, d = function(l) return "스킬을 " .. 8 * l .. "% 더 자주 씀" end },
-	{ id = "thorn", i = "🛡️", n = "가시 갑옷", max = 3, d = function(l) return "나를 때린 적이 아픔 (공격력 " .. 150 * l .. "%)" end },
-	{ id = "pet", i = "🐾", n = "펫의 공격", max = 5, need = "pet", d = function(l) return "펫이 3초마다 적을 공격 (공격력 " .. 60 * l .. "%)" end },
-	{ id = "dbl", i = "🎯", n = "두 번 치기", max = 4, d = function(l) return 12 * l .. "% 확률로 피해가 두 배" end },
+	{ id = "cd", i = "⏱️", n = "빠른 스킬", r = 1, max = 4, d = function(l) return "스킬을 " .. 8 * l .. "% 더 자주 씀" end },
+	{ id = "thorn", i = "🛡️", n = "가시 갑옷", r = 1, max = 3, d = function(l) return "나를 때린 적이 아픔 (공격력 " .. 150 * l .. "%)" end },
+	{ id = "pet", i = "🐾", n = "펫의 공격", r = 1, max = 5, need = "pet", d = function(l) return "펫이 3초마다 적을 공격 (공격력 " .. 60 * l .. "%)" end },
+	{ id = "dbl", i = "🎯", n = "두 번 치기", max = 4, r = 2, d = function(l) return 12 * l .. "% 확률로 피해가 두 배" end },
+	-- v1.1에서 더한 카드 26장 (r: 0 일반 · 1 희귀 · 2 영웅 · 3 전설 — 귀할수록 덜 나옴)
+	{ id = "def", i = "🧱", n = "단단한 몸", max = 5, d = function(l) return "방어력 +" .. 10 * l .. "%" end },
+	{ id = "regen", i = "💗", n = "회복력", max = 5, d = function(l) return "1초마다 체력 " .. string.format("%.1f", 0.4 * l) .. "% 회복" end },
+	{ id = "aspd", i = "🤺", n = "빠른 손", max = 5, r = 1, d = function(l) return "공격 속도 +" .. 6 * l .. "%" end },
+	{ id = "pot", i = "🧪", n = "물약 달인", max = 3, d = function(l) return "물약 회복량 +" .. 20 * l .. "%" end },
+	{ id = "critd", i = "🔪", n = "강한 급소", max = 4, r = 1, d = function(l) return "치명타 피해 +" .. 25 * l .. "%" end },
+	{ id = "boss", i = "👑", n = "거인 사냥꾼", max = 5, r = 1, d = function(l) return "정예·보스에게 피해 +" .. 8 * l .. "%" end },
+	{ id = "exec", i = "🪓", n = "마무리", max = 3, r = 1, d = function(l) return "체력이 30% 아래인 적에게 피해 +" .. 15 * l .. "%" end },
+	{ id = "first", i = "🥇", n = "선제 공격", max = 3, d = function(l) return "체력이 가득 찬 적에게 피해 +" .. 20 * l .. "%" end },
+	{ id = "berserk", i = "😡", n = "분노", max = 3, r = 1, d = function(l) return "내 체력이 절반 아래면 공격력 +" .. 10 * l .. "%" end },
+	{ id = "friend", i = "🤝", n = "우정", max = 3, d = function(l) return "친구가 가까이 있으면 피해 +" .. 6 * l .. "%" end },
+	{ id = "big", i = "💢", n = "큰 한 방", max = 3, r = 2, d = function(l) return "다섯 번째 타격마다 피해 +" .. 50 * l .. "%" end },
+	{ id = "ice", i = "🧊", n = "얼음 손길", max = 4, r = 1, d = function(l) return "때릴 때 " .. 6 * l .. "% 확률로 적이 얼어붙음" end },
+	{ id = "psn", i = "☠️", n = "독 칼날", max = 5, r = 1, d = function(l) return "때린 적이 3초 동안 독에 걸림 (초당 공격력 " .. 20 * l .. "%)" end },
+	{ id = "steal", i = "🧛", n = "생명 흡수", max = 3, r = 2, d = function(l) return "준 피해의 " .. l .. "%만큼 체력 회복" end },
+	{ id = "boom", i = "💣", n = "폭발", max = 5, r = 2, d = function(l) return "잡은 몬스터가 터져 주변 적에게 공격력 " .. 80 * l .. "% 피해" end },
+	{ id = "meteor", i = "☄️", n = "별똥별", max = 5, r = 2, d = function(l) return "6초마다 가까운 적에게 별똥별 (공격력 " .. 200 * l .. "%)" end },
+	{ id = "orb", i = "🔮", n = "수호 구슬", max = 4, r = 3, d = function(l) return "구슬 " .. l .. "개가 내 둘레를 돌며 닿는 적을 때림 (공격력 50%)" end },
+	{ id = "shield", i = "🫧", n = "보호막", max = 3, r = 2, d = function(l) return (15 - 3 * l) .. "초마다 공격 한 번을 막아 줌" end },
+	{ id = "phx", i = "🦅", n = "불사조", max = 3, r = 3, d = function(l) return "쓰러질 때 체력 절반으로 다시 일어남 (" .. ({ 180, 120, 60 })[l] .. "초마다)" end },
+	{ id = "dodge", i = "🍃", n = "회피 본능", max = 4, r = 1, d = function(l) return 5 * l .. "% 확률로 공격을 피함" end },
+	{ id = "luck", i = "🍀", n = "행운", max = 4, d = function(l) return "장비를 떨어뜨릴 확률 +" .. 25 * l .. "%" end },
+	{ id = "skill", i = "📖", n = "스킬 강화", max = 5, r = 1, d = function(l) return "스킬 피해 +" .. 6 * l .. "%" end },
+	{ id = "ult", i = "🌟", n = "필살기 달인", max = 5, r = 2, need = "ult", d = function(l) return "필살기 피해 +" .. 8 * l .. "%" end },
+	{ id = "storm", i = "🌩️", n = "폭풍", max = 4, r = 2, d = function(l) return "스킬을 쓸 때마다 번개 " .. l .. "줄기가 주변 적에게 떨어짐" end },
+	{ id = "haste", i = "💨", n = "질주", max = 3, d = function(l) return "몬스터를 잡으면 3초 동안 속도 +" .. 10 * l .. "%" end },
+	{ id = "eggrun", i = "🥚", n = "알 도둑의 발", max = 3, d = function(l) return "알을 들고 있을 때 속도 +" .. 6 * l .. "%" end },
 }
+X.RARE = { { n = "일반", w = 10 }, { n = "희귀", w = 6 }, { n = "영웅", w = 4 }, { n = "전설", w = 2.5 } }
 X.PERK = {}
 for _, p in ipairs(X.PERKS) do
 	X.PERK[p.id] = p
@@ -228,6 +256,22 @@ function X.loadExtra(c, value)
 		end
 	end
 end
+-- 걷는 속도: 기본 × 버프 × 질주(몬스터를 잡은 뒤 3초) × 알 도둑의 발(알을 든 동안)
+function X.walk(player, info, hum)
+	hum = hum or (player.Character and player.Character:FindFirstChildOfClass("Humanoid"))
+	if not hum or not info or not info.stats or not info.c then
+		return
+	end
+	local b = X.buffOf(info)
+	local m = b and b.spd or 1
+	if info.hasteT and os.clock() < info.hasteT then
+		m = m * (1 + 0.1 * X.pk(info.c, "haste"))
+	end
+	if X.EG and X.EG.carrier == player then
+		m = m * (1 + 0.06 * X.pk(info.c, "eggrun"))
+	end
+	hum.WalkSpeed = info.stats.spd * m
+end
 -- 한동안 강해지는 스킬(버프)이 켜져 있으면 그 내용을 돌려줌
 function X.buffOf(info)
 	local b = info and info.buff
@@ -303,7 +347,7 @@ local function calcStats(c)
 	return {
 		maxHp = math.floor((j.hp * r.hp * (1 + 0.10 * g) + (a and A_HP[a.t + 1] or 0)) * (1 + 0.10 * X.pk(c, "hp") + X.petB(c, "hp")) + 0.5),
 		atk = (j.atk * r.atk * (1 + 0.08 * g) + (w and math.floor(W_ATK[w.t + 1] * X.W_MULT[c.job] + 0.5) or 0)) * (1 + 0.08 * X.pk(c, "atk") + X.petB(c, "atk")),
-		def = j.def * r.def + 0.6 * g + (a and A_DEF[a.t + 1] or 0),
+		def = (j.def * r.def + 0.6 * g + (a and A_DEF[a.t + 1] or 0)) * (1 + 0.10 * X.pk(c, "def")),
 		spd = BASE_SPEED * r.spd * (1 + (ac and R_SPD[ac.t + 1] or 0) / 100) * (1 + 0.05 * X.pk(c, "spd") + X.petB(c, "spd")),
 	}
 end
@@ -667,7 +711,7 @@ local function spawnMob(rec)
 	rec.wanderT = 0
 	rec.atkT = 0
 	rec.lastHit = nil
-	rec.sp, rec.spT, rec.stun = nil, nil, nil
+	rec.sp, rec.spT, rec.stun, rec.psn = nil, nil, nil, nil
 	model:SetAttribute("Lv", rec.d.lv) -- 길잡이 화살표가 내 레벨에 맞는 몬스터를 찾을 때 씀
 	model.Parent = mobFolder
 	mobByModel[model] = rec
@@ -850,7 +894,7 @@ local function sendState(player)
 		race = c.race, job = c.job, raceName = RACES[c.race].name, jobName = j.name,
 		lv = c.lv, exp = c.exp, gold = c.gold, need = expNeed(c.lv), maxLv = MAX_LV,
 		maxHp = st.maxHp, atk = st.atk, def = st.def, spd = st.spd,
-		cd = j.cd, range = j.range, melee = j.melee == true, canSave = info.canSave, version = VERSION,
+		cd = j.cd * (1 - 0.06 * X.pk(c, "aspd")), range = j.range, melee = j.melee == true, canSave = info.canSave, version = VERSION,
 		pot = c.pot, potMax = POTION.max, potPrice = POTION.price, potCd = POTION.cd, invMax = INV_MAX,
 		inv = bagList(c), eq = eqList(c), shop = shopList(c),
 	}
@@ -907,8 +951,7 @@ local function applyCharacter(player)
 	else
 		hum.Health = math.min(hum.Health, st.maxHp)
 	end
-	local buff = X.buffOf(info)
-	hum.WalkSpeed = st.spd * (buff and buff.spd or 1)
+	X.walk(player, info, hum)
 
 	clearLOF(char)
 	info.dressN = (info.dressN or 0) + 1
@@ -1094,7 +1137,7 @@ evBag.OnServerEvent:Connect(function(player, act, arg)
 		if hum and hum.Health > 0 and hum.Health < hum.MaxHealth and c.pot > 0 and os.clock() - (info.lastPot or 0) >= POTION.cd then
 			info.lastPot = os.clock()
 			c.pot = c.pot - 1
-			local heal = math.floor(hum.MaxHealth * POTION.heal + 0.5)
+			local heal = math.floor(hum.MaxHealth * POTION.heal * (1 + 0.2 * X.pk(c, "pot")) + 0.5)
 			hum.Health = math.min(hum.MaxHealth, hum.Health + heal)
 			evFx:FireClient(player, "heal", { n = heal })
 			info.dirty = true
@@ -1118,7 +1161,7 @@ dropRoll = function(player, rec, pos)
 	if not info or not info.c then
 		return
 	end
-	if not rec.elite and math.random() > DROP_RATE then
+	if not rec.elite and math.random() > DROP_RATE * (1 + 0.25 * X.pk(pdata[player] and pdata[player].c, "luck")) then
 		return
 	end
 	local c = info.c
@@ -1167,7 +1210,7 @@ local function rollDamage(info)
 	local c = info.c
 	local crit = math.random() < (j.crit or 0) + 0.06 * X.pk(c, "crit") + X.petB(c, "crit")
 	local buff = X.buffOf(info)
-	local dmg = info.stats.atk * (buff and buff.atk or 1) * (0.9 + math.random() * 0.2) * (crit and 2 or 1)
+	local dmg = info.stats.atk * (buff and buff.atk or 1) * (0.9 + math.random() * 0.2) * (crit and (2 + 0.25 * X.pk(c, "critd")) or 1)
 	return math.max(1, math.floor(dmg + 0.5)), crit
 end
 
@@ -1212,7 +1255,7 @@ evAttack.OnServerEvent:Connect(function(player)
 	end
 	local j = JOBS[info.c.job]
 	local now = os.clock()
-	if now - info.lastAtk < j.cd * 0.9 then
+	if now - info.lastAtk < j.cd * (1 - 0.06 * X.pk(info.c, "aspd")) * 0.9 then
 		return -- 서버가 공격 속도를 확인함
 	end
 	info.lastAtk = now
@@ -1365,7 +1408,9 @@ end
 ---------------------------------------------------------------- 스킬·필살기
 function X.skillHit(player, info, rec, s, mul)
 	local dmg, crit = rollDamage(info)
-	hurtMob(player, rec, math.max(1, math.floor(dmg * s.m * (mul or 1) + 0.5)), crit)
+	local c = info.c
+	local bonus = (1 + 0.06 * X.pk(c, "skill")) * (s.ult and (1 + 0.08 * X.pk(c, "ult")) or 1)
+	hurtMob(player, rec, math.max(1, math.floor(dmg * s.m * (mul or 1) * bonus + 0.5)), crit)
 	if s.stun and rec.state ~= "dead" then
 		rec.stun = os.clock() + s.stun
 	end
@@ -1488,7 +1533,7 @@ X.evSkill.OnServerEvent:Connect(function(player, idx)
 			hum.Health = math.min(hum.MaxHealth, hum.Health + add)
 			evFx:FireClient(player, "heal", { n = add })
 		end
-		hum.WalkSpeed = info.stats.spd * (s.spd or 1)
+		X.walk(player, info, hum)
 		X.ring(pos, 7, color, 0.5)
 		if s.ult then
 			X.pillar(pos, 8, color)
@@ -1497,39 +1542,64 @@ X.evSkill.OnServerEvent:Connect(function(player, idx)
 		task.delay(s.t, function()
 			if info.buff == mine then
 				info.buff = nil
-				local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-				if h and info.stats then
-					h.WalkSpeed = info.stats.spd
-				end
+				X.walk(player, info)
 			end
 		end)
 	end
+	X.storm(player, info, hrp)
 	evFx:FireClient(player, "skill", { idx = idx, n = s.n, i = s.i, cd = cd, ult = s.ult ~= nil })
 end)
 
 ---------------------------------------------------------------- 능력 카드
+function X.perkOk(c, p)
+	return X.pk(c, p.id) < p.max and (not p.need or (p.need == "pet" and c.pet ~= nil) or (p.need == "ult" and c.lv >= 80))
+end
 function X.offer(c)
 	if c.pc or X.perkAvail(c) <= 0 then
 		return
 	end
 	local pool = {}
 	for _, p in ipairs(X.PERKS) do
-		if X.pk(c, p.id) < p.max and (p.need ~= "pet" or c.pet) then
-			table.insert(pool, p.id)
+		if X.perkOk(c, p) then
+			table.insert(pool, p)
 		end
 	end
 	if #pool == 0 then
 		return
 	end
 	c.pc = {}
-	for _ = 1, math.min(3, #pool) do
-		table.insert(c.pc, table.remove(pool, math.random(#pool)))
+	while #c.pc < 3 and #pool > 0 do -- 귀한 카드일수록 덜 나옴
+		local tot = 0
+		for _, p in ipairs(pool) do
+			tot = tot + X.RARE[(p.r or 0) + 1].w
+		end
+		local x = math.random() * tot
+		local pick = #pool
+		for k, p in ipairs(pool) do
+			x = x - X.RARE[(p.r or 0) + 1].w
+			if x <= 0 then
+				pick = k
+				break
+			end
+		end
+		table.insert(c.pc, table.remove(pool, pick).id)
 	end
 end
 
 X.evPerk.OnServerEvent:Connect(function(player, id)
 	local info = pdata[player]
 	local c = info and info.c
+	if c and id == "!reroll" and c.pc then -- 🔄 다시 뽑기 (골드 20 × 레벨)
+		local cost = 20 * c.lv
+		if c.gold >= cost then
+			c.gold = c.gold - cost
+			c.pc = nil
+			X.offer(c)
+			info.dirty = true
+			sendState(player)
+		end
+		return
+	end
 	if not c or type(id) ~= "string" or not c.pc or not table.find(c.pc, id) then
 		return
 	end
@@ -1541,12 +1611,13 @@ X.evPerk.OnServerEvent:Connect(function(player, id)
 		return
 	end
 	c.pk[id] = X.pk(c, id) + 1
+	local lvNow = c.pk[id]
 	c.pc = nil
 	X.offer(c)
 	info.dirty = true
 	applyCharacter(player)
 	sendState(player)
-	evFx:FireClient(player, "say", { text = p.i .. " " .. p.n .. " Lv." .. c.pk[id] .. "\n" .. p.d(c.pk[id]) })
+	evFx:FireClient(player, "say", { text = p.i .. " " .. p.n .. " Lv." .. lvNow .. "\n" .. p.d(lvNow) })
 	task.spawn(saveData, player)
 end)
 
@@ -1557,7 +1628,50 @@ function X.perkHit(player, rec, dmg)
 	if not c then
 		return dmg
 	end
-	local l = X.pk(c, "dbl")
+	local l
+	local mul = 1 -- 여러 카드의 보너스는 서로 더해짐
+	local phum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	l = X.pk(c, "boss")
+	if l > 0 and rec.elite then
+		mul = mul + 0.08 * l
+	end
+	l = X.pk(c, "exec")
+	if l > 0 and rec.hum.Health < rec.hum.MaxHealth * 0.3 then
+		mul = mul + 0.15 * l
+	end
+	l = X.pk(c, "first")
+	if l > 0 and rec.hum.Health >= rec.hum.MaxHealth then
+		mul = mul + 0.2 * l
+	end
+	l = X.pk(c, "berserk")
+	if l > 0 and phum and phum.Health < phum.MaxHealth * 0.5 then
+		mul = mul + 0.1 * l
+	end
+	l = X.pk(c, "friend")
+	if l > 0 and X.friendNear(player) then
+		mul = mul + 0.06 * l
+	end
+	l = X.pk(c, "big")
+	if l > 0 then
+		info.hitN = (info.hitN or 0) + 1
+		if info.hitN % 5 == 0 then
+			mul = mul + 0.5 * l
+		end
+	end
+	dmg = math.floor(dmg * mul + 0.5)
+	l = X.pk(c, "ice")
+	if l > 0 and math.random() < 0.06 * l then
+		rec.stun = math.max(rec.stun or 0, os.clock() + 1.5)
+	end
+	l = X.pk(c, "psn")
+	if l > 0 and info.stats then
+		rec.psn = { t = os.clock() + 3.5, d = info.stats.atk * 0.2 * l, by = player }
+	end
+	l = X.pk(c, "steal")
+	if l > 0 and phum and phum.Health > 0 then
+		phum.Health = math.min(phum.MaxHealth, phum.Health + math.min(dmg * 0.01 * l, phum.MaxHealth * 0.03))
+	end
+	l = X.pk(c, "dbl")
 	if l > 0 and math.random() < 0.12 * l then
 		dmg = dmg * 2
 	end
@@ -1580,10 +1694,53 @@ function X.perkHit(player, rec, dmg)
 	return dmg
 end
 
--- 몬스터가 플레이어를 때림 (방어력·버프·가시 갑옷 계산)
+function X.friendNear(player)
+	local a = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not a then
+		return false
+	end
+	for _, o in ipairs(Players:GetPlayers()) do
+		local b = o ~= player and pdata[o] and pdata[o].c and o.Character and o.Character:FindFirstChild("HumanoidRootPart")
+		if b and (b.Position - a.Position).Magnitude < 50 then
+			return true
+		end
+	end
+	return false
+end
+-- 스킬을 썼을 때: 폭풍 (번개가 주변 적에게 떨어짐)
+function X.storm(player, info, hrp)
+	local l = X.pk(info.c, "storm")
+	if l <= 0 or not info.stats then
+		return
+	end
+	local near = X.mobsNear(hrp.Position, 28)
+	if #near == 0 then
+		return
+	end
+	for _ = 1, l do
+		local rec = near[math.random(#near)].rec
+		if rec.state ~= "dead" and rec.root and rec.root.Parent and rec.hum.Health > 0 then
+			X.bolt(rec.root.Position + Vector3.new(0, 30, 0), rec.root.Position, Color3.fromRGB(255, 242, 122))
+			hurtMob(player, rec, math.max(1, math.floor(info.stats.atk + 0.5)), false, true)
+		end
+	end
+end
+-- 몬스터가 플레이어를 때림 (방어력·버프·회피·보호막·불사조·가시 갑옷 계산)
 function X.hitPlayer(player, phum, rec, raw)
 	local info = pdata[player]
 	if not info or not info.c or not phum or phum.Health <= 0 then
+		return
+	end
+	local now0 = os.clock()
+	local lg = X.pk(info.c, "dodge")
+	if lg > 0 and math.random() < 0.05 * lg then
+		evFx:FireClient(player, "tag", { text = "회피!" })
+		return
+	end
+	lg = X.pk(info.c, "shield")
+	if lg > 0 and now0 >= (info.shT or 0) then
+		info.shT = now0 + 15 - 3 * lg
+		evFx:FireClient(player, "tag", { text = "🫧 막음!" })
 		return
 	end
 	local def = info.stats and info.stats.def or 0
@@ -1592,6 +1749,13 @@ function X.hitPlayer(player, phum, rec, raw)
 		def = def * b.def
 	end
 	local dmg = math.max(1, math.floor(raw * (0.9 + math.random() * 0.2) - def * 0.5 + 0.5))
+	lg = X.pk(info.c, "phx")
+	if lg > 0 and dmg >= phum.Health and now0 >= (info.phxT or 0) then -- 🦅 불사조
+		info.phxT = now0 + ({ 180, 120, 60 })[lg]
+		phum.Health = math.floor(phum.MaxHealth * 0.5)
+		evFx:FireClient(player, "banner", { text = "🦅 불사조! 다시 일어남", big = true })
+		return
+	end
 	phum:TakeDamage(dmg)
 	evFx:FireClient(player, "hurt", { n = dmg })
 	local l = X.pk(info.c, "thorn")
@@ -1615,6 +1779,28 @@ function X.killed(player, rec)
 	end
 	if X.race then
 		X.race.score[player] = (X.race.score[player] or 0) + (rec.elite and 3 or 1)
+	end
+	l = X.pk(c, "haste")
+	if l > 0 then -- 💨 질주
+		info.hasteT = os.clock() + 3
+		X.walk(player, info)
+		task.delay(3.05, function()
+			if pdata[player] == info then
+				X.walk(player, info)
+			end
+		end)
+	end
+	l = X.pk(c, "boom")
+	if l > 0 and info.stats and (X.boomD or 0) < 3 and rec.root then -- 💣 폭발
+		X.boomD = (X.boomD or 0) + 1
+		local pos = rec.root.Position
+		X.ring(pos, 10, Color3.fromRGB(255, 122, 42), 0.3)
+		for _, o in ipairs(X.mobsNear(pos, 10)) do
+			if o.rec ~= rec then
+				hurtMob(player, o.rec, math.max(1, math.floor(info.stats.atk * 0.8 * l + 0.5)), false, true)
+			end
+		end
+		X.boomD = X.boomD - 1
 	end
 end
 
@@ -1785,6 +1971,7 @@ function X.eggDrop(text)
 		e.held = nil
 	end
 	if who and who.Parent and pdata[who] then
+		X.walk(who, pdata[who])
 		evFx:FireClient(who, "egg", { carry = false })
 		evFx:FireClient(who, "say", { text = text })
 	end
@@ -1859,6 +2046,7 @@ function X.eggStep(dt)
 				w.Parent = held
 				held.Parent = player.Character
 				e.held = held
+				X.walk(player, info)
 				evFx:FireClient(player, "egg", { carry = true })
 				evFx:FireClient(player, "banner", { text = "🥚 알을 훔쳤다! 달려!" })
 				evFx:FireClient(player, "say", { text = "어미 용이 쫓아옴! 마을 안까지 달아나기", t = 3 })
@@ -1888,6 +2076,7 @@ function X.eggStep(dt)
 				e.held:Destroy()
 				e.held = nil
 			end
+			X.walk(who, pdata[who])
 			evFx:FireClient(who, "egg", { carry = false })
 			X.hatch(who)
 		else
@@ -2071,6 +2260,16 @@ function X.loop()
 			acc = 0
 			X.raceStep()
 			local now = os.clock()
+			for _, rec in ipairs(mobs) do -- ☠️ 독
+				local ps = rec.psn
+				if ps then
+					if now >= ps.t or rec.state == "dead" or not ps.by.Parent or not pdata[ps.by] then
+						rec.psn = nil
+					elseif rec.root and rec.root.Parent and rec.hum.Health > 0 then
+						hurtMob(ps.by, rec, math.max(1, math.floor(ps.d + 0.5)), false, true)
+					end
+				end
+			end
 			for _, player in ipairs(Players:GetPlayers()) do
 				local info, _, hrp = X.alive(player)
 				if info then
@@ -2083,6 +2282,33 @@ function X.loop()
 							X.ring(hrp.Position, 10, Color3.fromRGB(255, 122, 42), 0.35)
 							for _, o in ipairs(list) do
 								hurtMob(player, o.rec, math.max(1, math.floor(info.stats.atk * 0.3 * l + 0.5)), false, true)
+							end
+						end
+					end
+					l = X.pk(c, "regen")
+					local hum2 = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					if l > 0 and hum2 and hum2.Health > 0 and hum2.Health < hum2.MaxHealth then
+						hum2.Health = math.min(hum2.MaxHealth, hum2.Health + hum2.MaxHealth * 0.004 * l)
+					end
+					l = X.pk(c, "meteor")
+					if l > 0 and now >= (info.metT or 0) then
+						local o = X.mobsNear(hrp.Position, 30)[1]
+						if o then
+							info.metT = now + 6
+							local spot = o.rec.root.Position
+							local ball = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3, 3), Position = spot + Vector3.new(6, 40, 0), Color = Color3.fromRGB(255, 176, 74), Material = Enum.Material.Neon, Name = "Meteor" }, 0.3)
+							TweenService:Create(ball, TweenInfo.new(0.25, Enum.EasingStyle.Linear), { Position = spot }):Play()
+							X.ring(spot, 8, Color3.fromRGB(255, 176, 74), 0.4)
+							for _, q in ipairs(X.mobsNear(spot, 8)) do
+								hurtMob(player, q.rec, math.max(1, math.floor(info.stats.atk * 2 * l + 0.5)), false, true)
+							end
+						end
+					end
+					l = X.pk(c, "orb")
+					if l > 0 then -- 구슬이 도는 띠(4~9스터드) 안의 적이 맞음
+						for _, q in ipairs(X.mobsNear(hrp.Position, 9)) do
+							if q.d >= 2.5 and math.random() < math.min(1, 0.35 * l) then
+								hurtMob(player, q.rec, math.max(1, math.floor(info.stats.atk * 0.5 + 0.5)), false, true)
 							end
 						end
 					end
@@ -2126,7 +2352,7 @@ function X.stateExtra(player, info, c, t)
 		for _, id in ipairs(c.pc) do
 			local p = X.PERK[id]
 			local l = X.pk(c, id)
-			table.insert(t.pc, { id = id, i = p.i, n = p.n, d = p.d(l + 1), lv = l, max = p.max })
+			table.insert(t.pc, { id = id, i = p.i, n = p.n, d = p.d(l + 1), lv = l, max = p.max, r = p.r or 0, rn = X.RARE[(p.r or 0) + 1].n })
 		end
 	end
 	t.perks = {}
@@ -2141,6 +2367,10 @@ function X.stateExtra(player, info, c, t)
 		local p = X.PETS[k]
 		table.insert(t.pets, { k = k, n = p.n, i = p.i, d = p.d, stars = X.stars(c, k), on = c.pet == k })
 	end
+	t.reroll = 20 * c.lv
+	t.cards = #X.PERKS
+	t.orb = X.pk(c, "orb")
+	t.shield = X.pk(c, "shield") > 0
 	t.kills = c.st.k
 	t.eggs = c.st.eg
 	t.best = c.st.cr
