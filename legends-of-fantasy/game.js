@@ -3,8 +3,43 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v1.4';
+var VER = 'v1.5';
 var T = THREE;
+
+// ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
+// 게임 계산(위치·거리·판정)은 평평한 그대로 두고, 그릴 때만 모든 것(땅·풀·나무·건물·영웅·몬스터·효과·그림자)을 그 자리의 땅 높이만큼 올려 그림.
+// 그래서 발밑 표시와 빨간 경고 원도 땅을 따라감. 마을 안·차원문 둘레·보스 자리·연못·건물 자리는 평평하게 남김.
+var TERR = { u: { value: new T.Vector4(0, 30, 1.3, 0.4) }, f: { value: [] }, N: 16 };
+(function () {
+  for (var i = 0; i < TERR.N; i++) TERR.f.value.push(new T.Vector3(0, 0, 0));
+  var C0 = T.ShaderChunk;
+  C0.clipping_planes_pars_vertex += '\nuniform vec4 uTerr; uniform vec3 uFlat[' + TERR.N + '];\nfloat terrH(vec2 p) { if (uTerr.x == 0.0) return 0.0; float h = sin(p.x * 0.043 + uTerr.z) * cos(p.y * 0.051 + uTerr.w) + 0.5 * sin(p.x * 0.097 - p.y * 0.083 + uTerr.w) + 0.22 * sin(p.x * 0.21 + p.y * 0.19 + uTerr.z); float m = smoothstep(uTerr.y, uTerr.y + 24.0, length(p)); for (int i = 0; i < ' + TERR.N + '; i++) { vec3 f = uFlat[i]; if (f.z > 0.0) m *= smoothstep(f.z, f.z + 11.0, length(p - f.xy)); } return h * m * uTerr.x; }\n';
+  C0.project_vertex = 'vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\tmvPosition = instanceMatrix * mvPosition;\n#endif\nmvPosition = modelMatrix * mvPosition;\nmvPosition.y += terrH( mvPosition.xz );\nmvPosition = viewMatrix * mvPosition;\ngl_Position = projectionMatrix * mvPosition;';
+  C0.worldpos_vertex = C0.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += terrH( worldPosition.xz );');
+  // 비탈의 방향에 따라 밝기가 달라짐 (해를 보는 비탈은 밝게, 등진 비탈은 어둡게)
+  C0.lights_lambert_vertex += '\n{ vec4 wpT = modelMatrix * vec4( transformed, 1.0 ); float h0 = terrH( wpT.xz ); vec2 gT = vec2( terrH( wpT.xz + vec2( 1.5, 0.0 ) ) - h0, terrH( wpT.xz + vec2( 0.0, 1.5 ) ) - h0 ) / 1.5; float sl = clamp( 1.0 + ( gT.y * 0.6 - gT.x * 0.8 ) * 1.25, 0.6, 1.36 ); vLightFront *= sl;\n#ifdef DOUBLE_SIDED\n\tvLightBack *= sl;\n#endif\n}';
+  var sp = T.ShaderLib.sprite; sp.vertexShader = sp.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', 'vec4 wpS = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); wpS.y += terrH( wpS.xz ); vec4 mvPosition = viewMatrix * wpS;');
+  T.Material.prototype.onBeforeCompile = function (sh) { terrUni(sh); };
+})();
+function terrUni(sh) { sh.uniforms.uTerr = TERR.u; sh.uniforms.uFlat = TERR.f; }
+function terrH(x, z) { // 셰이더의 terrH와 똑같은 계산 (카메라와 숫자 글씨 위치에 씀)
+  var u = TERR.u.value; if (!u.x) return 0;
+  var h = Math.sin(x * 0.043 + u.z) * Math.cos(z * 0.051 + u.w) + 0.5 * Math.sin(x * 0.097 - z * 0.083 + u.w) + 0.22 * Math.sin(x * 0.21 + z * 0.19 + u.z);
+  function ss(a, b, v) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+  var m = ss(u.y, u.y + 24, Math.hypot(x, z)), f = TERR.f.value; for (var i = 0; i < f.length; i++) if (f[i].z > 0) m *= ss(f[i].z, f[i].z + 11, Math.hypot(x - f[i].x, z - f[i].y));
+  return h * m * u.x;
+}
+// 땅 모양: 촘촘한 원판 (높낮이가 부드럽게 나오도록). 그림 좌표는 예전 원판과 같음
+function polarGeo(R, rings, segs) {
+  var pos = [0, 0, 0], uv = [0.5, 0.5], nor = [0, 0, 1], idx = [], i, k;
+  for (k = 1; k <= rings; k++) { var r = R * Math.pow(k / rings, 1.15); for (i = 0; i < segs; i++) { var a = i / segs * 6.283185, x = Math.cos(a) * r, y = Math.sin(a) * r; pos.push(x, y, 0); uv.push((x / R + 1) / 2, (y / R + 1) / 2); nor.push(0, 0, 1); } }
+  for (i = 0; i < segs; i++) idx.push(0, 1 + i, 1 + (i + 1) % segs);
+  for (k = 1; k < rings; k++) for (i = 0; i < segs; i++) { var a0 = 1 + (k - 1) * segs + i, a1 = 1 + (k - 1) * segs + (i + 1) % segs, b0 = a0 + segs, b1 = a1 + segs; idx.push(a0, b0, b1, a0, b1, a1); }
+  var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+var GROUND_GEO = null;
+function groundGeo() { return GROUND_GEO || (GROUND_GEO = polarGeo(230, 56, 112)); }
+
 var $ = function (id) { return document.getElementById(id); };
 
 // ───────── 데이터 ─────────
@@ -131,7 +166,7 @@ function applyGfx() {
   if (sun) { sun.castShadow = hi; var sz = opt.gfx === 'high' ? 2048 : 1024; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   $('vig').style.display = opt.gfx === 'low' ? 'none' : '';
   scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
-  resize(); gfxModels(); if (typeof grassCount === 'function') grassCount();
+  resize(); gfxModels(); if (typeof grassCount === 'function') grassCount(); if (typeof terrSet === 'function' && typeof REG === 'number') terrSet(REG);
 }
 function resize() {
   var w = window.innerWidth, h = window.innerHeight;
@@ -180,7 +215,7 @@ var _pre = scene.children.slice();
     g.fillStyle = 'rgba(176,150,110,.75)';
     g.fillRect(cx - 3 * sc, 0, 6 * sc, h); g.fillRect(0, cx - 3 * sc, w, 6 * sc);
   });
-  var m = new T.Mesh(new T.CircleGeometry(230, 64), new T.MeshLambertMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
+  var m = new T.Mesh(groundGeo(), new T.MeshLambertMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
   // 바깥 산
   var mm = mat(0x3a3f66), sm = mat(0xdfe6ff);
   for (var i = 0; i < 26; i++) {
@@ -522,7 +557,7 @@ function zoneName() {
 }
 var v3 = new T.Vector3();
 function floatText(x, y, z, text, cls) {
-  v3.set(x, y, z).project(camera); if (v3.z > 1) return;
+  v3.set(x, y + terrH(x, z), z).project(camera); if (v3.z > 1) return;
   var b = document.createElement('b'); b.textContent = text; if (cls) b.className = cls;
   b.style.left = (v3.x * 0.5 + 0.5) * window.innerWidth + rnd(-14, 14) + 'px'; b.style.top = (-v3.y * 0.5 + 0.5) * window.innerHeight + 'px';
   $('dmg').appendChild(b); setTimeout(function () { b.remove(); }, 800);
@@ -908,9 +943,10 @@ function placeCam() {
   var cd = cam.dist, ol = OBST[REG], cdx = Math.sin(cam.yaw) * cp, cdy = Math.sin(cam.pitch), cdz = Math.cos(cam.yaw) * cp;
   if (ol && ol.length) for (var cq = 1; cq <= 10; cq++) { var cf = cq / 10 * cam.dist, cpx = tx + cdx * cf, cpy = 2 + cdy * cf, cpz = tz + cdz * cf, chit = false; for (var ci = 0; ci < ol.length; ci++) { var co = ol[ci]; if (cpy < (co.h || 8) + 0.8 && Math.hypot(cpx - co.x, cpz - co.z) < co.r * 1.03 + 0.5) { chit = true; break; } } if (chit) { cd = Math.max(3, cf - cam.dist / 10 - 0.3); break; } }
   cam.cd = cam.cd == null ? cd : cam.cd + (cd - cam.cd) * (cd < cam.cd ? 0.5 : 0.08);
-  camera.position.set(tx + cdx * cam.cd, 2 + cdy * cam.cd, tz + cdz * cam.cd);
+  var th = terrH(tx, tz); cam.th = cam.th == null ? th : cam.th + (th - cam.th) * 0.25; // 땅 높이를 따라 카메라도 오르내림
+  camera.position.set(tx + cdx * cam.cd, 2 + cam.th + cdy * cam.cd, tz + cdz * cam.cd); camera.position.y = Math.max(camera.position.y, terrH(camera.position.x, camera.position.z) + 1.4);
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake * 1.6; camera.position.y += (Math.random() - 0.5) * shake * 1.6; }
-  camera.lookAt(tx, 2.2, tz);
+  camera.lookAt(tx, 2.2 + cam.th, tz);
   sun.position.set(tx - 40, 55, tz + 30); sun.target.position.set(tx, 0, tz);
 }
 var last = 0;
@@ -1040,7 +1076,7 @@ function spawnRegionMobs(id) {
 }
 function buildRegion(id) {
   var R = REGIONS[id], g = new T.Group(), rg = rngOf(9000 + id), sol = [], rad = R.trial ? 42 : 100, bp = bossPos(R);
-  var gr = new T.Mesh(new T.CircleGeometry(230, 48), new T.MeshLambertMaterial({ color: R.ground, map: noiseTex })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
+  var gr = new T.Mesh(groundGeo(), new T.MeshLambertMaterial({ color: R.ground, map: noiseTex })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
   var pf = new T.Mesh(new T.CylinderGeometry(9, 9.4, 0.3, 28), mat(0x7d78a4)); pf.position.y = 0.1; pf.receiveShadow = true; g.add(pf);
   var pt = new T.Mesh(new T.TorusGeometry(1.7, 0.2, 8, 24), new T.MeshBasicMaterial({ color: 0xb49bff })); pt.position.y = 2.1; g.add(pt); glow(pt, 0xb49bff, 7);
   var pd = new T.Mesh(new T.CircleGeometry(1.6, 20), new T.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.45, side: T.DoubleSide })); pd.position.y = 2.1; g.add(pd);
@@ -1067,7 +1103,7 @@ function loadRegion(id) {
   mobs.forEach(function (m) { scene.remove(m.mesh); }); mobs.length = 0;
   projs.forEach(function (p) { scene.remove(p.mesh); }); projs.length = 0;
   slams.forEach(function (s) { scene.remove(s.mesh); }); slams.length = 0;
-  REG = id; var R = REGIONS[id];
+  REG = id; var R = REGIONS[id]; terrSet(id);
   r0Objs.forEach(function (o) { o.visible = id === 0 && !o.userData.gone; });
   if (id !== 0 && !regGroups[id]) buildRegion(id);
   for (var k in regGroups) regGroups[k].visible = (+k === id);
@@ -1581,6 +1617,18 @@ function fpsWatch(dt) { // 폰이 버거워하면 그래픽을 한 단계 내림
   if (fpsT >= 5) { var f = fpsN / fpsT; fpsN = 0; fpsT = 0; if (f < 21) { opt.gfx = opt.gfx === 'high' ? 'mid' : 'low'; saveOpt(); applyGfx(); msg('화면이 느려서 그래픽을 「' + GFX_NAME[opt.gfx] + '」로 바꿨음', 3); } }
 }
 // ── 풀밭·꽃 (한 번에 그려서 가벼움)
+// 지역마다 높낮이를 정함: 세기·평평한 가운데 반지름·무늬, 그리고 평평하게 둘 자리(보스·둥지·연못·건물)
+function terrSet(id) {
+  var R = REGIONS[id], u = TERR.u.value, f = TERR.f.value, l = [], i;
+  for (i = 0; i < f.length; i++) f[i].set(0, 0, 0);
+  if (!R || (id !== 0 && R.trial) || opt.gfx === 'low') { u.x = 0; return; } // 「가볍게」 단계에서는 평평한 땅 (폰이 덜 힘듦)
+  u.set(id === 0 ? 2.7 : 3.3, id === 0 ? VILLAGE_R + 7 : 11, 1.3 + id * 0.9, 0.4 + id * 1.7);
+  if (id !== 0) l.push({ x: 0, z: -86, r: 17 });
+  var np = nestPos(id); l.push({ x: np.x, z: np.z, r: 5 });
+  pondList(id).forEach(function (o) { l.push({ x: o.x, z: o.z, r: o.r * 1.3 }); });
+  obstPlan(id); (SITES[id] || []).slice().sort(function (a, b) { return b.r - a.r; }).forEach(function (s) { l.push({ x: s.x, z: s.z, r: s.r * 0.95 }); });
+  for (i = 0; i < l.length && i < f.length; i++) f[i].set(l[i].x, l[i].z, l[i].r);
+}
 // ── 💧 연못 (v1.2): 지역마다 두세 곳. 보기만 하는 얕은 물 (걸어서 지나갈 수 있음)
 var PONDS = {};
 function pondList(id) {
@@ -1643,7 +1691,7 @@ function grassMat() {
   if (grassM) return grassM;
   var un = T.UniformsUtils.merge([T.UniformsLib.fog]); un.uT = grassU.uT; un.uP = grassU.uP; un.uL = grassU.uL;
   grassM = new T.ShaderMaterial({ uniforms: un, fog: true, side: T.DoubleSide,
-    vertexShader: 'uniform float uT; uniform vec3 uP; varying vec3 vC; varying float vH;\n#include <fog_pars_vertex>\nvoid main(){ float h = position.y; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float ph = root.x * 0.35 + root.z * 0.27; float sw = (sin(uT * 1.7 + ph) + 0.5 * sin(uT * 3.1 + ph * 1.7)) * 0.13 * h * h; wp.x += sw; wp.z += sw * 0.6; vec2 dv = root.xz - uP.xz; float push = (1.0 - smoothstep(0.2, 2.0, length(dv))) * h; wp.xz += normalize(dv + vec2(0.0001)) * push * 0.6; wp.y -= push * 0.3; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; vC = instanceColor; vH = h;\n#include <fog_vertex>\n}',
+    vertexShader: 'uniform float uT; uniform vec3 uP; varying vec3 vC; varying float vH;\n#include <clipping_planes_pars_vertex>\n#include <fog_pars_vertex>\nvoid main(){ float h = position.y; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float ph = root.x * 0.35 + root.z * 0.27; float sw = (sin(uT * 1.7 + ph) + 0.5 * sin(uT * 3.1 + ph * 1.7)) * 0.13 * h * h; wp.x += sw; wp.z += sw * 0.6; vec2 dv = root.xz - uP.xz; float push = (1.0 - smoothstep(0.2, 2.0, length(dv))) * h; wp.xz += normalize(dv + vec2(0.0001)) * push * 0.6; wp.y -= push * 0.3; wp.y += terrH(root.xz); vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; vC = instanceColor; vH = h;\n#include <fog_vertex>\n}',
     fragmentShader: 'uniform float uL; varying vec3 vC; varying float vH;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec3 c = vC * (0.42 + 0.7 * vH) * uL; gl_FragColor = vec4(c, 1.0);\n#include <encodings_fragment>\n#include <fog_fragment>\n}' });
   return grassM;
 }
@@ -1848,7 +1896,7 @@ function mdlPrep(key, g) {
   var ry = cfg.ry || 0, cx = cfg.s ? 0 : (bb.min.x + bb.max.x) / 2, cz = cfg.s ? 0 : (bb.min.z + bb.max.z) / 2; // 몸 가운데가 제자리에 오게
   return { scene: root, clips: clips, s: s, y0: (cfg.s ? 0 : -bb.min.y * s) + (cfg.y || 0), h: (bb.max.y - bb.min.y) * s + (cfg.y || 0), ox: -(cx * Math.cos(ry) + cz * Math.sin(ry)) * s, oz: -(-cx * Math.sin(ry) + cz * Math.cos(ry)) * s };
 }
-function rimShader(sh) { sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n{ float rim = pow(1.0 - clamp(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)), 0.0, 1.0), 2.6); vLightFront += vec3(0.34, 0.38, 0.6) * rim; }'); }
+function rimShader(sh) { terrUni(sh); sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n{ float rim = pow(1.0 - clamp(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)), 0.0, 1.0), 2.6); vLightFront += vec3(0.34, 0.38, 0.6) * rim; }'); }
 function rimMat(m) { m.onBeforeCompile = rimShader; return m; }
 function tintMat(key, m, color) {
   var cfg = MCFG[key]; if (cfg.tint && cfg.tint !== '*' && m.name !== cfg.tint) return m;
@@ -2631,7 +2679,7 @@ var detailTex = canvasTex(512, 512, function (g, w, h) {
 });
 detailTex.wrapS = detailTex.wrapT = T.RepeatWrapping; detailTex.repeat.set(52, 52); detailTex.anisotropy = 4;
 var detailMat = new T.MeshBasicMaterial({ map: detailTex, blending: T.MultiplyBlending, transparent: true, depthWrite: false, fog: false });
-function groundDetail(parent, r) { var m = new T.Mesh(new T.CircleGeometry(r, 48), detailMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.025; m.renderOrder = -2; parent.add(m); return m; }
+function groundDetail(parent, r) { var m = new T.Mesh(groundGeo(), detailMat); m.scale.setScalar(r / 230); m.rotation.x = -Math.PI / 2; m.position.y = 0.025; m.renderOrder = -2; parent.add(m); return m; }
 var aoTex = canvasTex(64, 64, function (g, w, h) { var gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
 var aoMat = new T.MeshBasicMaterial({ color: 0x05060f, alphaMap: aoTex, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
 function aoBlobs(parent, list) { // 나무·바위·집 밑에 부드러운 그늘
@@ -2652,7 +2700,7 @@ function pondMat(id) {
   if (id === 5 || id === 9) { deep.set(0xa02a10); lite.set(0xffb04a); } // 마왕의 성·균열의 대지는 용암 웅덩이
   var un = T.UniformsUtils.merge([T.UniformsLib.fog]); un.uT = grassU.uT; un.uL = grassU.uL; un.cA = { value: deep }; un.cB = { value: lite };
   return (pondMats[id] = new T.ShaderMaterial({ uniforms: un, fog: true, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    vertexShader: 'varying vec2 vUv;\n#include <clipping_planes_pars_vertex>\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vec4 wpP = modelMatrix * vec4(position, 1.0); wpP.y += terrH(wpP.xz); vec4 mvPosition = viewMatrix * wpP; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: 'uniform float uT; uniform float uL; uniform vec3 cA; uniform vec3 cB; varying vec2 vUv;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec2 q = vUv - 0.5; float ang = atan(q.y, q.x); float d = length(q) * 2.0; float edge = 1.0 + 0.045 * sin(ang * 5.0 + 1.3) + 0.03 * sin(ang * 9.0); float dn = d / edge; if (dn > 1.0) discard; float w = sin(dn * 26.0 - uT * 1.6 + sin(ang * 3.0) * 1.5) * 0.5 + 0.5; float w2 = sin(q.x * 38.0 + uT * 1.1) * sin(q.y * 31.0 - uT * 0.9); vec3 c = mix(cA, cB, smoothstep(0.25, 1.0, dn) * 0.75 + w * 0.12); c += vec3(0.9) * pow(max(w2, 0.0), 6.0) * 0.35; float foam = smoothstep(0.86, 0.97, dn) * (0.55 + 0.45 * sin(ang * 14.0 + uT * 2.0)); c = mix(c, vec3(0.92, 0.97, 1.0), foam * 0.6); gl_FragColor = vec4(c * uL, 0.9 * smoothstep(1.0, 0.93, dn));\n#include <encodings_fragment>\n#include <fog_fragment>\n}' }));
 }
 function pondBuild(parent, id) {
@@ -2669,7 +2717,7 @@ function pondStep(dt) { // 물 위를 걸으면 물방울이 튐
   pondStep.x = P.x; pondStep.z = P.z;
 }
 // 나무가 바람에 흔들림 (모델 나무만)
-function swayShader(sh) { sh.uniforms.uT = grassU.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23; float k = max(0.0, transformed.y - 0.12); transformed.x += sin(uT * 1.3 + ph) * 0.045 * k; transformed.z += cos(uT * 1.05 + ph * 1.3) * 0.03 * k; }\n#endif'); }
+function swayShader(sh) { terrUni(sh); sh.uniforms.uT = grassU.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23; float k = max(0.0, transformed.y - 0.12); transformed.x += sin(uT * 1.3 + ph) * 0.045 * k; transformed.z += cos(uT * 1.05 + ph * 1.3) * 0.03 * k; }\n#endif'); }
 
 // 🐲 월드 보스 침공: 5분마다(모든 폰이 같은 시각) 초보자 마을 밖에 큰 용이 내려옴. 한 번이라도 때린 사람은 모두 보상
 var WB = { m: null, slot: -1, hit: false, go: false, every: 300000, stay: 150 };
@@ -2708,7 +2756,7 @@ var cloudTex = canvasTex(256, 128, function (g, w, h) { var rg = rngOf(77), i; g
 clouds.children.forEach(function (s, i) { s.material.map = cloudTex; s.material.opacity = 0.5 + (i % 4) * 0.08; s.scale.set(70 + (i % 5) * 16, 30 + (i % 3) * 7, 1); s.material.needsUpdate = true; });
 var shadeTex = canvasTex(256, 256, function (g, w, h) { var rg = rngOf(808), i, dx, dy; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (i = 0; i < 13; i++) { var x = rg() * w, y = rg() * h, r = 30 + rg() * 46; for (dx = -1; dx <= 1; dx++) for (dy = -1; dy <= 1; dy++) { var cx = x + dx * w, cy = y + dy * h, gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(20,30,70,.3)'); gr.addColorStop(1, 'rgba(20,30,70,0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); } } });
 shadeTex.wrapS = shadeTex.wrapT = T.RepeatWrapping; shadeTex.repeat.set(3.2, 3.2);
-var shadeMesh = new T.Mesh(new T.CircleGeometry(229, 40), new T.MeshBasicMaterial({ map: shadeTex, blending: T.MultiplyBlending, transparent: true, depthWrite: false, fog: false })); shadeMesh.rotation.x = -Math.PI / 2; shadeMesh.position.y = 0.11; shadeMesh.renderOrder = 1; scene.add(shadeMesh);
+var shadeMesh = new T.Mesh(groundGeo(), new T.MeshBasicMaterial({ map: shadeTex, blending: T.MultiplyBlending, transparent: true, depthWrite: false, fog: false })); shadeMesh.rotation.x = -Math.PI / 2; shadeMesh.position.y = 0.11; shadeMesh.renderOrder = 1; scene.add(shadeMesh);
 // 빛줄기: 해 쪽에서 비스듬히 내려오는 옅은 빛 (플레이어 둘레를 따라다님)
 var rayTex = canvasTex(32, 128, function (g, w, h) { var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.25, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); var gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, w, h); });
 var rays = new T.Group(), rayList = [];
@@ -2868,7 +2916,7 @@ FXT.ring = canvasTex(128, 128, function (g) { var q = g.createRadialGradient(64,
 FXT.streak = canvasTex(64, 128, function (g) { var rg = rngOf(8); for (var i = 0; i < 26; i++) { var x = rg() * 64, y = rg() * 128, h = 20 + rg() * 60, q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, 'rgba(255,255,255,' + (0.3 + rg() * 0.6) + ')'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x, y, 1.5 + rg() * 3, h); g.fillRect(x, y - 128, 1.5 + rg() * 3, h); } });
 FXT.streak.wrapS = FXT.streak.wrapT = T.RepeatWrapping;
 FXT.spiral = canvasTex(256, 256, function (g) { g.lineCap = 'round'; for (var k = 0; k < 4; k++) for (var i = 0; i < 60; i++) { var t = i / 60, a = k * 1.571 + t * 5.2, r = 8 + t * 112; g.strokeStyle = 'rgba(255,255,255,' + (0.9 * (1 - t)) + ')'; g.lineWidth = 3 + t * 12; g.beginPath(); g.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); g.lineTo(128 + Math.cos(a + 0.1) * (r + 2), 128 + Math.sin(a + 0.1) * (r + 2)); g.stroke(); } });
-FXG.plane = new T.PlaneGeometry(2, 2); FXG.plane.rotateX(-Math.PI / 2);
+FXG.plane = new T.PlaneGeometry(2, 2, 10, 10); FXG.plane.rotateX(-Math.PI / 2);
 FXG.dome = new T.SphereGeometry(1, 18, 8, 0, 6.283, 0, Math.PI / 2);
 FXG.tube = new T.CylinderGeometry(1, 1, 1, 18, 1, true);
 FXG.cone = new T.ConeGeometry(0.42, 1, 5); FXG.cone.translate(0, 0.5, 0);
@@ -2984,7 +3032,7 @@ $('titleSub').textContent = C ? '이어서 하기: Lv.' + C.lv + ' ' + RACES[C.r
 if (C) $('bStart').textContent = '이어서 하기';
 keeperDress();
 ['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); envLoad(); setTimeout(function () { packLoad('b', 'models/envb.glb'); packLoad('d', 'models/env2.glb'); }, 1800); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠, 지역 건물은 조금 뒤에
-spawnMobs(); applyGfx(); requestAnimationFrame(frame);
+terrSet(0); spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
-window.__lof = { skCd: skCd, chests: chests, OBST: OBST, SITES: SITES, obstPlan: obstPlan, inObst: inObst, PACK: PACK, LM_DONE: LM_DONE, fx2: fx2, setFace: setFace, heroDo: heroDo, get solids() { return solids; }, WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+window.__lof = { TERR: TERR, terrH: terrH, terrSet: terrSet, skCd: skCd, chests: chests, OBST: OBST, SITES: SITES, obstPlan: obstPlan, inObst: inObst, PACK: PACK, LM_DONE: LM_DONE, fx2: fx2, setFace: setFace, heroDo: heroDo, get solids() { return solids; }, WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
 })();
