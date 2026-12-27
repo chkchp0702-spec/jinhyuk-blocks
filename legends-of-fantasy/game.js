@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v2.1';
+var VER = 'v2.2';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -222,7 +222,7 @@ var _pre = scene.children.slice();
     g.fillStyle = 'rgba(176,150,110,.75)';
     g.fillRect(cx - 3 * sc, 0, 6 * sc, h); g.fillRect(0, cx - 3 * sc, w, 6 * sc);
   });
-  var m = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ map: tex }), 0)); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
+  var m = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ map: tex }), 0)); m.renderOrder = -5; m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
   // 바깥 산
   var mm = mat(0x3a3f66), sm = mat(0xdfe6ff);
   for (var i = 0; i < 26; i++) {
@@ -413,7 +413,7 @@ function hpSprite(m) {
 // ───────── 상태 ─────────
 var P = { x: 0, z: 9, rot: Math.PI, hp: 1, st: null, mesh: null, atkCd: 0, swing: 0, lastHurt: 99, dead: 0, moving: false };
 var mobs = [], projs = [], fx = [];
-var cam = { yaw: Math.PI, pitch: 0.34, dist: 12 };
+var cam = { yaw: Math.PI, pitch: 0.32, dist: 11 }; // v2.2: 조금 더 가까이·낮게 (영웅이 더 크게, 먼 풍경이 더 보이게)
 var playing = false, paused = false, tNow = 0, shake = 0, potCd = 0;
 
 
@@ -992,7 +992,7 @@ function enterGame() {
   P.mesh = buildHero({ race: C.race, job: C.job, wg: myWg(), adv: C.adv }); scene.add(P.mesh);
   ensure(C); var gift = balGift(); if (REG !== 0) loadRegion(0);
   P.st = calcStats(C); P.hp = P.st.maxHp; P.x = 0; P.z = 9; P.rot = 0; P.dead = 0; P.atkCd = 0; P.buff = null; P.riding = false; P.awake = 0; P.inv = 0; P.rollT = 0; if (!chests.length) placeChests();
-  cam.yaw = Math.PI; cam.pitch = 0.34;
+  cam.yaw = Math.PI; cam.pitch = 0.32;
   $('atkE').textContent = JOBS[C.job].icon;
   show(null); hudOn(true); playing = true; paused = false; hud(); save(); NET.start(); rebuildSkills(); setPet(); questHud(); $('bMount').style.display = C.mount ? 'block' : 'none';
   if (!C.seen) { C.seen = true; showStory('intro'); }
@@ -1091,7 +1091,7 @@ function spawnRegionMobs(id) {
 }
 function buildRegion(id) {
   var R = REGIONS[id], g = new T.Group(), rg = rngOf(9000 + id), sol = [], rad = R.trial ? 42 : 100, bp = bossPos(R);
-  var gr = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ color: R.ground, map: noiseTex }), id)); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
+  var gr = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ color: R.ground, map: noiseTex }), id)); gr.renderOrder = -5; gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
   var pf = new T.Mesh(new T.CylinderGeometry(9, 9.4, 0.3, 28), mat(0x7d78a4)); pf.position.y = 0.1; pf.receiveShadow = true; g.add(pf);
   var pt = new T.Mesh(new T.TorusGeometry(1.7, 0.2, 8, 24), new T.MeshBasicMaterial({ color: 0xb49bff })); pt.position.y = 2.1; g.add(pt); glow(pt, 0xb49bff, 7);
   var pd = new T.Mesh(new T.CircleGeometry(1.6, 20), new T.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.45, side: T.DoubleSide })); pd.position.y = 2.1; g.add(pd);
@@ -1719,7 +1719,32 @@ function flowerGeo() { // 꽃잎 다섯 장 + 줄기
   pos.push(-0.02, -0.45, 0, 0.02, -0.45, 0, 0, 0.03, 0);
   flowerG = new T.BufferGeometry(); flowerG.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return flowerG;
 }
+// ── 🌿 풀밭 융단 (v2.2): 영웅 둘레 32칸 안을 촘촘한 풀로 덮음. 풀포기 9,000개가 영웅을 따라다니며 같은 자리에 다시 놓임(멀리 가면 반대편에서 나타남)
+var CARPET = { d: {}, mesh: null, S: 64, N: 9000 };
+function carpetData(seed, r0, r1, c1, c2, skip) { // 풀이 나도 되는 곳 지도 (길·연못·언덕·건물 자리는 비움)
+  var N = 256, R = r1 + 2, px = new Uint8Array(N * N * 4), i, j;
+  for (j = 0; j < N; j++) for (i = 0; i < N; i++) { var x = ((i + 0.5) / N - 0.5) * 2 * R, z = ((j + 0.5) / N - 0.5) * 2 * R, d = Math.hypot(x, z), ok = d >= r0 && d <= r1 && !(skip && skip(x, z)), o = (j * N + i) * 4; px[o] = px[o + 1] = px[o + 2] = ok ? 255 : 0; px[o + 3] = 255; }
+  var t = new T.DataTexture(px, N, N, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
+  CARPET.d[seed] = { mask: t, R: R, c1: new T.Color(c1), c2: new T.Color(c2) };
+}
+function carpetInit() {
+  var base = grassGeo(), g = new T.InstancedBufferGeometry(), n = CARPET.N, a = new Float32Array(n * 4), rg = rngOf(515), i;
+  g.setAttribute('position', base.attributes.position);
+  for (i = 0; i < n; i++) { a[i * 4] = rg() * CARPET.S; a[i * 4 + 1] = rg() * CARPET.S; a[i * 4 + 2] = 0.7 + rg() * 0.6; a[i * 4 + 3] = rg(); }
+  g.setAttribute('aO', new T.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
+  var un = T.UniformsUtils.merge([T.UniformsLib.fog]); un.uT = grassU.uT; un.uP = grassU.uP; un.uL = grassU.uL; un.uS = { value: CARPET.S }; un.uM = { value: null }; un.uMR = { value: 100 }; un.uC1 = { value: new T.Color() }; un.uC2 = { value: new T.Color() };
+  var m = new T.ShaderMaterial({ uniforms: un, fog: true, side: T.DoubleSide, depthWrite: false, // 깊이를 안 남김 → 영웅·몬스터·바닥 경고 표시가 풀에 가려지지 않음 (땅 바로 다음에 그림)
+    vertexShader: 'attribute vec4 aO; uniform float uT; uniform float uS; uniform vec3 uP; uniform vec3 uC1; uniform vec3 uC2; varying vec3 vC; varying float vH; varying vec2 vR;\n#include <clipping_planes_pars_vertex>\n#include <fog_pars_vertex>\nvoid main(){ vec2 cell = mod( aO.xy - uP.xz, uS ) - uS * 0.5; vec2 root = uP.xz + cell; float fade = 1.0 - smoothstep( uS * 0.3, uS * 0.47, length( cell ) ); float an = aO.w * 6.2832; float cs = cos( an ), sn = sin( an ); float h = position.y; vec3 p = vec3( position.x * cs - position.z * sn, position.y * ( 0.55 + 0.5 * fract( aO.w * 13.7 ) ), position.x * sn + position.z * cs ) * aO.z * fade; float ph = root.x * 0.35 + root.y * 0.27; float sw = ( sin( uT * 1.7 + ph ) + 0.5 * sin( uT * 3.1 + ph * 1.7 ) ) * 0.13 * h * h; vec3 wp = vec3( root.x + p.x + sw, p.y, root.y + p.z + sw * 0.6 ); vec2 dv = root - uP.xz; float push = ( 1.0 - smoothstep( 0.2, 2.0, length( dv ) ) ) * h; wp.xz += normalize( dv + vec2( 0.0001 ) ) * push * 0.6; wp.y -= push * 0.3; wp.y += terrH( root ); vec4 mvPosition = viewMatrix * vec4( wp, 1.0 ); gl_Position = projectionMatrix * mvPosition; float cv = fract( aO.w * 7.31 ); vC = mix( uC1, uC2, cv ) * ( 0.9 + 0.25 * sin( root.x * 0.11 ) * sin( root.y * 0.13 ) ); vH = h; vR = root;\n#include <fog_vertex>\n}',
+    fragmentShader: 'uniform float uL; uniform sampler2D uM; uniform float uMR; varying vec3 vC; varying float vH; varying vec2 vR;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ if ( texture2D( uM, vR / ( 2.0 * uMR ) + 0.5 ).r < 0.5 ) discard; vec3 c = vC * mix( vec3( 0.6, 0.66, 0.58 ), vec3( 1.04, 1.1, 0.8 ), vH ) * uL; gl_FragColor = vec4( c, 1.0 );\n#include <encodings_fragment>\n#include <fog_fragment>\n}' });
+  CARPET.mesh = new T.Mesh(g, m); CARPET.mesh.frustumCulled = false; CARPET.mesh.renderOrder = -4; CARPET.mesh.visible = false; scene.add(CARPET.mesh);
+}
+function carpetFor(id) {
+  if (!CARPET.mesh) carpetInit(); var d = CARPET.d[id === 0 ? 4242 : 7000 + id], u = CARPET.mesh.material.uniforms; CARPET.on = !!d;
+  if (d) { u.uM.value = d.mask; u.uMR.value = d.R; u.uC1.value.copy(d.c1); u.uC2.value.copy(d.c2); }
+}
+function carpetStep() { var m = CARPET.mesh; if (!m) return; m.visible = !!CARPET.on && opt.gfx !== 'low'; if (m.visible) m.geometry.instanceCount = opt.gfx === 'high' ? CARPET.N : Math.floor(CARPET.N * 0.6); }
 function scatter(parent, seed, n, r0, r1, c1, c2, flowers, skip) {
+  if (flowers >= 900) carpetData(seed, r0, r1, c1, c2, skip);
   n = Math.round(n * 2.8);
   var rg = rngOf(seed), im = new T.InstancedMesh(grassGeo(), grassMat(), n), d = new T.Object3D(), ca = new T.Color(c1), cb = new T.Color(c2), c = new T.Color(), k = 0;
   for (var i = 0; i < n; i++) {
@@ -3176,14 +3201,14 @@ function driftStep(dt) {
   drift.instanceMatrix.needsUpdate = true;
 }
 function skyApply(id) {
-  driftFor(id);
+  driftFor(id); carpetFor(id);
   var p = skyPal(id); scene.fog.color.set(p.fog);
   SKYU.uHz.value.set(p.fog); SKYU.uMid.value.set(p.mid); SKYU.uTop.value.set(p.top); SKYU.uSunC.value.set(p.sun); SKYU.uCl.value.set(p.cl); SKYU.uCld.value.set(p.cld); SKYU.uCov.value = p.cov; SKYU.uStar.value = p.star;
   var f = new T.Color(p.fog), g = new T.Color(p.gr);
   mtn[0].material.color.copy(f).lerp(g, 0.5).multiplyScalar(0.72); mtn[1].material.color.copy(f).lerp(g, 0.22).multiplyScalar(0.9);
 }
 function skyStep(dt) {
-  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; if (!on) { drift.visible = false; return; } driftStep(dt);
+  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; carpetStep(); if (!on) { drift.visible = false; return; } driftStep(dt);
   skyDome.position.copy(camera.position); SKYU.uT.value = tNow; SKYU.uNight.value = (typeof CP !== 'undefined' && CP.on) ? Math.min(1, CP.dark || 0) : 0;
 }
 skyApply(0);
