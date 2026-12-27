@@ -1074,7 +1074,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v308";
+const VER="v309";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -2637,6 +2637,7 @@ const LOOT=(()=>{ let G0=null;
 /* v303: 불 기술인지(이름·설명에 불·화염·태양…) — 맞은 괴물 몸이 달아올랐다 그을리는 모습용 */
 function skIsZap(S){ return !!S&&/번개|천둥|벼락|전격|뇌전|바즈라|제우스의 심판|묠니르|인드라/.test((S.n||"")+(S.desc||"")); } /* v305 그래픽: 번개 기술 */
 function skIsHoly(S){ return !!S&&/(^|[^눈])빛|미카엘|세라핌|최후의 나팔|천사/.test((S.n||"")+(S.desc||"")); } /* v307 그래픽: 빛(성스러운) 기술 */
+function skIsWater(S){ return !!S&&/해일|파도|물결|홍수|포세이돈|물줄기|소용돌이|바다/.test((S.n||"")+(S.desc||"")); } /* v309 그래픽: 물 기술 */
 function skIsFire(S){ return !!S&&/불|화염|용암|태양|아그니|불꽃|화산|작열/.test((S.n||"")+(S.desc||"")); }
 /* ================= 타격 손맛 (v34) =================
    - 맞은 괴물: 맞은 반대쪽으로 휙 밀렸다 돌아옴 + 뒤로 젖혀짐 + 살짝 들썩 (모습만 — 실제 자리·규칙은 그대로)
@@ -3613,7 +3614,7 @@ function tickMobs(dt){
     const tnow=performance.now(); m.mesh.position.set(m.x,hAt(m.x,m.z)+(m.mesh.userData.float?Math.sin(tnow/400+m.x)*.3+.2:0)+(m.mesh.userData.lunge>0?.4:0)+(m.state==="chase"?Math.abs(Math.sin(tnow/90+m.x))*.25:0),m.z); if(m.mesh.userData.lunge>0) m.mesh.userData.lunge-=dt; m.mesh.rotation.x=m.state==="chase"&&!m.mesh.userData.float?Math.sin(tnow/90+m.x)*.08:0; if(m.aura){ m.aura.rotation.z+=dt*2; m.aura.scale.setScalar(1+Math.sin(tnow/250)*.12); }
     if(m._lk){ m.mesh.rotation.y-=m._lk; m._ryp-=m._lk; m._lk=0; } let dr=m.rot-m.mesh.rotation.y; while(dr>Math.PI) dr-=Math.PI*2; while(dr<-Math.PI) dr+=Math.PI*2; m.mesh.rotation.y+=dr*Math.min(1,dt*8);
     if(m.mesh.userData.gl){ animState(m.mesh,m.hit>0&&m.hp>0?"hit":m.state==="chase"?(d>(m.boss?3.4:2.3)?"run":"idle"):m.state==="wander"?"walk":"idle"); if(m.mesh.userData.lunge>.2) animState(m.mesh,"attack"); m.mesh.rotation.x=0; }
-    if(m.frost>0){ m.frost-=dt; } if(m.burn>0){ m.burn-=dt; } if(m.shock>0){ m.shock-=dt; } if(m.holy>0){ m.holy-=dt; } /* v307 그래픽: 빛 기술에 맞으면 몸이 금빛으로 환하게 물들었다 은은히 식음 + 머리 위 금빛 고리(04zzzzzze-holy.js) — 모습만 */ /* v305 그래픽: 번개 기술에 맞으면 몸이 노랑·하늘빛으로 파박 깜박이며 부르르 떨림 — 모습만 */ /* v303 그래픽: 불 기술에 맞으면 몸이 주황으로 달아올라 지글지글 깜박이다 검게 그을렸다 원래 색으로 — 모습만 */ /* v300 그래픽: 얼음 기술에 맞으면 몸에 하얀 서리(옅은 얼음빛)가 끼었다 천천히 녹음 — 모습만 */ if(m.hit<=0&&m.shock>0){ const fl=Math.floor(tnow/55+m.x*7)%5; hitTint(m.mesh,fl===0?.15:fl===2?.5:.78*Math.min(1,m.shock*1.6),fl%2?0xfff27a:0x7fe0ff); } else if(m.hit<=0&&m.holy>0&&!(m.frost>0)&&!(m.burn>0)){ const ho=m.holy; hitTint(m.mesh,Math.min(.85,ho*.62)*(.82+.18*Math.sin(tnow/120+m.x*2)),ho>1.1?0xfffbe0:0xffc94a); } else if(m.hit<=0&&m.burn>0&&!(m.frost>0)){ const bu=m.burn; if(bu>1.35) hitTint(m.mesh,.5+.2*Math.sin(tnow/45+m.x*3)+.1*Math.sin(tnow/23),0xff5a14); else hitTint(m.mesh,Math.min(.55,bu*.42),0x24160e); } else if(m.hit>0||!(m.frost>0)) hitTint(m.mesh,m.hit/.15); else hitTint(m.mesh,Math.min(.62,m.frost*.42)*(.9+Math.sin(tnow/90+m.x)*.1),0xcfeeff); const sc=m.scale*(m.hit>0&&!m.sq?1.12:1)*(m.shock>0?1+Math.sin(tnow/17+m.z*5)*.035*Math.min(1,m.shock*1.5):1); m.mesh.scale.set(sc*(1+Math.sin(tnow/600+m.x)*.02),sc*(1+Math.sin(tnow/600+m.x+1)*.03),sc); try{ MOBANIM.apply(m,dt,tnow,d); }catch(e){} HITF.apply(m,dt); try{ MOBSHADE.apply(m,d); }catch(e){} WARN.tick(m,aggro&&d<=(m.boss?3.4:2.3),dt);
+    if(m.frost>0){ m.frost-=dt; } if(m.burn>0){ m.burn-=dt; } if(m.shock>0){ m.shock-=dt; } if(m.holy>0){ m.holy-=dt; } if(m.wet>0){ m.wet-=dt; } /* v309 그래픽: 물 기술에 맞으면 흠뻑 젖어 짙은 물빛 + 물방울 뚝뚝(04zzzzzzg-wetdrip.js) — 모습만 */ /* v307 그래픽: 빛 기술에 맞으면 몸이 금빛으로 환하게 물들었다 은은히 식음 + 머리 위 금빛 고리(04zzzzzze-holy.js) — 모습만 */ /* v305 그래픽: 번개 기술에 맞으면 몸이 노랑·하늘빛으로 파박 깜박이며 부르르 떨림 — 모습만 */ /* v303 그래픽: 불 기술에 맞으면 몸이 주황으로 달아올라 지글지글 깜박이다 검게 그을렸다 원래 색으로 — 모습만 */ /* v300 그래픽: 얼음 기술에 맞으면 몸에 하얀 서리(옅은 얼음빛)가 끼었다 천천히 녹음 — 모습만 */ if(m.hit<=0&&m.shock>0){ const fl=Math.floor(tnow/55+m.x*7)%5; hitTint(m.mesh,fl===0?.15:fl===2?.5:.78*Math.min(1,m.shock*1.6),fl%2?0xfff27a:0x7fe0ff); } else if(m.hit<=0&&m.holy>0&&!(m.frost>0)&&!(m.burn>0)){ const ho=m.holy; hitTint(m.mesh,Math.min(.85,ho*.62)*(.82+.18*Math.sin(tnow/120+m.x*2)),ho>1.1?0xfffbe0:0xffc94a); } else if(m.hit<=0&&m.burn>0&&!(m.frost>0)){ const bu=m.burn; if(bu>1.35) hitTint(m.mesh,.5+.2*Math.sin(tnow/45+m.x*3)+.1*Math.sin(tnow/23),0xff5a14); else hitTint(m.mesh,Math.min(.55,bu*.42),0x24160e); } else if(m.hit<=0&&m.wet>0&&!(m.frost>0)){ const we=m.wet; hitTint(m.mesh,Math.min(.5,we*.34)*(.9+.1*Math.sin(tnow/160+m.x)),we>2.2?0x7fd0ff:0x163a5e); } else if(m.hit>0||!(m.frost>0)) hitTint(m.mesh,m.hit/.15); else hitTint(m.mesh,Math.min(.62,m.frost*.42)*(.9+Math.sin(tnow/90+m.x)*.1),0xcfeeff); const sc=m.scale*(m.hit>0&&!m.sq?1.12:1)*(m.shock>0?1+Math.sin(tnow/17+m.z*5)*.035*Math.min(1,m.shock*1.5):1); m.mesh.scale.set(sc*(1+Math.sin(tnow/600+m.x)*.02),sc*(1+Math.sin(tnow/600+m.x+1)*.03),sc); try{ MOBANIM.apply(m,dt,tnow,d); }catch(e){} HITF.apply(m,dt); try{ MOBSHADE.apply(m,d); }catch(e){} WARN.tick(m,aggro&&d<=(m.boss?3.4:2.3),dt);
     if(d<48){ const h=m.mesh.userData.h||4; placeLabel(m.lbl,m.x,h*m.scale,m.z,mobTag(m)); hpBar(m.lbl,m.hp/m.mhp); } else m.lbl.style.display="none";
   }
   WARN.end();
@@ -3652,7 +3653,7 @@ function attack(){ if(P.dead||P.atkCd>0||layerOpen) return; const wk=(typeof myW
   net.send({t:"a",k:"atk"}); }
 function drama(color,amt,dur){ P.tintC=new THREE.Color(color); P.tintA=amt; P.tintD=dur||1.2; }
 function useSkill(i){ i=i||0; if(P.dead||layerOpen) return; const S=RM().skills[i]; if(!S) return; if(G.rank<S.rank){ toast(`${RM().ranks[S.rank]}부터 쓸 수 있어요`,S.n,1.4); return; } if(P.sklCd[i]>0) return; autoFace(S.type==="line"||S.type==="dash"?Math.max(8,S.r||8):6); const st=stat(); P.sklCd[i]=S.cd; P.atkAnim=.4; P.combat=4; if(player.userData.gl) animState(player,"skill"); net.send({t:"a",k:"skl"}); try{ comboOnSkill(i); }catch(e){} drama(S.color,i===2?.7:i===1?.4:.45,i===2?2:1); try{ SFX.runeAt(P.x,P.z,S.color,i===2?10:6.5,i===2?1.2:.85); }catch(e){} P.shake=Math.max(P.shake||0,i===2?1:.5); if(i===2){ try{ SFX.shock(P.x,P.z,S.color,17,1.1); }catch(e){ fxRing(P.x,P.z,S.color,30,1.6); } for(let k=0;k<6;k++) setTimeout(()=>fxBolt(P.x+rnd(-14,14),P.z+rnd(-14,14),S.color),k*120); }
-  const hitMob=(m,mult)=>{ const crit=Math.random()<st.crit; if(/서리|얼음|눈보라|냉기|빙/.test(S.n||"")) m.frost=1.8; else if(skIsZap(S)) m.shock=1.3; else if(skIsFire(S)) m.burn=2.3; else if(skIsHoly(S)) m.holy=1.5; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
+  const hitMob=(m,mult)=>{ const crit=Math.random()<st.crit; if(/서리|얼음|눈보라|냉기|빙/.test(S.n||"")) m.frost=1.8; else if(skIsZap(S)) m.shock=1.3; else if(skIsFire(S)) m.burn=2.3; else if(skIsHoly(S)) m.holy=1.5; else if(skIsWater(S)) m.wet=2.6; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
   const hitPl=(o,id,mult)=>{ if(o.realm===G.realm||o.dead||inCapital(o.x,o.z)||inCapital(P.x,P.z)) return; const dmg=Math.round(st.atk*mult*.55); net.send({t:"hit",to:id,d:dmg}); floatDmg(o.x,4,o.z,"-"+fmt(dmg)); };
   const aoe=(r,mult)=>{ try{ SFX.shock(P.x,P.z,S.color,r,.55); }catch(e){ fxRing(P.x,P.z,S.color,r*1.6,.5); } fxFlash(P.x,2,P.z,S.color,r*.8,.4); fxSpark(P.x,2,P.z,S.color,40); mobs.forEach(m=>{ if(Math.hypot(m.x-P.x,m.z-P.z)<r) hitMob(m,mult); }); for(const id in PEERS){ const o=PEERS[id]; if(Math.hypot(o.x-P.x,o.z-P.z)<r) hitPl(o,id,mult); } };
   if(S.type==="aoe"){ aoe(S.r,S.mult); if(S.heal){ P.hp=Math.min(st.mhp,P.hp+st.mhp*S.heal); } jingle([784,1046,1318]); buzz(30); }
@@ -6408,7 +6409,7 @@ const SKS={sum:[],bub:null};
 function skStun(m,t){ if(!m||m.titan||m.hp<=0) return; t=m.boss?t*.5:t; m.frz=Math.max(m.frz||0,t); m.fx=m.x; m.fz=m.z; m.cd=Math.max(m.cd||0,t); }
 function skUseX(si,S){ const st=stat(); P.sklCd[si]=S.cd; autoFace(S.type==="meteor"?14:S.type==="multi"?S.r:8); P.atkAnim=.4; P.combat=4; if(player.userData.gl) animState(player,"skill"); try{ net.send({t:"a",k:"skl"}); }catch(e){}
   const big=S.type==="ult"; try{ drama(S.color,big?.8:.45,big?2.2:1); }catch(e){} try{ SFX.runeAt(P.x,P.z,S.color,big?12:6.5,big?1.3:.85); }catch(e){} P.shake=Math.max(P.shake||0,big?1.2:.5); G.sklN=(G.sklN||0)+1;
-  const hitMob=(m,mult)=>{ if(m.hp<=0) return; if(skIsZap(S)) m.shock=1.3; else if(skIsFire(S)) m.burn=2.3; else if(skIsHoly(S)) m.holy=1.5; const crit=Math.random()<st.crit; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
+  const hitMob=(m,mult)=>{ if(m.hp<=0) return; if(skIsZap(S)) m.shock=1.3; else if(skIsFire(S)) m.burn=2.3; else if(skIsHoly(S)) m.holy=1.5; else if(skIsWater(S)) m.wet=2.6; const crit=Math.random()<st.crit; damageMob(m,st.atk*mult*rnd(.9,1.1)*(crit?1.8:1),crit); };
   const hitPl=(o,id,mult)=>{ if(o.realm===G.realm||o.dead||inCapital(o.x,o.z)||inCapital(P.x,P.z)) return; const dmg=Math.round(st.atk*mult*.55); net.send({t:"hit",to:id,d:dmg}); floatDmg(o.x,4,o.z,"-"+fmt(dmg)); };
   const area=(x,z,r,mult,stun)=>{ try{ SFX.shock(x,z,S.color,r,.6); }catch(e){ fxRing(x,z,S.color,r*1.6,.5); } fxFlash(x,2,z,S.color,r*.8,.4); fxSpark(x,2,z,S.color,HIGH()?44:22); mobs.slice().forEach(m=>{ if(Math.hypot(m.x-x,m.z-z)<r){ if(mult) hitMob(m,mult); if(stun) skStun(m,stun); } }); if(mult) for(const id in PEERS){ const o=PEERS[id]; if(Math.hypot(o.x-x,o.z-z)<r) hitPl(o,id,mult); } };
   if(S.type==="multi"){ const tgt=mobs.filter(m=>m.hp>0&&Math.hypot(m.x-P.x,m.z-P.z)<S.r).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0]; const base=tgt?Math.atan2(tgt.x-P.x,tgt.z-P.z):P.rot; P.rot=base;
@@ -16673,6 +16674,47 @@ const YULE=(()=>{ if(typeof THREE==="undefined"||typeof REGIONS==="undefined") r
 })();
 </script>
 <script>
+/* ================= v309 그래픽: 물 기술에 맞은 괴물 — 흠뻑 젖어 짙은 물빛 + 물방울 뚝뚝 + 발밑 물웅덩이 =================
+   포세이돈의 해일처럼 물 기술에 맞은 괴물(m.wet>0)은 맞는 순간 하늘빛 물보라로 번쩍한 뒤 짙은 물빛으로 젖고(04-game.js tickMobs),
+   몸 둘레에서 굵은 물방울(눈물 모양)이 뚝뚝 떨어지며 발밑에 반짝이는 물웅덩이 고리가 퍼짐(v300 서리·v303 불·v305 번개·v307 빛 짝).
+   진짜 크기 물방울은 게임 카메라 거리에선 안 보여서(v290 배운 것) 물방울을 .3m 쯤으로 크게, 짙은 남색 테두리로 눈밭에서도 보이게.
+   그리기: 모든 괴물 것을 Points 1개(점 최대 400개) — 젖은 괴물이 없으면 안 그림. 모습만 — 데미지·멈춤 규칙 그대로. */
+const WETFX=(()=>{ if(typeof THREE==="undefined") return {};
+  const N=400, _WB=new THREE.Box3(); let pts=null, pos, al, sz, kd;
+  function init(){ const g=new THREE.BufferGeometry(); pos=new Float32Array(N*3); al=new Float32Array(N); sz=new Float32Array(N); kd=new Float32Array(N);
+    g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.setAttribute("a",new THREE.BufferAttribute(al,1)); g.setAttribute("s",new THREE.BufferAttribute(sz,1)); g.setAttribute("k",new THREE.BufferAttribute(kd,1));
+    const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uH:{value:800}},
+      vertexShader:"attribute float a; attribute float s; attribute float k; uniform float uH; varying float vA; varying float vK; void main(){ vA=a; vK=k; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=a>0.001? s*projectionMatrix[1][1]*uH*.5/max(.5,-mv.z) : 0.; }",
+      /* k=0 물방울: 위가 뾰족한 눈물 모양(흰 반짝 + 하늘빛 + 짙은 남색 테두리)  k=1 물웅덩이 고리 점(납작한 하늘빛) */
+      fragmentShader:"varying float vA; varying float vK; void main(){ vec2 q=gl_PointCoord-.5; if(vK<.5){ q.y=-q.y; float c=length(q-vec2(0.,-.15))/.32; float hw=.32*(.45-q.y)/.6; float tri=(q.y>-.15&&q.y<.45)? abs(q.x)/max(.001,hw) : 9.; float r=min(c,tri); if(r>1.) discard; float body=smoothstep(1.,.72,r); vec3 col=mix(vec3(.04,.14,.32),vec3(.32,.7,1.),body); float hi=smoothstep(.13,.0,length(q-vec2(-.09,-.2))); col=mix(col,vec3(.95,1.,1.),hi); gl_FragColor=vec4(col,vA*max(body,.85)); } else { float d=length(q)*2.; if(d>1.) discard; float body=smoothstep(1.,.55,d); vec3 c=mix(vec3(.1,.28,.5),vec3(.7,.92,1.),smoothstep(.7,.1,d)); gl_FragColor=vec4(c,vA*body*.9); } }"});
+    pts=new THREE.Points(g,m); pts.frustumCulled=false; pts.renderOrder=6; pts.userData.noOutline=true; pts.userData.noLod=true; pts.visible=false; scene.add(pts); }
+  function tick(dt){ if(typeof mobs==="undefined"||typeof P==="undefined") return;
+    let k=0; const eco=typeof ECO==="function"&&ECO(), t=performance.now()/1000;
+    for(const m of mobs){ if(!(m.wet>0)||!m.mesh||!m.mesh.visible) continue; if(Math.hypot(m.x-P.x,m.z-P.z)>40) continue;
+      if(!pts) init(); const s=(m.scale||1), y0=m.mesh.position.y, we=m.wet;
+      if(!m._weH||we>2.5){ try{ _WB.setFromObject(m.mesh); m._weH=Math.max(.8,_WB.max.y-y0); m._weR=Math.max(.3,Math.min(_WB.max.x-_WB.min.x,_WB.max.z-_WB.min.z)*.34); }catch(e){ m._weH=1.6*s; m._weR=.42*s; } }   // 몸 크기는 맞는 순간 한 번만 잼
+      const H=m._weH, R=m._weR, str=Math.min(1,we*.9)*(m.hp>0?1:.6);
+      /* 물방울: 몸 둘레(어깨·팔 높이)에서 떨어져 땅에 닿으면 다시 위에서 — 빨리 떨어지는 느낌(가속) */
+      const nd=eco?6:10, sp=we>2.2?1.8:1;   // 맞는 순간엔 물보라처럼 많이·빠르게
+      for(let i=0;i<nd&&k<N;i++){ const sd=(i*.618+m.x*.37)%1, f=(t*(1.05+sd*.5)*sp+sd*3.1+i*.29)%1, a=sd*37+i*2.4, rr=R*(1.0+((i*.37)%1)*.35);
+        const yTop=y0+H*(.45+((i*.53)%1)*.4);
+        pos[k*3]=m.x+Math.cos(a)*rr; pos[k*3+1]=yTop-(yTop-y0-.05)*f*f; pos[k*3+2]=m.z+Math.sin(a)*rr;
+        al[k]=str*Math.min(1,(1-f)*5)*Math.min(1,f*8+.3); sz[k]=Math.min(.42,Math.max(.32,R*.5))*(.85+.3*((i*.71)%1)); kd[k]=0; k++; }
+      /* 발밑 물웅덩이: 짙어졌다 마르는 둥근 고리 두 겹이 천천히 퍼짐 */
+      const rp=eco?22:34;
+      for(let j=0;j<2;j++){ const ph=(t*.8+j*.5+m.z*.1)%1, rad=R*(.9+ph*1.1);
+        for(let i=0;i<rp&&k<N;i++){ const a=i/rp*6.283+j; pos[k*3]=m.x+Math.cos(a)*rad; pos[k*3+1]=y0+.06; pos[k*3+2]=m.z+Math.sin(a)*rad;
+          al[k]=str*(1-ph)*.85; sz[k]=Math.max(.24,R*.42); kd[k]=1; k++; } } }
+    if(!pts) return;
+    for(let i=k;i<N;i++) al[i]=0;
+    pts.visible=k>0; if(!k) return;
+    try{ pts.material.uniforms.uH.value=renderer.domElement.height; }catch(e){}
+    const G=pts.geometry; G.attributes.position.needsUpdate=true; G.attributes.a.needsUpdate=true; G.attributes.s.needsUpdate=true; G.attributes.k.needsUpdate=true; }
+  XTICK.push(dt=>{ try{ tick(dt); }catch(e){} });
+  return {pts:()=>pts};
+})();
+</script>
+<script>
 /* ================= 아주 작은 MQTT 클라이언트 (웹소켓) — 외부 라이브러리 없이 ================= */
 function MiniMQTT(url,opt){
   const self={url,ok:false,ws:null,buf:new Uint8Array(0),pid:1,pingT:null,retry:null,closed:false,subs:[],opt};
@@ -17003,20 +17045,6 @@ function regionBanner(name,sub,realm){ const el=$("rgban"); if(!el){ toast(name,
 window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoard,showPlay,pgNow,pgTileAt,STY,STORY,styData,styStart,styAdvance,styStep,styOpenN,styNextDays,showStory,styComic,styTarget,CQ,CQO,cqMis,cqTotal,cqAdd,showTeam,frTeleport,frFollow,SKS,skSlots,showSkills,showPatch,PATCH_NOTES,GT,GTO,DS,gtTotal,gtStage,gtDonate,gtGive,gtData,showGate,dsEnter,dsExit,dsSpawn,DS_MOBS,OR,orQuiz,orAnswer,orToday,showOracle,MT,mtGraduate,mtRole,showMentor,mtShowStar,NETX,NETR,PETS,showShop,bfOn,bfAdd,BUFFS,shopDeal,GD,GDO,gdCreate,gdJoin,gdLeave,gdClaim,gdAdd,gdMembers,gdWeekPts,gdLv,gdRanking,showGuild,gdMine,FG,showForge,fgStart,fgHit,fgDone,fgGive,fgLv,fgMul,RC,RCO,rcStart,rcEnd,rcBoard,showRace,rdSet,rdCan,WD,WDO,wdDonate,wdTotal,wdStage,wdGive,showWonder,wdData,HM,HOMES,DECO,hmEnter,hmExit,hmGift,hmAdd,hmBlessMsg,hmMsg,showHome,hmSlotCard,hmCollect,FS,startFish,fishPull,fishCaught,trapSet,trapClaim,showFish,nearWater,fishSpots,ssData,ssTasks,ssClaim,showSeason,ssMsg,ssNo,ssAdd,ssWinner,SSO,CTX,DG,dgEnter,dgFloor,dgFinish,dgPlan,showDungeon,showTitles,TITLES,showExp,expStart,expClaim,EXPO,DGR,TB,titanHit,titanDefeated,showTitan,titanGo,showPets,hatchEgg,petOnKill,comboFire,comboRecv,showCombos,PETMESH,idleSim,grantIdle,showIdleReport,ROSTER,autoFace,buildPlayer,GHOSTS,mmoProfile,showRoster,G,P,mobs,W,net,PEERS,WAR,forceWar,resolveWar,joinWar,begin,update,spawnMob,spawnAtHome,REGIONS,attack,useSkill,startTrial,die,respawn};
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
-<!--auto-update--><script>
-(function(){ var CUR="17e7b402";
-  function check(){ if(!/^https?:/.test(location.protocol)) return;
-    fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
-      if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
-      var go=function(){ location.replace(location.pathname.replace(/index\.html$/,"")+"?v="+j.v); };
-      try{ var p=[]; if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) p.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0;}).map(function(r){return r.unregister();})); }));
-        if(window.caches) p.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(c){return caches.delete(c);})); }));
-        Promise.all(p).then(go,go); }catch(e){ go(); }
-    }).catch(function(){});
-  }
-  check(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) check(); });
-})();
-</script><!--/auto-update-->
 </body>
 </html>
 <script>
