@@ -2,6 +2,7 @@
 local function lastState(pl) local st; for _, f in ipairs(FIRED) do if f.ev == "State" and f.to == pl then st = f.args[1] end end; return st end
 local function fxCount(pl, kind) local n = 0; for _, f in ipairs(FIRED) do if f.ev == "Fx" and f.to == pl and f.args[1] == kind then n = n + 1 end end; return n end
 local function fxTexts(pl, kind) local t = {}; for _, f in ipairs(FIRED) do if f.ev == "Fx" and f.to == pl and f.args[1] == kind then table.insert(t, f.args[2].text) end end; return t end
+X.WBS.every = 1e12; X.WBS.slot = math.floor(os.time() / 1e12) -- 시험 중에는 월드 보스가 저절로 오지 않게 (4.7에서 따로 봄)
 local P1 = NEW_PLAYER("jinhyuk", 101); local P2 = NEW_PLAYER("jinyul", 102)
 PLAYERS.PlayerAdded:Fire(P1); PLAYERS.PlayerAdded:Fire(P2); STEP(0.05, 3)
 evReady.OnServerEvent:Fire(P1); evReady.OnServerEvent:Fire(P2)
@@ -170,7 +171,7 @@ end
 -- 4.7) v1.2 월드 보스 침공
 do
 	h1.CFrame = CFrame.new(0, 3, 10); i1.c.lv = 30; task.spawn(applyCharacter, P1); STEP(0.05, 0.6)
-	if X.WBS.rec then print("(world boss had already come by itself)"); X.WBS.rec.endT = os.clock(); STEP(0.05, 2) end; X.WBS.slot = math.floor(os.time() / 300); assert(X.WBS.rec == nil, "world boss still here")
+	if X.WBS.rec then print("(world boss had already come by itself)"); X.WBS.rec.endT = os.clock(); STEP(0.05, 2) end; assert(X.WBS.rec == nil, "world boss still here")
 	local n0 = #mobs
 	assert(X.wbSpawn(), "wb spawn"); local rec = X.WBS.rec; STEP(0.05, 0.5)
 	print("world boss lv", rec.d.lv, "hp", rec.d.hp, "atk", rec.d.atk, "mobs", n0, "->", #mobs)
@@ -186,6 +187,17 @@ do
 	-- 5분마다 저절로
 	X.WBS.slot = -1; STEP(0.05, 1.5); assert(X.WBS.rec ~= nil, "wb auto"); X.WBS.rec.endT = os.clock(); STEP(0.05, 2); assert(X.WBS.rec == nil)
 	print("WORLD BOSS OK")
+end
+
+-- 4.8) v1.4 지형: 언덕·절벽·연못·명소가 만들어졌는지, 몬스터 집이 언덕 밖인지
+do
+	local t = workspace:FindFirstChild("LOF_Terrain", true); assert(t, "no terrain folder")
+	local cnt = {}; for _, ch in ipairs(t:GetChildren()) do cnt[ch.Name] = (cnt[ch.Name] or 0) + 1 end
+	print("terrain parts: hills", cnt.Hill, "cliffs", cnt.Cliff, "ponds", cnt.Pond, "towers", cnt.Tower, "tents", cnt.Tent, "campfires", cnt.Campfire, "| hill list", #X.HILLS)
+	assert(cnt.Hill >= 8 and cnt.Cliff == 96 and cnt.Pond >= 2 and cnt.Tower >= 1 and cnt.Tent >= 6 and #X.HILLS >= 5)
+	local bad = 0; for _, rec in ipairs(mobs) do for _, o in ipairs(X.HILLS) do if math.sqrt((rec.home.X - o.x) ^ 2 + (rec.home.Z - o.z) ^ 2) < o.r then bad += 1 end end end
+	for _, o in ipairs(X.HILLS) do local d = math.sqrt(o.x ^ 2 + o.z ^ 2); assert(d > VILLAGE_R + 20 and d < WORLD_R, "hill out of place"); assert(math.sqrt((o.x - X.NEST.X) ^ 2 + (o.z - X.NEST.Z) ^ 2) > o.r + 10, "hill on the nest") end
+	assert(bad == 0, "mob home inside a hill: " .. bad); print("TERRAIN OK")
 end
 
 -- 5) 사냥 대결 (둘이서)

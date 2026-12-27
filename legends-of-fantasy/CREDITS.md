@@ -30,3 +30,8 @@
 
 ## 도구
 - three.js r128 (MIT) + GLTFLoader · SkeletonUtils · BufferGeometryUtils (gltf.js)
+
+## v1.4에서 더한 것 (모두 CC0)
+- models/envb.glb — KayKit Medieval Hexagon Pack 1.0 (Kay Lousberg, CC0): 성·탑·병영·활터·광산·제재소·물레방아·성벽·다리·무너진 집·나무 무리·연잎·물풀 등
+- models/env2.glb — KayKit Dungeon Remastered 1.0 (Kay Lousberg, CC0, https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0): 기둥·벽·잔해·횃불·깃발·보물·계단 등
+- 영웅 4종 모델에 동작 11가지 추가 (KayKit Adventurers, 같은 묶음): 맞기 2·쓰러지기 2·점프·줍기·물건 쓰기·손짓·막기·눕기·바닥에 앉기·긴 주문·회전

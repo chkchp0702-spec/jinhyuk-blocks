@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
-local VERSION = "v1.2"
+local VERSION = "v1.4"
 
 ---------------------------------------------------------------- 데이터
 -- 종족별 구체 수치는 기획서에서 "추후 밸런스 작업에서 결정" → 지금은 임시 값
@@ -759,7 +759,7 @@ local function spawnAllMobs()
 				dd.gold = d.gold * 3
 				dd.reach = d.reach * 1.3
 			end
-			local rec = { kind = kind, d = dd, elite = elite, home = Vector3.new(math.cos(a) * R, 0, math.sin(a) * R) }
+			local rec = { kind = kind, d = dd, elite = elite, home = X.outHill(Vector3.new(math.cos(a) * R, 0, math.sin(a) * R)) }
 			table.insert(mobs, rec)
 			spawnMob(rec)
 		end
@@ -1553,6 +1553,8 @@ X.evSkill.OnServerEvent:Connect(function(player, idx)
 			end
 		end)
 	end
+	X.ring(pos, 4.6, color, 0.7)
+	X.ring(pos, 3, color, 0.55)
 	X.storm(player, info, hrp)
 	evFx:FireClient(player, "skill", { idx = idx, n = s.n, i = s.i, cd = cd, ult = s.ult ~= nil })
 end)
@@ -2335,6 +2337,173 @@ function X.loop()
 	end
 end
 
+---------------------------------------------------------------- ⛰️ 언덕·절벽·연못·명소 (웹 v1.4의 지형을 블록으로)
+X.HILLS = {}
+function X.outHill(v) -- 언덕·탑 안이면 바깥으로 밀어냄 (몬스터가 바위 속에서 나오지 않게)
+	for _, o in ipairs(X.HILLS) do
+		local dx, dz = v.X - o.x, v.Z - o.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < o.r + 4 then
+			if d < 0.01 then
+				dx, dz, d = 1, 0, 1
+			end
+			v = Vector3.new(o.x + dx / d * (o.r + 4), v.Y, o.z + dz / d * (o.r + 4))
+		end
+	end
+	return v
+end
+function X.terrain()
+	local world = workspace:FindFirstChild("LOF_World") or workspace
+	local f = Instance.new("Folder")
+	f.Name = "LOF_Terrain"
+	f.Parent = world
+	local tr = Random.new(20261227)
+	local taken = { { x = X.NEST.X, z = X.NEST.Z, r = 22 }, { x = SHOP_POS.X, z = SHOP_POS.Z, r = 10 } }
+	local function free(x, z, r)
+		local d = math.sqrt(x * x + z * z)
+		if d < VILLAGE_R + 24 + r or d > WORLD_R - 14 - r then
+			return false
+		end
+		if math.abs(x) < 12 + r or math.abs(z) < 12 + r then
+			return false -- 네 방향 길은 비워 둠
+		end
+		for _, o in ipairs(taken) do
+			if math.sqrt((x - o.x) ^ 2 + (z - o.z) ^ 2) < r + o.r + 6 then
+				return false
+			end
+		end
+		return true
+	end
+	local function pick(r)
+		for _ = 1, 80 do
+			local a = tr:NextNumber() * math.pi * 2
+			local d = VILLAGE_R + 24 + r + tr:NextNumber() * (WORLD_R - VILLAGE_R - 40 - 2 * r)
+			local x, z = math.cos(a) * d, math.sin(a) * d
+			if free(x, z, r) then
+				table.insert(taken, { x = x, z = z, r = r })
+				return x, z
+			end
+		end
+		return nil
+	end
+	local function cyl(x, y, z, r, h, color, material, name)
+		local p = part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, r * 2, r * 2), CFrame = CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = material, Name = name })
+		p.Parent = f
+		return p
+	end
+	local function blk(cf, size, color, material, name)
+		local p = part({ Size = size, CFrame = cf, Color = color, Material = material or Enum.Material.SmoothPlastic, Name = name or "Block" })
+		p.Parent = f
+		return p
+	end
+	local ROCK, GRASS, WOOD = Color3.fromRGB(96, 92, 104), Color3.fromRGB(79, 154, 70), Color3.fromRGB(122, 90, 54)
+	local function tree(x, y, z, sc)
+		blk(CFrame.new(x, y + 2.2 * sc, z), Vector3.new(1.2 * sc, 4.4 * sc, 1.2 * sc), WOOD, Enum.Material.Wood, "Trunk")
+		for i = 0, 2 do
+			local b = part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1) * (6.4 - i * 1.5) * sc, Position = Vector3.new(x, y + (5.4 + i * 2.6) * sc, z), Color = Color3.fromRGB(47, 122, 58), Material = Enum.Material.Grass, Name = "Leaves", CanCollide = false })
+			b.Parent = f
+		end
+	end
+	-- 언덕 7개: 2단 바위 + 풀 덮인 꼭대기 + 나무
+	local n = 0
+	for _ = 1, 7 do
+		local r = 13 + tr:NextNumber() * 11
+		local x, z = pick(r + 2)
+		if x then
+			n = n + 1
+			table.insert(X.HILLS, { x = x, z = z, r = r })
+			local h = 10 + tr:NextNumber() * 11
+			cyl(x, 0, z, r, h * 0.55, ROCK, Enum.Material.Slate, "Hill")
+			cyl(x, h * 0.55, z, r * 0.96, 0.6, GRASS, Enum.Material.Grass, "HillGrass")
+			cyl(x, h * 0.55, z, r * 0.66, h * 0.45, ROCK, Enum.Material.Slate, "Hill")
+			cyl(x, h, z, r * 0.64, 0.6, GRASS, Enum.Material.Grass, "HillGrass")
+			tree(x + (tr:NextNumber() - 0.5) * r * 0.4, h + 0.6, z + (tr:NextNumber() - 0.5) * r * 0.4, 1 + tr:NextNumber() * 0.5)
+		end
+	end
+	-- 가장자리 절벽 (2단)
+	local R0 = WORLD_R + 16
+	for k = 0, 47 do
+		local a = k / 48 * math.pi * 2
+		local h1 = 12 + tr:NextNumber() * 6
+		local h2 = h1 + 10 + tr:NextNumber() * 8
+		local cf = CFrame.lookAt(Vector3.new(math.cos(a) * R0, 0, math.sin(a) * R0), Vector3.new(0, 0, 0))
+		blk(cf * CFrame.new(0, h1 / 2, 0), Vector3.new(R0 * 0.14 + 4, h1, 18), ROCK, Enum.Material.Slate, "Cliff")
+		blk(cf * CFrame.new(0, h1 + 0.3, 0), Vector3.new(R0 * 0.14 + 4, 0.6, 18), GRASS, Enum.Material.Grass, "CliffGrass")
+		blk(cf * CFrame.new(0, h2 / 2, 16), Vector3.new(R0 * 0.16 + 6, h2, 18), ROCK, Enum.Material.Slate, "Cliff")
+		blk(cf * CFrame.new(0, h2 + 0.3, 16), Vector3.new(R0 * 0.16 + 6, 0.6, 18), GRASS, Enum.Material.Grass, "CliffGrass")
+	end
+	-- 연못 3곳 (얕은 물: 지나갈 수 있음)
+	for _ = 1, 3 do
+		local r = 13 + tr:NextNumber() * 8
+		local x, z = pick(r)
+		if x then
+			local w = cyl(x, 0.12, z, r, 0.3, Color3.fromRGB(90, 170, 235), Enum.Material.Glass, "Pond")
+			w.CanCollide = false
+			w.Transparency = 0.25
+			for i = 1, 4 do
+				local a = tr:NextNumber() * math.pi * 2
+				local d = tr:NextNumber() * r * 0.6
+				local l = cyl(x + math.cos(a) * d, 0.42, z + math.sin(a) * d, 1.4, 0.15, Color3.fromRGB(70, 150, 70), Enum.Material.Grass, "Lily")
+				l.CanCollide = false
+			end
+		end
+	end
+	-- 망루 2곳: 돌탑 + 성벽 + 깃발
+	for q = 1, 2 do
+		local x, z = pick(16)
+		if x then
+			local base = CFrame.new(x, 0, z) * CFrame.Angles(0, tr:NextNumber() * math.pi * 2, 0)
+			table.insert(X.HILLS, { x = x, z = z, r = 6 })
+			cyl(x, 0, z, 5, 18, Color3.fromRGB(150, 150, 165), Enum.Material.Brick, "Tower")
+			cyl(x, 18, z, 6, 1.2, Color3.fromRGB(120, 120, 135), Enum.Material.Slate, "TowerTop")
+			for i = 0, 7 do
+				local a = i / 8 * math.pi * 2
+				blk(CFrame.new(x + math.cos(a) * 5.2, 20.2, z + math.sin(a) * 5.2) * CFrame.Angles(0, -a, 0), Vector3.new(1.6, 2, 2.2), Color3.fromRGB(120, 120, 135), Enum.Material.Slate, "Merlon")
+			end
+			for _, sx in ipairs({ -1, 1 }) do
+				blk(base * CFrame.new(sx * 13, 4, 0), Vector3.new(16, 8, 3), Color3.fromRGB(140, 140, 155), Enum.Material.Brick, "Wall")
+				for i = -2, 2 do
+					blk(base * CFrame.new(sx * 13 + i * 3.2, 9, 0), Vector3.new(1.8, 2, 3), Color3.fromRGB(120, 120, 135), Enum.Material.Slate, "Merlon")
+				end
+				blk(base * CFrame.new(sx * 21.5, 7, 0), Vector3.new(0.5, 14, 0.5), WOOD, Enum.Material.Wood, "Pole")
+				local fl = blk(base * CFrame.new(sx * 21.5 + 2, 12.2, 0), Vector3.new(4, 2.6, 0.2), q == 1 and Color3.fromRGB(200, 60, 60) or Color3.fromRGB(70, 110, 220), Enum.Material.Fabric, "Flag")
+				fl.CanCollide = false
+			end
+		end
+	end
+	-- 야영지 2곳: 천막 3개 + 모닥불
+	for _ = 1, 2 do
+		local x, z = pick(14)
+		if x then
+			for i = 0, 2 do
+				local a = i * 2.1 + 0.4
+				local cf = CFrame.lookAt(Vector3.new(x + math.cos(a) * 9, 3, z + math.sin(a) * 9), Vector3.new(x, 3, z))
+				for _, sx in ipairs({ -1, 1 }) do
+					local w = Instance.new("WedgePart")
+					w.Anchored = true
+					w.Size = Vector3.new(8, 6, 4)
+					w.Color = i % 2 == 0 and Color3.fromRGB(200, 170, 120) or Color3.fromRGB(190, 110, 80)
+					w.Material = Enum.Material.Fabric
+					w.Name = "Tent"
+					w.CFrame = cf * CFrame.new(sx * 2, 0, 0) * CFrame.Angles(0, sx > 0 and math.rad(-90) or math.rad(90), 0)
+					w.Parent = f
+				end
+			end
+			local fire = part({ Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), Position = Vector3.new(x, 1.3, z), Color = Color3.fromRGB(255, 150, 60), Material = Enum.Material.Neon, Name = "Campfire", CanCollide = false })
+			fire.Parent = f
+			local pl = Instance.new("PointLight")
+			pl.Color = Color3.fromRGB(255, 160, 80)
+			pl.Range = 26
+			pl.Brightness = 2
+			pl.Parent = fire
+			for i = 0, 4 do
+				blk(CFrame.new(x + math.cos(i * 1.257) * 1.2, 0.35, z + math.sin(i * 1.257) * 1.2) * CFrame.Angles(0, -i * 1.257, 0), Vector3.new(2.6, 0.6, 0.6), WOOD, Enum.Material.Wood, "Log")
+			end
+		end
+	end
+	return n
+end
+
 ---------------------------------------------------------------- 🐲 월드 보스 침공 (5분마다, 같은 서버의 모두가 함께)
 X.WBS = { every = 300, stay = 150, rec = nil, slot = math.floor(os.time() / 300) }
 function X.wbRemove(rec)
@@ -2369,7 +2538,7 @@ function X.wbSpawn()
 	d.reach = MOBS.wolf.reach * 2.4
 	d.aggro = 70
 	local a = math.random() * math.pi * 2
-	local rec = { kind = "wolf", d = d, elite = true, wb = true, hitters = {}, home = Vector3.new(math.cos(a) * 130, 0, math.sin(a) * 130), endT = os.clock() + X.WBS.stay }
+	local rec = { kind = "wolf", d = d, elite = true, wb = true, hitters = {}, home = X.outHill(Vector3.new(math.cos(a) * 130, 0, math.sin(a) * 130)), endT = os.clock() + X.WBS.stay }
 	table.insert(mobs, rec)
 	spawnMob(rec)
 	pcall(function()
@@ -2692,6 +2861,7 @@ end)
 
 ---------------------------------------------------------------- 시작
 buildWorld()
+X.terrain()
 spawnAllMobs()
 X.eggBuild()
 task.spawn(mobLoop)
