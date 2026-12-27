@@ -25,7 +25,7 @@ let r = await p.evaluate(() => [12, 13, 14, 15].map(i => (__lof.obstPlan(i) || [
 ok('시험장·탑·밤 버티기는 그대로', r === '0,0,0,0', r);
 // 스킬 그림: 직업마다 모든 스킬을 써 보고 효과가 생겼다 사라지는지
 for (const job of ['warrior', 'mage', 'archer', 'assassin']) {
-  r = await p.evaluate(async (job) => { const L = __lof, wait = ms => new Promise(q => setTimeout(q, ms)); L.loadRegion(0); await wait(900); L.C.job = job; L.C.lv = 400; L.redress(); L.rebuildSkills(); await wait(300); L.P.x = 0; L.P.z = 40; L.P.inv = 999; let made = 0, n = L.skList.length; for (let i = 0; i < n; i++) { const b0 = L.fx2.length; L.useSkill(i); await wait(120); made += L.fx2.length > b0 ? 1 : 0; await wait(250); } for (let q = 0; q < 40 && L.fx2.length; q++) await wait(300); return { n, made, left: L.fx2.length, face: !!L.P.mesh.userData.face }; }, job);
+  r = await p.evaluate(async (job) => { const L = __lof, wait = ms => new Promise(q => setTimeout(q, ms)); L.loadRegion(0); await wait(900); L.C.job = job; L.C.lv = 400; L.redress(); L.rebuildSkills(); await wait(300); L.P.x = 0; L.P.z = 40; L.P.inv = 999; let made = 0, n = L.skList.length, adds = 0; const op = L.fx2.push; L.fx2.push = function (o) { if (o && o.m && o.m.isMesh) adds++; return op.apply(this, arguments); }; /* 새로 생긴 효과 그림(타격 섬광 제외)을 직접 셈 — v2.1부터 타격 섬광이 수시로 생겼다 사라져서 개수 비교로는 못 셈 */ for (let i = 0; i < n; i++) { const a0 = adds; L.useSkill(i); await wait(120); made += adds > a0 ? 1 : 0; await wait(250); } L.fx2.push = op; for (let q = 0; q < 40 && L.fx2.length; q++) await wait(300); return { n, made, left: L.fx2.length, face: !!L.P.mesh.userData.face }; }, job);
   ok('스킬 그림 ' + job, r.made >= r.n - 1 && r.left === 0 && r.face, `${r.made}/${r.n} · 남은 효과 ${r.left}`);
 }
 // 새 동작과 표정

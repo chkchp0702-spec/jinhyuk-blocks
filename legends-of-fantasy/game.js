@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v2.0';
+var VER = 'v2.1';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -17,10 +17,14 @@ var TERR = { u: { value: new T.Vector4(0, 30, 1.3, 0.4) }, f: { value: [] }, N: 
   C0.project_vertex = 'vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\tmvPosition = instanceMatrix * mvPosition;\n#endif\nmvPosition = modelMatrix * mvPosition;\nmvPosition.y += terrH( mvPosition.xz );\nmvPosition = viewMatrix * mvPosition;\ngl_Position = projectionMatrix * mvPosition;';
   C0.worldpos_vertex = C0.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += terrH( worldPosition.xz );');
   // 비탈의 방향에 따라 밝기가 달라짐 (해를 보는 비탈은 밝게, 등진 비탈은 어둡게)
-  C0.lights_lambert_vertex += '\n{ vec4 wpT = modelMatrix * vec4( transformed, 1.0 ); float h0 = terrH( wpT.xz ); vec2 gT = vec2( terrH( wpT.xz + vec2( 1.5, 0.0 ) ) - h0, terrH( wpT.xz + vec2( 0.0, 1.5 ) ) - h0 ) / 1.5; float sl = clamp( 1.0 + ( gT.y * 0.6 - gT.x * 0.8 ) * 1.25, 0.6, 1.36 ) * mix( 0.88, 1.16, smoothstep( 0.0, 4.5, wpT.y ) ); vLightFront *= sl;\n#ifdef DOUBLE_SIDED\n\tvLightBack *= sl;\n#endif\n}';
+  C0.lights_lambert_vertex += '\n{ vec4 wpT = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\twpT = instanceMatrix * wpT;\n#endif\nwpT = modelMatrix * wpT; float h0 = terrH( wpT.xz ); vec2 gT = vec2( terrH( wpT.xz + vec2( 1.5, 0.0 ) ) - h0, terrH( wpT.xz + vec2( 0.0, 1.5 ) ) - h0 ) / 1.5; float sl = clamp( 1.0 + ( gT.y * 0.6 - gT.x * 0.8 ) * 1.25, 0.6, 1.36 ) * mix( 0.88, 1.16, smoothstep( 0.0, 4.5, wpT.y ) ); float v1 = sin( wpT.x * 0.21 + wpT.z * 0.17 ), v2 = sin( wpT.x * 0.13 - wpT.z * 0.19 ); vec3 sv = sl * ( 1.0 + 0.07 * v1 ) * vec3( 1.0 + 0.05 * v2, 1.0, 1.0 - 0.05 * v2 ); vLightFront *= sv;\n#ifdef DOUBLE_SIDED\n\tvLightBack *= sv;\n#endif\n}';
   var sp = T.ShaderLib.sprite; sp.vertexShader = sp.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', 'vec4 wpS = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); wpS.y += terrH( wpS.xz ); vec4 mvPosition = viewMatrix * wpS;');
-  T.Material.prototype.onBeforeCompile = function (sh) { terrUni(sh); };
+  T.Material.prototype.onBeforeCompile = function (sh) { terrUni(sh); if (typeof TOON !== 'undefined') softToon(sh); };
 })();
+function softToon(sh) { // v2.1: 나무·건물·바위의 밝은 면과 어두운 면이 또렷하게 나뉨
+  var key = 'reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * getShadowMask();'; if (!sh.fragmentShader || sh.fragmentShader.indexOf(key) < 0) return;
+  sh.uniforms.uSunK = TOON.k; sh.fragmentShader = 'uniform float uSunK;\n' + sh.fragmentShader.replace(key, '{ float tl = max( reflectedLight.directDiffuse.r, max( reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b ) ); float tn = tl / ( 3.0 * uSunK + 0.0001 ); float tq = 0.16 + 0.5 * smoothstep( 0.1, 0.24, tn ) + 0.42 * smoothstep( 0.46, 0.62, tn ); if ( tl > 0.001 ) reflectedLight.directDiffuse *= tq * 3.0 * uSunK / tl; }\n\t' + key);
+}
 function terrUni(sh) { sh.uniforms.uTerr = TERR.u; sh.uniforms.uFlat = TERR.f; }
 function terrH(x, z) { // 셰이더의 terrH와 똑같은 계산 (카메라와 숫자 글씨 위치에 씀)
   var u = TERR.u.value; if (!u.x) return 0;
@@ -156,11 +160,13 @@ var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPrefe
 renderer.outputEncoding = T.sRGBEncoding;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 var scene = new T.Scene();
-scene.fog = new T.Fog(0x2a2f6e, 70, 260);
+var FOG_N = 95, FOG_F = 300; // 안개가 시작하는 곳·끝나는 곳 (v2.1: 더 멀리 → 덜 뿌옇게)
+scene.fog = new T.Fog(0x2a2f6e, FOG_N, FOG_F);
 var farM = [], envQ = []; // 진짜 모델로 바꿀 것들 (v1.0)
 var camera = new T.PerspectiveCamera(58, 1, 0.3, 500);
 function applyGfx() {
   var hi = opt.gfx !== 'low'; // 최고(빛 번짐+그림자) · 좋게(그림자) · 가볍게
+  if (groundPaint.list) groundPaint.list.forEach(function (m) { m.needsUpdate = true; });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opt.gfx === 'high' ? 1.5 : hi ? 2 : 1));
   renderer.shadowMap.enabled = hi;
   if (sun) { sun.castShadow = hi; var sz = opt.gfx === 'high' ? 2048 : 1024; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
@@ -2600,7 +2606,7 @@ function campOver(why) {
 function campStep(dt) {
   var want = REG === CAMP && CP.on && CP.phase === 'night' ? 1 : 0; CP.dark += (want - CP.dark) * Math.min(1, dt * 0.9); var k = CP.dark;
   if (REG === CAMP || k > 0.01) { // 밤낮 빛
-    hemi.intensity = HEMI0 * (1 - 0.8 * k); sun.intensity = SUN0 * (1 - 0.92 * k); scene.fog.near = 70 - 58 * k; scene.fog.far = 260 - 196 * k;
+    hemi.intensity = HEMI0 * (1 - 0.8 * k); sun.intensity = SUN0 * (1 - 0.92 * k); scene.fog.near = FOG_N - (FOG_N - 12) * k; scene.fog.far = FOG_F - (FOG_F - 64) * k;
     if (REG === CAMP) { scene.fog.color.set(skyPal(CAMP).fog).lerp(new T.Color(0x04050c), k); scene.background = k > 0.5 ? nightSky : skyFor(CAMP); }
   }
   $('cp').style.display = REG === CAMP && playing ? 'block' : 'none';
@@ -2640,7 +2646,7 @@ function campStep(dt) {
 }
 $('bCamp').onclick = function () { if (REG === CAMP && CP.on && CP.phase === 'day') { CP.t = 0; } };
 function campLeave() { // 다른 곳으로 갈 때 빛을 원래대로
-  CP.on = false; CP.dark = 0; hemi.intensity = HEMI0; sun.intensity = SUN0; scene.fog.near = 70; scene.fog.far = 260; $('cp').style.display = 'none'; $('bCamp').style.display = 'none';
+  CP.on = false; CP.dark = 0; hemi.intensity = HEMI0; sun.intensity = SUN0; scene.fog.near = FOG_N; scene.fog.far = FOG_F; $('cp').style.display = 'none'; $('bCamp').style.display = 'none';
 }
 // ── 형제의 공격이 내 화면 몬스터에게도 들어감 (탑·밤 버티기처럼 몬스터를 폰마다 따로 두는 곳에서)
 function peerAtk(o) { var j = JOBS[o.job], lv = o.lv | 0 || 1, w = (lv >= 100 ? 20 + lv * 2.6 : (3 + bandFor(lv) * 1.3) * 1.25) * W_MULT[o.job]; return (j.atk * (1 + 0.08 * (lv - 1)) + w) * (o.adv >= 2 ? 1.2 : 1); } // 친구의 공격력 어림값
@@ -3084,21 +3090,22 @@ function gpTex() {
 // ── 땅 칠하기: 한 가지 색이던 땅에 짙은 곳·밝은 곳·잔무늬를 넣고, 언덕 위는 밝게. 지역에 따라 모래 물결이나 빛나는 금
 function gStyle(id) {
   var lush = { a: [0.6, 0.8, 0.58], b: [1.26, 1.2, 0.7], d: 0x8a6c44 };
-  return ({ 0: lush, 1: lush, 2: { a: [0.62, 0.8, 0.72], b: [1.1, 1.3, 1.05], d: 0x3a4a30 }, 3: { a: [0.7, 0.7, 0.8], b: [1.22, 1.12, 0.95] }, 4: { a: [0.8, 0.84, 0.6], b: [1.18, 1.12, 0.82], d: 0x9a7a3c },
+  return ({ 0: lush, 1: lush, 2: { a: [0.6, 0.86, 0.7], b: [1.15, 1.5, 1.0], d: 0x2f5a34, e: 0x3affb0, v: 0.4 }, 3: { a: [0.7, 0.7, 0.8], b: [1.22, 1.12, 0.95] }, 4: { a: [0.8, 0.84, 0.6], b: [1.18, 1.12, 0.82], d: 0x9a7a3c },
     5: { a: [0.66, 0.58, 0.74], b: [1.4, 0.86, 0.9], e: 0xff2a3a, v: 0.55 }, 6: { a: [0.82, 0.82, 0.76], b: [1.13, 1.1, 0.96] }, 7: { a: [0.78, 0.72, 0.92], b: [1.2, 1.1, 1.14], rip: 1 },
     8: { a: [0.7, 0.7, 0.86], b: [1.22, 1.16, 1.34], e: 0x8a6aff, v: 0.3 }, 9: { a: [0.56, 0.52, 0.52], b: [1.3, 0.95, 0.8], e: 0xff6a1a, v: 1.5 },
     10: { a: [0.7, 0.6, 0.9], b: [1.5, 1.0, 1.6], e: 0xff5ad0, v: 0.9 }, 11: { a: [0.8, 0.8, 1.0], b: [2.2, 2.2, 3.0], e: 0x3adfff, v: 1.1 } })[id] || { a: [0.76, 0.78, 0.8], b: [1.16, 1.14, 1.1] };
 }
 function groundPaint(m, id) {
-  var st = gStyle(id);
+  var st = gStyle(id); (groundPaint.list || (groundPaint.list = [])).push(m);
+  m.customProgramCacheKey = function () { return 'gp' + id + (opt.gfx === 'low' ? 'L' : 'H'); };
   m.onBeforeCompile = function (sh) {
-    terrUni(sh);
+    terrUni(sh); if (opt.gfx === 'low') return; // 「가볍게」 단계에서는 칠하지 않은 땅 (폰이 덜 힘듦)
     sh.uniforms.uGN = { value: gpTex() }; sh.uniforms.uGA = { value: new T.Vector3(st.a[0], st.a[1], st.a[2]) }; sh.uniforms.uGB = { value: new T.Vector3(st.b[0], st.b[1], st.b[2]) };
-    sh.uniforms.uGE = { value: new T.Color(st.e || 0) }; sh.uniforms.uGS = { value: new T.Vector3(st.v || 0, st.rip || 0, st.d ? 1 : 0) }; sh.uniforms.uGD = { value: new T.Color(st.d || 0) };
+    sh.uniforms.uGE = { value: new T.Color(st.e || 0) }; sh.uniforms.uGS = { value: new T.Vector3(st.v || 0, st.rip || 0, st.d ? 1 : 0) }; sh.uniforms.uGD = { value: new T.Color(st.d || 0) }; sh.uniforms.uGV = { value: id === 0 ? VILLAGE_R : 0 };
     sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw4 = modelMatrix * vec4( position, 1.0 ); vGW = vec3( gw4.x, terrH( gw4.xz ), gw4.z ); }');
-    sh.fragmentShader = 'uniform vec3 uGD; uniform sampler2D uGN; uniform vec3 uGA; uniform vec3 uGB; uniform vec3 uGE; uniform vec3 uGS; varying vec3 vGW;\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', '#include <map_fragment>\nvec2 gp = vGW.xz; vec3 nA = texture2D( uGN, gp * 0.0085 ).rgb; vec3 nB = texture2D( uGN, gp * 0.037 + nA.rg * 0.2 ).rgb; vec3 nC = texture2D( uGN, gp * 0.19 ).rgb;\nfloat pa = smoothstep( 0.42, 0.6, nA.r * 0.6 + nB.g * 0.4 ); float pb = smoothstep( 0.5, 0.68, nA.g * 0.55 + nB.r * 0.45 );\nvec3 gc = diffuseColor.rgb; gc = mix( gc, gc * uGA, pa ); gc = mix( gc, gc * uGB, pb * ( 1.0 - pa * 0.6 ) ); gc = mix( gc, uGD * ( 0.8 + 0.4 * nC.g ), smoothstep( 0.58, 0.68, nA.b * 0.55 + nB.g * 0.45 ) * uGS.z * 0.85 ); gc *= 0.84 + 0.32 * nC.r; gc *= 1.0 + clamp( vGW.y, -3.0, 4.0 ) * 0.05;\ngc *= 1.0 + uGS.y * ( 0.12 * sin( gp.x * 1.1 + gp.y * 0.4 + nB.r * 7.0 ) + 0.2 * sin( gp.x * 0.22 - gp.y * 0.13 + nA.r * 11.0 ) );\nfloat gvn = smoothstep( 0.035, 0.0, abs( nB.b - 0.5 ) ) * smoothstep( 0.3, 0.55, nA.b ) * uGS.x; gc *= 1.0 - min( gvn, 1.0 ) * 0.5; diffuseColor.rgb = gc;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGE * gvn + vec3( 0.8, 0.9, 1.0 ) * uGS.y * smoothstep( 0.8, 0.86, texture2D( uGN, gp * 0.9 ).b );');
+    sh.fragmentShader = 'uniform float uGV; uniform vec3 uGD; uniform sampler2D uGN; uniform vec3 uGA; uniform vec3 uGB; uniform vec3 uGE; uniform vec3 uGS; varying vec3 vGW;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec2 gp = vGW.xz; vec3 nA = texture2D( uGN, gp * 0.0085 ).rgb; vec3 nB = texture2D( uGN, gp * 0.037 + nA.rg * 0.2 ).rgb; vec3 nC = texture2D( uGN, gp * 0.19 ).rgb;\nfloat pa = smoothstep( 0.42, 0.6, nA.r * 0.6 + nB.g * 0.4 ); float pb = smoothstep( 0.5, 0.68, nA.g * 0.55 + nB.r * 0.45 );\nvec3 gc = diffuseColor.rgb; gc = mix( gc, gc * uGA, pa ); gc = mix( gc, gc * uGB, pb * ( 1.0 - pa * 0.6 ) ); gc = mix( gc, uGD * ( 0.8 + 0.4 * nC.g ), smoothstep( 0.58, 0.68, nA.b * 0.55 + nB.g * 0.45 ) * uGS.z * 0.85 ); gc *= 0.84 + 0.32 * nC.r; gc *= 1.0 + clamp( vGW.y, -3.0, 4.0 ) * 0.05;\ngc *= 1.0 + uGS.y * ( 0.12 * sin( gp.x * 1.1 + gp.y * 0.4 + nB.r * 7.0 ) + 0.2 * sin( gp.x * 0.22 - gp.y * 0.13 + nA.r * 11.0 ) );\nif ( uGV > 0.0 ) { float gr = length( gp ); float pl = smoothstep( uGV, uGV - 0.6, gr ); vec2 tt = gp * 0.62; tt.x += floor( tt.y ) * 0.5; vec2 tf = fract( tt ); vec2 ti = floor( tt ); float th = fract( sin( dot( ti, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); float tl2 = smoothstep( 0.0, 0.07, tf.x ) * smoothstep( 1.0, 0.93, tf.x ) * smoothstep( 0.0, 0.09, tf.y ) * smoothstep( 1.0, 0.91, tf.y ); vec3 stone = vec3( 0.62, 0.59, 0.56 ) * ( 0.82 + 0.3 * th ) * ( 0.9 + 0.2 * nC.g ) * mix( 0.55, 1.0, tl2 ); stone = mix( stone, stone * vec3( 1.12, 1.0, 0.82 ), step( 0.8, th ) ); gc = mix( gc, stone, pl * 0.92 ); }\nfloat gvn = smoothstep( 0.035, 0.0, abs( nB.b - 0.5 ) ) * smoothstep( 0.3, 0.55, nA.b ) * uGS.x; gc *= 1.0 - min( gvn, 1.0 ) * 0.5; diffuseColor.rgb = gc;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGE * gvn ; if ( uGS.y > 0.0 ) totalEmissiveRadiance += vec3( 0.8, 0.9, 1.0 ) * uGS.y * smoothstep( 0.8, 0.86, texture2D( uGN, gp * 0.9 ).b );');
   };
   return m;
 }
@@ -3143,14 +3150,40 @@ var mtn = [];
   }
   ring(168, 14, 44, 3101, 16); ring(226, 30, 92, 3102, 26);
 })();
+// ── 🍃 날리는 것들 (v2.1): 풀 지역에는 잎·꽃잎이 바람에 날리고, 용암 지역에는 불씨가 올라감
+var drift = null, driftP = [], driftMode = 0;
+(function () {
+  var n = 80, d = new T.Color(0xffffff);
+  drift = new T.InstancedMesh(new T.PlaneGeometry(0.3, 0.17), new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false }), n); drift.frustumCulled = false; drift.visible = false; scene.add(drift);
+  for (var i = 0; i < n; i++) { driftP.push({ x: (Math.random() - 0.5) * 50, y: Math.random() * 9, z: (Math.random() - 0.5) * 50, ph: Math.random() * 6.283, sp: 0.6 + Math.random() }); drift.setColorAt(i, d); }
+})();
+function driftFor(id) {
+  var R = REGIONS[id], lush = id === 0 || id === 1 || id === 2 || id === 4 || (R && R.camp), pal = lush ? (id === 0 ? [0xffb6d0, 0xffe0ec, 0x9fe07a, 0xe6ee7a] : id === 4 ? [0xe8c860, 0xd8a040, 0xc8d870] : [0x8fdc6a, 0xcfe86a, 0x5fc890, 0xf0b050]) : [0xffb040, 0xff6a20, 0xffe08a], c = new T.Color();
+  driftMode = lush ? 1 : (id === 5 || id === 9) ? 2 : 0; drift.material.blending = driftMode === 2 ? T.AdditiveBlending : T.NormalBlending; drift.material.needsUpdate = true;
+  for (var i = 0; i < driftP.length; i++) drift.setColorAt(i, c.set(pal[i % pal.length])); drift.instanceColor.needsUpdate = true;
+}
+var driftO = new T.Object3D();
+function driftStep(dt) {
+  if (!driftMode) { drift.visible = false; return; } drift.visible = true;
+  for (var i = 0; i < driftP.length; i++) {
+    var q = driftP[i];
+    if (driftMode === 1) { q.y -= q.sp * 0.8 * dt; q.x += (1.5 + Math.sin(tNow * 0.8 + q.ph)) * dt; q.z += Math.cos(tNow * 0.6 + q.ph) * 0.6 * dt; }
+    else { q.y += q.sp * 1.7 * dt; q.x += Math.sin(tNow * 1.3 + q.ph) * 0.7 * dt; q.z += Math.cos(tNow * 1.1 + q.ph) * 0.7 * dt; }
+    if (q.y < 0.1) q.y = 9; else if (q.y > 9) q.y = 0.2;
+    if (q.x - P.x > 25) q.x -= 50; else if (q.x - P.x < -25) q.x += 50; if (q.z - P.z > 25) q.z -= 50; else if (q.z - P.z < -25) q.z += 50;
+    driftO.position.set(q.x, q.y, q.z); driftO.rotation.set(tNow * q.sp * 2.1 + q.ph, q.ph, tNow * q.sp * 1.3); var sc = driftMode === 2 ? 0.55 : 1; driftO.scale.set(sc, sc, sc); driftO.updateMatrix(); drift.setMatrixAt(i, driftO.matrix);
+  }
+  drift.instanceMatrix.needsUpdate = true;
+}
 function skyApply(id) {
+  driftFor(id);
   var p = skyPal(id); scene.fog.color.set(p.fog);
   SKYU.uHz.value.set(p.fog); SKYU.uMid.value.set(p.mid); SKYU.uTop.value.set(p.top); SKYU.uSunC.value.set(p.sun); SKYU.uCl.value.set(p.cl); SKYU.uCld.value.set(p.cld); SKYU.uCov.value = p.cov; SKYU.uStar.value = p.star;
   var f = new T.Color(p.fog), g = new T.Color(p.gr);
   mtn[0].material.color.copy(f).lerp(g, 0.5).multiplyScalar(0.72); mtn[1].material.color.copy(f).lerp(g, 0.22).multiplyScalar(0.9);
 }
 function skyStep(dt) {
-  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; if (!on) return;
+  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; if (!on) { drift.visible = false; return; } driftStep(dt);
   skyDome.position.copy(camera.position); SKYU.uT.value = tNow; SKYU.uNight.value = (typeof CP !== 'undefined' && CP.on) ? Math.min(1, CP.dark || 0) : 0;
 }
 skyApply(0);

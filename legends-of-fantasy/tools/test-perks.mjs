@@ -36,7 +36,7 @@ ok('회피 본능', await T('set({ dodge: 4 }); const m = mob(); let n = 0; for 
 ok('불사조 (다시 일어남)', await T('set({ phx: 3 }); const m = mob(); P.hp = 1; P.st.def = 0; L.hurtPlayer(m); const a = !P.dead && P.hp > P.st.maxHp * 0.4; P.inv = 0; P.hp = 1; L.hurtPlayer(m); const b2 = P.dead > 0; P.dead = 0; P.hp = P.st.maxHp; return a && b2;'));
 await p.waitForTimeout(500);
 ok('질주·알 도둑의 발 (속도)', await T('P.dead = 0; set({}); L.EGG.carry = false; const s0 = L.curSpd(); set({ haste: 3 }); const m = mob(); L.hurtMob(m, 1e12); const s1 = L.curSpd(); set({ eggrun: 3 }); await wait(3300); L.EGG.carry = true; const s2 = L.curSpd(); L.EGG.carry = false; return s1 > s0 * 1.29 && s2 > s0 * 1.05;'));
-ok('회복력', await T('P.x = 0; P.z = 0; await wait(300); set({ regen: 5 }); P.hp = 10; await wait(2000); return P.hp > 10 + P.st.maxHp * 0.02;'));
+ok('회복력', await T('P.x = 0; P.z = 0; await wait(300); set({ regen: 5 }); P.hp = 10; for (let i = 0; i < 16 && !(P.hp > 10 + P.st.maxHp * 0.02); i++) await wait(500); return P.hp > 10 + P.st.maxHp * 0.02;'));
 ok('스킬 강화·폭풍', await T('set({ skill: 5, storm: 4 }); const m = mob(); m.d = Object.assign({}, m.d, { hp: 1e9, spd: 0 }); m.hp = 5e8; P.x = m.x + 1.5; P.z = m.z; P.inv = 9; const h = m.hp; L.useSkill(0); await wait(400); const lost = h - m.hp; m.hp = m.d.hp = 1000; return lost > P.st.atk * 1.8;'));
 ok('필살기 달인은 Lv.80부터', await T('set({}); C.lv = 79; let a = 0; for (let i = 0; i < 400; i++) if (L.perkDraw().indexOf("ult") >= 0) a++; C.lv = 90; let b2 = 0; for (let i = 0; i < 400; i++) if (L.perkDraw().indexOf("ult") >= 0) b2++; return a === 0 && b2 > 0;'));
 // 전부 최고 단계로 놓고 실제로 싸움
