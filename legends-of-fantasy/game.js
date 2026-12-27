@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v1.6';
+var VER = 'v2.0';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -17,7 +17,7 @@ var TERR = { u: { value: new T.Vector4(0, 30, 1.3, 0.4) }, f: { value: [] }, N: 
   C0.project_vertex = 'vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\tmvPosition = instanceMatrix * mvPosition;\n#endif\nmvPosition = modelMatrix * mvPosition;\nmvPosition.y += terrH( mvPosition.xz );\nmvPosition = viewMatrix * mvPosition;\ngl_Position = projectionMatrix * mvPosition;';
   C0.worldpos_vertex = C0.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += terrH( worldPosition.xz );');
   // 비탈의 방향에 따라 밝기가 달라짐 (해를 보는 비탈은 밝게, 등진 비탈은 어둡게)
-  C0.lights_lambert_vertex += '\n{ vec4 wpT = modelMatrix * vec4( transformed, 1.0 ); float h0 = terrH( wpT.xz ); vec2 gT = vec2( terrH( wpT.xz + vec2( 1.5, 0.0 ) ) - h0, terrH( wpT.xz + vec2( 0.0, 1.5 ) ) - h0 ) / 1.5; float sl = clamp( 1.0 + ( gT.y * 0.6 - gT.x * 0.8 ) * 1.25, 0.6, 1.36 ); vLightFront *= sl;\n#ifdef DOUBLE_SIDED\n\tvLightBack *= sl;\n#endif\n}';
+  C0.lights_lambert_vertex += '\n{ vec4 wpT = modelMatrix * vec4( transformed, 1.0 ); float h0 = terrH( wpT.xz ); vec2 gT = vec2( terrH( wpT.xz + vec2( 1.5, 0.0 ) ) - h0, terrH( wpT.xz + vec2( 0.0, 1.5 ) ) - h0 ) / 1.5; float sl = clamp( 1.0 + ( gT.y * 0.6 - gT.x * 0.8 ) * 1.25, 0.6, 1.36 ) * mix( 0.88, 1.16, smoothstep( 0.0, 4.5, wpT.y ) ); vLightFront *= sl;\n#ifdef DOUBLE_SIDED\n\tvLightBack *= sl;\n#endif\n}';
   var sp = T.ShaderLib.sprite; sp.vertexShader = sp.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', 'vec4 wpS = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); wpS.y += terrH( wpS.xz ); vec4 mvPosition = viewMatrix * wpS;');
   T.Material.prototype.onBeforeCompile = function (sh) { terrUni(sh); };
 })();
@@ -187,8 +187,9 @@ scene.background = canvasTex(16, 512, function (g, w, h) {
   gr.addColorStop(0, '#0a0d33'); gr.addColorStop(0.45, '#2a2f7a'); gr.addColorStop(0.72, '#7a4fa8'); gr.addColorStop(0.9, '#f08a6b'); gr.addColorStop(1, '#ffd08a');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
-var hemi = new T.HemisphereLight(0xa9a2ff, 0x2f4a3a, 0.62); scene.add(hemi);
-var sun = new T.DirectionalLight(0xffcf9a, 0.95); sun.position.set(-40, 55, 30);
+var HEMI0 = 0.8, SUN0 = 1.12; // 기본 빛 세기 (v2.0에서 더 밝고 따뜻하게)
+var hemi = new T.HemisphereLight(0xb4b0ff, 0x4a5a48, HEMI0); scene.add(hemi);
+var sun = new T.DirectionalLight(0xffdcae, SUN0); sun.position.set(-40, 55, 30);
 sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -34; sun.shadow.camera.right = 34; sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34; sun.shadow.camera.far = 160; sun.shadow.bias = -0.0015;
 scene.add(sun); scene.add(sun.target);
 (function sky() {
@@ -215,7 +216,7 @@ var _pre = scene.children.slice();
     g.fillStyle = 'rgba(176,150,110,.75)';
     g.fillRect(cx - 3 * sc, 0, 6 * sc, h); g.fillRect(0, cx - 3 * sc, w, 6 * sc);
   });
-  var m = new T.Mesh(groundGeo(), new T.MeshLambertMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
+  var m = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ map: tex }), 0)); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
   // 바깥 산
   var mm = mat(0x3a3f66), sm = mat(0xdfe6ff);
   for (var i = 0; i < 26; i++) {
@@ -752,6 +753,13 @@ function shoot(job, x, z, rot, tg, vis) {
   projs.push({ mesh: mesh, x: x + fxn, z: z + fzn, dx: fxn, dz: fzn, spd: j.proj, left: j.range, tg: tg, splash: j.splash || 0, vis: vis });
 }
 function slashFx(x, z, rot, range, col) {
+  if (opt.gfx !== 'low' && typeof FXT !== 'undefined' && FXT.crescent) { // v2.0: 초승달 모양 칼바람이 휙 지나감 (흰 날 + 색 잔상)
+    [[col, 1.04, 0.5, 0.24], [0xffffff, 0.94, 0.95, 0.17]].forEach(function (q, n) {
+      var m = new T.Mesh(FXG.plane, fxMat(FXT.crescent, q[0], q[2])), s0 = range * q[1]; m.position.set(x, 1.2 + n * 0.06, z);
+      fxAdd(m, q[3], function (o, k) { o.rotation.y = rot - Math.PI / 2 + (0.75 - 1.5 * ease(k)); var sc = s0 * (0.9 + 0.2 * k); o.scale.set(sc, 1, sc); o.material.opacity = q[2] * (1 - k * k); });
+    });
+    return;
+  }
   var m = new T.Mesh(new T.RingGeometry(range * 0.45, range * 0.95, 14, 1, -0.9, 1.8), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.rotation.z = rot - Math.PI / 2; m.position.set(x, 1.3, z); scene.add(m);
   fx.push({ mesh: m, life: 0.18, max: 0.18, grow: 0.5 });
@@ -1077,7 +1085,7 @@ function spawnRegionMobs(id) {
 }
 function buildRegion(id) {
   var R = REGIONS[id], g = new T.Group(), rg = rngOf(9000 + id), sol = [], rad = R.trial ? 42 : 100, bp = bossPos(R);
-  var gr = new T.Mesh(groundGeo(), new T.MeshLambertMaterial({ color: R.ground, map: noiseTex })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
+  var gr = new T.Mesh(groundGeo(), groundPaint(new T.MeshLambertMaterial({ color: R.ground, map: noiseTex }), id)); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; g.add(gr);
   var pf = new T.Mesh(new T.CylinderGeometry(9, 9.4, 0.3, 28), mat(0x7d78a4)); pf.position.y = 0.1; pf.receiveShadow = true; g.add(pf);
   var pt = new T.Mesh(new T.TorusGeometry(1.7, 0.2, 8, 24), new T.MeshBasicMaterial({ color: 0xb49bff })); pt.position.y = 2.1; g.add(pt); glow(pt, 0xb49bff, 7);
   var pd = new T.Mesh(new T.CircleGeometry(1.6, 20), new T.MeshBasicMaterial({ color: 0x8f7bff, transparent: true, opacity: 0.45, side: T.DoubleSide })); pd.position.y = 2.1; g.add(pd);
@@ -1095,7 +1103,7 @@ function buildRegion(id) {
     o.position.set(x, 0, z); g.add(o); if (cr) sol.push({ x: x, z: z, r: cr });
     if (t === 'tree' || t === 'rock') envQ.push({ t: t, o: o, p: g, x: x, z: z, s: t === 'tree' ? s : s * 0.95, tint: id === 1 ? null : R.leaf });
   }
-  if (!R.trial) scatter(g, 7000 + id, 4200, 10, rad - 2, new T.Color(R.ground).lerp(new T.Color(R.leaf), 0.35).getHex(), new T.Color(R.ground).multiplyScalar(0.7).getHex(), id === 1 || id === 2 || id === 4 ? 900 : 260, function (x, z) { return Math.hypot(x - bp.x, z - bp.z) < 13 || inPond(id, x, z) || inObst(id, x, z, 0.5); });
+  if (!R.trial) scatter(g, 7000 + id, id === 1 || id === 2 || id === 4 ? 4200 : 1000, 10, rad - 2, new T.Color(R.ground).lerp(new T.Color(R.leaf), id === 1 || id === 2 || id === 4 ? 0.35 : 0.12).getHex(), new T.Color(R.ground).multiplyScalar(0.7).getHex(), id === 1 || id === 2 || id === 4 ? 900 : 260, function (x, z) { return Math.hypot(x - bp.x, z - bp.z) < 13 || inPond(id, x, z) || inObst(id, x, z, 0.5); });
   var fm = mat(new T.Color(R.fog).multiplyScalar(0.55).getHex()); for (var mt = 0; mt < 20; mt++) { var ma = mt / 20 * 6.283 + rg() * 0.2, mR = 165 + rg() * 30, mh = 40 + rg() * 60, mc = new T.Mesh(new T.ConeGeometry(26 + rg() * 16, mh, 6), fm); mc.position.set(Math.cos(ma) * mR, mh / 2 - 2, Math.sin(ma) * mR); g.add(mc); }
   if (typeof groundDetail === 'function') { groundDetail(g, 229); pondBuild(g, id); terrainBuild(g, id, sol); aoBlobs(g, sol); }
   scene.add(g); regGroups[id] = g; regSolids[id] = sol; envApply(); landmarksTry();
@@ -1110,7 +1118,7 @@ function loadRegion(id) {
   for (var k in regGroups) regGroups[k].visible = (+k === id);
   if (id === 0) { solids = solids0; curR = WORLD_R; SAFE = VILLAGE_R; scene.fog.color.set(0x2a2f6e); hemi.color.set(0xa9a2ff); spawnMobs(); P.x = 0; P.z = 9; P.rot = 0; cam.yaw = Math.PI; }
   else { solids = regSolids[id]; curR = R.trial ? 42 : 100; SAFE = 9; scene.fog.color.set(R.fog); hemi.color.set(new T.Color(R.fog).lerp(new T.Color(0xffffff), 0.6)); if (R.tower) { towerF = Math.floor(C.st.t / 10) * 10 + 1; towerWait = 0; towerSpawn(); } else if (R.camp) campStart(); else spawnRegionMobs(id); P.x = 0; P.z = 4.5; P.rot = Math.PI; cam.yaw = 0; }
-  if (!R.camp) campLeave(); v9Region(); BGM.vicT = 0; P.riding = false; zoneNow = ''; $('boss').style.display = 'none'; scene.background = skyFor(id); placeChests(); hazardClear(); ambFor(id); combo = 0; comboT = 0; $('combo').style.opacity = 0;
+  if (!R.camp) campLeave(); v9Region(); BGM.vicT = 0; P.riding = false; zoneNow = ''; $('boss').style.display = 'none'; scene.background = skyFor(id); skyApply(id); placeChests(); hazardClear(); ambFor(id); combo = 0; comboT = 0; $('combo').style.opacity = 0;
   if (id !== 0 && !R.tower && !R.camp) msg(R.icon + ' ' + R.name + (R.trial ? '\n👑 시험의 보스를 쓰러뜨리기' : '\n몬스터 Lv.' + R.lv[0] + '~' + R.lv[1] + ' · 북쪽 끝에 👑 보스' + (R.raid ? ' (친구와 함께 추천)' : '')), 4);
 }
 
@@ -1394,6 +1402,7 @@ function bolt(x1, z1, x2, z2, col) { // 번개 줄기
 var hitStop = 0, combo = 0, comboT = 0, rage = 0, dodgeCd = 0;
 function hitFx(m, crit, peer) {
   burst(m.x, 1.2 * m.d.size, m.z, crit ? 0xffd24a : 0xffffff, crit ? 14 : 6, crit ? 7 : 4.5, 0.35, crit ? 0.6 : 0.42);
+  if (opt.gfx !== 'low' && fx2.length < 70) { fxFlare(m.x, 1.2 * m.d.size, m.z, crit ? 0xffd24a : 0xfff4d8, crit ? 4.6 : 2.6, crit ? 0.3 : 0.2); if (crit) fxShock(m.x, m.z, 2.8, 0xffd24a, 0.32); }
   if (peer) return;
   if (!m.boss && !m.dead) { var dx = m.x - P.x, dz = m.z - P.z, d = Math.hypot(dx, dz) || 1; m.x += dx / d * 0.45; m.z += dz / d * 0.45; } // 살짝 밀려남
   if (crit) hitStop = 0.05;
@@ -1685,7 +1694,7 @@ function obstPush(o, pad) { var l = OBST[REG]; if (!l) return; for (var i = 0; i
 var GRASS = [], grassU = { uT: { value: 0 }, uP: { value: new T.Vector3() }, uL: { value: 1 } }, grassM = null, grassG = null;
 function grassGeo() { // 풀포기 하나 = 잎 5장 (세모)
   if (grassG) return grassG; var rg = rngOf(99), p = [], k;
-  for (k = 0; k < 5; k++) { var a = rg() * 6.283, ox = (rg() - 0.5) * 0.5, oz = (rg() - 0.5) * 0.5, w = 0.075 + rg() * 0.05, hh = 0.65 + rg() * 0.35, lx = (rg() - 0.5) * 0.35, lz = (rg() - 0.5) * 0.35, cx = Math.cos(a) * w, cz = Math.sin(a) * w; p.push(ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + lx, hh, oz + lz); }
+  for (k = 0; k < 8; k++) { var a = rg() * 6.283, ox = (rg() - 0.5) * 0.62, oz = (rg() - 0.5) * 0.62, w = 0.045 + rg() * 0.04, hh = 0.5 + rg() * 0.5, lx = (rg() - 0.5) * 0.5, lz = (rg() - 0.5) * 0.5, cx = Math.cos(a) * w, cz = Math.sin(a) * w; p.push(ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + lx, hh, oz + lz); }
   grassG = new T.BufferGeometry(); grassG.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); return grassG;
 }
 function grassMat() {
@@ -1693,7 +1702,7 @@ function grassMat() {
   var un = T.UniformsUtils.merge([T.UniformsLib.fog]); un.uT = grassU.uT; un.uP = grassU.uP; un.uL = grassU.uL;
   grassM = new T.ShaderMaterial({ uniforms: un, fog: true, side: T.DoubleSide,
     vertexShader: 'uniform float uT; uniform vec3 uP; varying vec3 vC; varying float vH;\n#include <clipping_planes_pars_vertex>\n#include <fog_pars_vertex>\nvoid main(){ float h = position.y; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float ph = root.x * 0.35 + root.z * 0.27; float sw = (sin(uT * 1.7 + ph) + 0.5 * sin(uT * 3.1 + ph * 1.7)) * 0.13 * h * h; wp.x += sw; wp.z += sw * 0.6; vec2 dv = root.xz - uP.xz; float push = (1.0 - smoothstep(0.2, 2.0, length(dv))) * h; wp.xz += normalize(dv + vec2(0.0001)) * push * 0.6; wp.y -= push * 0.3; wp.y += terrH(root.xz); vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; vC = instanceColor; vH = h;\n#include <fog_vertex>\n}',
-    fragmentShader: 'uniform float uL; varying vec3 vC; varying float vH;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec3 c = vC * (0.42 + 0.7 * vH) * uL; gl_FragColor = vec4(c, 1.0);\n#include <encodings_fragment>\n#include <fog_fragment>\n}' });
+    fragmentShader: 'uniform float uL; varying vec3 vC; varying float vH;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec3 c = vC * mix(vec3(0.62, 0.68, 0.6), vec3(1.0, 1.04, 0.82), vH) * uL; gl_FragColor = vec4(c, 1.0);\n#include <encodings_fragment>\n#include <fog_fragment>\n}' });
   return grassM;
 }
 function grassCount() { var f = opt.gfx === 'high' ? 1 : opt.gfx === 'mid' ? 0.6 : 0.3; GRASS.forEach(function (im) { im.count = Math.floor(im.userData.full * f); }); }
@@ -2591,8 +2600,8 @@ function campOver(why) {
 function campStep(dt) {
   var want = REG === CAMP && CP.on && CP.phase === 'night' ? 1 : 0; CP.dark += (want - CP.dark) * Math.min(1, dt * 0.9); var k = CP.dark;
   if (REG === CAMP || k > 0.01) { // 밤낮 빛
-    hemi.intensity = 0.62 * (1 - 0.8 * k); sun.intensity = 0.95 * (1 - 0.92 * k); scene.fog.near = 70 - 58 * k; scene.fog.far = 260 - 196 * k;
-    if (REG === CAMP) { scene.fog.color.set(0x3a4a7a).lerp(new T.Color(0x04050c), k); scene.background = k > 0.5 ? nightSky : skyFor(CAMP); }
+    hemi.intensity = HEMI0 * (1 - 0.8 * k); sun.intensity = SUN0 * (1 - 0.92 * k); scene.fog.near = 70 - 58 * k; scene.fog.far = 260 - 196 * k;
+    if (REG === CAMP) { scene.fog.color.set(skyPal(CAMP).fog).lerp(new T.Color(0x04050c), k); scene.background = k > 0.5 ? nightSky : skyFor(CAMP); }
   }
   $('cp').style.display = REG === CAMP && playing ? 'block' : 'none';
   if (REG !== CAMP) return;
@@ -2631,7 +2640,7 @@ function campStep(dt) {
 }
 $('bCamp').onclick = function () { if (REG === CAMP && CP.on && CP.phase === 'day') { CP.t = 0; } };
 function campLeave() { // 다른 곳으로 갈 때 빛을 원래대로
-  CP.on = false; CP.dark = 0; hemi.intensity = 0.62; sun.intensity = 0.95; scene.fog.near = 70; scene.fog.far = 260; $('cp').style.display = 'none'; $('bCamp').style.display = 'none';
+  CP.on = false; CP.dark = 0; hemi.intensity = HEMI0; sun.intensity = SUN0; scene.fog.near = 70; scene.fog.far = 260; $('cp').style.display = 'none'; $('bCamp').style.display = 'none';
 }
 // ── 형제의 공격이 내 화면 몬스터에게도 들어감 (탑·밤 버티기처럼 몬스터를 폰마다 따로 두는 곳에서)
 function peerAtk(o) { var j = JOBS[o.job], lv = o.lv | 0 || 1, w = (lv >= 100 ? 20 + lv * 2.6 : (3 + bandFor(lv) * 1.3) * 1.25) * W_MULT[o.job]; return (j.atk * (1 + 0.08 * (lv - 1)) + w) * (o.adv >= 2 ? 1.2 : 1); } // 친구의 공격력 어림값
@@ -2713,7 +2722,7 @@ function aoBlobs(parent, list) { // 나무·바위·집 밑에 부드러운 그�
   im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.renderOrder = -1; parent.add(im); return im;
 }
 (function () { var g = new T.Group(); groundDetail(g, 229); aoBlobs(g, solids0); scene.add(g); r0Objs.push(g); g.visible = REG === 0; })();
-function v11Step(dt) { grassU.uT.value = tNow; grassU.uP.value.set(P.x, 0, P.z); grassU.uL.value = 0.3 + 0.7 * Math.min(1, hemi.intensity / 0.62); }
+function v11Step(dt) { grassU.uT.value = tNow; grassU.uP.value.set(P.x, 0, P.z); grassU.uL.value = 0.3 + 0.7 * Math.min(1, hemi.intensity / HEMI0); }
 
 
 // ───────── v1.2: 연못 물결 · 나무 흔들림 · 🐲 월드 보스 침공 ─────────
@@ -2794,7 +2803,7 @@ var bflies = [], birds = [];
   for (i = 0; i < 7; i++) { g = new T.Group(); a = new T.Mesh(bg, bm); b = new T.Mesh(bg, bm); b.scale.x = -1; a.rotation.x = b.rotation.x = -Math.PI / 2; g.add(a); g.add(b); g.userData = { a: a, b: b, r: 30 + i * 9, sp: 0.1 + (i % 3) * 0.035, ph: i * 0.9, y: 30 + (i % 4) * 4 }; scene.add(g); birds.push(g); }
 })();
 function lifeStep(dt) {
-  var R = REGIONS[REG], hi = opt.gfx !== 'low', open = !(R.trial && !R.camp), bright = REG === 0 || REG === 1 || REG === 2 || REG === 4 || (REG === CAMP && !(CP.dark > 0.4)), k = Math.min(1, hemi.intensity / 0.62), i, u;
+  var R = REGIONS[REG], hi = opt.gfx !== 'low', open = !(R.trial && !R.camp), bright = REG === 0 || REG === 1 || REG === 2 || REG === 4 || (REG === CAMP && !(CP.dark > 0.4)), k = Math.min(1, hemi.intensity / HEMI0), i, u;
   shadeMesh.visible = hi && open; if (shadeMesh.visible) { shadeTex.offset.x = tNow * 0.006; shadeTex.offset.y = tNow * 0.0035; }
   rays.visible = hi && open && k > 0.6 && REG !== 3; if (rays.visible) for (i = 0; i < rayList.length; i++) { u = rayList[i].userData; rayList[i].position.x = P.x + u.ox; rayList[i].position.z = P.z + u.oz; rayList[i].material.opacity = 0.05 + 0.04 * Math.sin(tNow * 0.5 + u.ph); }
   for (i = 0; i < bflies.length; i++) {
@@ -3057,7 +3066,95 @@ function animStep(dt) {
   restT = busy ? 0 : restT + dt; u.rest = restT > 14 && SAFE_HERE(); u.low = !P.dead && P.hp < P.st.maxHp * 0.3;
 }
 function SAFE_HERE() { for (var i = 0; i < mobs.length; i++) { var m = mobs[i]; if (!m.dead && m.state === 'chase' && Math.hypot(m.x - P.x, m.z - P.z) < 16) return false; } return true; }
-function v14Step(dt) { fx2Step(dt); floatStep(); animStep(dt); TOON.k.value = Math.max(0.05, sun.intensity / 0.95); }
+// ───────── v2.0: 그래픽 대개편 — 칠한 땅 · 진짜 하늘(해·구름·별) · 먼 산 · 지역별 빛 ─────────
+// ── 무늬 그림 한 장: 이음새 없이 반복되는 얼룩 무늬 (R·G = 구름 같은 얼룩, B = 금 가는 무늬용)
+function gpTex() {
+  if (gpTex.t) return gpTex.t;
+  var N = 256, d = new Uint8Array(N * N * 4), sd = 911;
+  function rn() { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }
+  function layer(per) { var g = new Float32Array(per * per), i; for (i = 0; i < g.length; i++) g[i] = rn(); return function (x, y) { var fx = x * per / N, fy = y * per / N, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty); var x1 = (x0 + 1) % per, y1 = (y0 + 1) % per; x0 %= per; y0 %= per; return (g[y0 * per + x0] * (1 - tx) + g[y0 * per + x1] * tx) * (1 - ty) + (g[y1 * per + x0] * (1 - tx) + g[y1 * per + x1] * tx) * ty; }; }
+  for (var ch = 0; ch < 3; ch++) {
+    var L = [layer(4), layer(8), layer(16), layer(32), layer(64)], w = [0.42, 0.26, 0.16, 0.1, 0.06];
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var v = 0; for (var k = 0; k < 5; k++) v += L[k](x, y) * w[k]; v = (v - 0.5) * 1.7 + 0.5; d[(y * N + x) * 4 + ch] = Math.max(0, Math.min(255, Math.round(v * 255))); }
+  }
+  for (var i = 3; i < d.length; i += 4) d[i] = 255;
+  var t = new T.DataTexture(d, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return (gpTex.t = t);
+}
+// ── 땅 칠하기: 한 가지 색이던 땅에 짙은 곳·밝은 곳·잔무늬를 넣고, 언덕 위는 밝게. 지역에 따라 모래 물결이나 빛나는 금
+function gStyle(id) {
+  var lush = { a: [0.6, 0.8, 0.58], b: [1.26, 1.2, 0.7], d: 0x8a6c44 };
+  return ({ 0: lush, 1: lush, 2: { a: [0.62, 0.8, 0.72], b: [1.1, 1.3, 1.05], d: 0x3a4a30 }, 3: { a: [0.7, 0.7, 0.8], b: [1.22, 1.12, 0.95] }, 4: { a: [0.8, 0.84, 0.6], b: [1.18, 1.12, 0.82], d: 0x9a7a3c },
+    5: { a: [0.66, 0.58, 0.74], b: [1.4, 0.86, 0.9], e: 0xff2a3a, v: 0.55 }, 6: { a: [0.82, 0.82, 0.76], b: [1.13, 1.1, 0.96] }, 7: { a: [0.78, 0.72, 0.92], b: [1.2, 1.1, 1.14], rip: 1 },
+    8: { a: [0.7, 0.7, 0.86], b: [1.22, 1.16, 1.34], e: 0x8a6aff, v: 0.3 }, 9: { a: [0.56, 0.52, 0.52], b: [1.3, 0.95, 0.8], e: 0xff6a1a, v: 1.5 },
+    10: { a: [0.7, 0.6, 0.9], b: [1.5, 1.0, 1.6], e: 0xff5ad0, v: 0.9 }, 11: { a: [0.8, 0.8, 1.0], b: [2.2, 2.2, 3.0], e: 0x3adfff, v: 1.1 } })[id] || { a: [0.76, 0.78, 0.8], b: [1.16, 1.14, 1.1] };
+}
+function groundPaint(m, id) {
+  var st = gStyle(id);
+  m.onBeforeCompile = function (sh) {
+    terrUni(sh);
+    sh.uniforms.uGN = { value: gpTex() }; sh.uniforms.uGA = { value: new T.Vector3(st.a[0], st.a[1], st.a[2]) }; sh.uniforms.uGB = { value: new T.Vector3(st.b[0], st.b[1], st.b[2]) };
+    sh.uniforms.uGE = { value: new T.Color(st.e || 0) }; sh.uniforms.uGS = { value: new T.Vector3(st.v || 0, st.rip || 0, st.d ? 1 : 0) }; sh.uniforms.uGD = { value: new T.Color(st.d || 0) };
+    sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw4 = modelMatrix * vec4( position, 1.0 ); vGW = vec3( gw4.x, terrH( gw4.xz ), gw4.z ); }');
+    sh.fragmentShader = 'uniform vec3 uGD; uniform sampler2D uGN; uniform vec3 uGA; uniform vec3 uGB; uniform vec3 uGE; uniform vec3 uGS; varying vec3 vGW;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec2 gp = vGW.xz; vec3 nA = texture2D( uGN, gp * 0.0085 ).rgb; vec3 nB = texture2D( uGN, gp * 0.037 + nA.rg * 0.2 ).rgb; vec3 nC = texture2D( uGN, gp * 0.19 ).rgb;\nfloat pa = smoothstep( 0.42, 0.6, nA.r * 0.6 + nB.g * 0.4 ); float pb = smoothstep( 0.5, 0.68, nA.g * 0.55 + nB.r * 0.45 );\nvec3 gc = diffuseColor.rgb; gc = mix( gc, gc * uGA, pa ); gc = mix( gc, gc * uGB, pb * ( 1.0 - pa * 0.6 ) ); gc = mix( gc, uGD * ( 0.8 + 0.4 * nC.g ), smoothstep( 0.58, 0.68, nA.b * 0.55 + nB.g * 0.45 ) * uGS.z * 0.85 ); gc *= 0.84 + 0.32 * nC.r; gc *= 1.0 + clamp( vGW.y, -3.0, 4.0 ) * 0.05;\ngc *= 1.0 + uGS.y * ( 0.12 * sin( gp.x * 1.1 + gp.y * 0.4 + nB.r * 7.0 ) + 0.2 * sin( gp.x * 0.22 - gp.y * 0.13 + nA.r * 11.0 ) );\nfloat gvn = smoothstep( 0.035, 0.0, abs( nB.b - 0.5 ) ) * smoothstep( 0.3, 0.55, nA.b ) * uGS.x; gc *= 1.0 - min( gvn, 1.0 ) * 0.5; diffuseColor.rgb = gc;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGE * gvn + vec3( 0.8, 0.9, 1.0 ) * uGS.y * smoothstep( 0.8, 0.86, texture2D( uGN, gp * 0.9 ).b );');
+  };
+  return m;
+}
+// ── 하늘: 색이 층층이 바뀌고, 해와 햇무리, 흘러가는 구름, 어두운 곳에는 반짝이는 별
+function skyPal(id) {
+  var c = skyPal.c || (skyPal.c = {}); if (c[id]) return c[id];
+  var o, W = new T.Color(0xffffff);
+  if (id === 0) o = { fog: 0x8f8fd6, mid: 0x5468cc, top: 0x1b2878, sun: 0xffd6a0, cl: 0xffe4dc, cld: 0x8f86cc, cov: 0.5, star: 0.3, gr: 0x3f7a44 };
+  else {
+    var R = REGIONS[id], f = new T.Color(R.fog), lf = new T.Color(R.leaf), l = f.r * 0.3 + f.g * 0.59 + f.b * 0.11, fog = f.clone().lerp(lf, 0.1).lerp(W, l < 0.2 ? 0.06 : 0.13);
+    o = { fog: fog.getHex(), mid: fog.clone().multiplyScalar(0.7).lerp(lf, 0.08).getHex(), top: fog.clone().multiplyScalar(0.28).getHex(), sun: lf.clone().lerp(W, 0.5).getHex(), cl: fog.clone().lerp(W, 0.5).getHex(), cld: fog.clone().multiplyScalar(0.78).getHex(), cov: l < 0.2 ? 0.56 : 0.5, star: l < 0.3 ? 1 : 0.12, gr: R.ground };
+  }
+  return (c[id] = o);
+}
+var SKYU = { uTop: { value: new T.Color() }, uMid: { value: new T.Color() }, uHz: { value: new T.Color() }, uSunC: { value: new T.Color() }, uCl: { value: new T.Color() }, uCld: { value: new T.Color() }, uSun: { value: new T.Vector3(-0.72, 0.3, 0.54).normalize() }, uN: { value: gpTex() }, uT: { value: 0 }, uCov: { value: 0.5 }, uStar: { value: 0 }, uNight: { value: 0 } };
+var skyDome = new T.Mesh(new T.SphereGeometry(100, 32, 16), new T.ShaderMaterial({ uniforms: SKYU, side: T.BackSide, depthTest: false, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); }',
+  fragmentShader: 'uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHz; uniform vec3 uSunC; uniform vec3 uCl; uniform vec3 uCld; uniform vec3 uSun; uniform sampler2D uN; uniform float uT; uniform float uCov; uniform float uStar; uniform float uNight; varying vec3 vD;\n' +
+    'void main(){ vec3 d = normalize( vD ); float y = d.y; vec3 c = mix( uHz, uMid, smoothstep( 0.0, 0.3, y ) ); c = mix( c, uTop, smoothstep( 0.22, 0.9, y ) );\n' +
+    'float sd = max( dot( d, uSun ), 0.0 ); float day = 1.0 - uNight; c += uSunC * ( pow( sd, 5.0 ) * 0.3 + pow( sd, 40.0 ) * 0.45 ) * day * smoothstep( -0.1, 0.1, y );\n' +
+    'c += uSunC * smoothstep( 0.9972, 0.9984, sd ) * 1.3 * day;\n' +
+    'vec2 cu = d.xz / ( max( y, 0.0 ) + 0.2 ) * 0.11 + uT * vec2( 0.0022, 0.0009 ); float n = texture2D( uN, cu ).r * 0.64 + texture2D( uN, cu * 2.9 + 0.31 ).g * 0.36; float n2 = texture2D( uN, cu + uSun.xz * 0.012 ).r * 0.64 + texture2D( uN, ( cu + uSun.xz * 0.012 ) * 2.9 + 0.31 ).g * 0.36;\n' +
+    'float cl = smoothstep( uCov, uCov + 0.16, n ) * smoothstep( 0.015, 0.16, y ); vec3 cc = mix( uCld, uCl, smoothstep( -0.02, 0.1, n - n2 ) ) + uSunC * pow( sd, 6.0 ) * 0.35;\n' +
+    'vec2 sg = d.xz / ( abs( y ) + 0.4 ) * 42.0; vec2 si = floor( sg ); float h = fract( sin( dot( si, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); float st = step( 0.955, h ) * smoothstep( 0.2, 0.0, length( fract( sg ) - 0.5 ) ) * ( 0.55 + 0.45 * sin( uT * 2.2 + h * 90.0 ) );\n' +
+    'c = mix( c, c * vec3( 0.05, 0.07, 0.16 ) + vec3( 0.004, 0.008, 0.03 ), uNight ); cc = mix( cc, cc * vec3( 0.1, 0.12, 0.22 ), uNight ); c += vec3( 0.9, 0.92, 1.0 ) * st * max( uStar, uNight ) * smoothstep( 0.02, 0.25, y );\n' +
+    'c = mix( c, cc, cl * 0.92 ); gl_FragColor = vec4( c, 1.0 ); }' }));
+skyDome.frustumCulled = false; skyDome.renderOrder = -100; scene.add(skyDome);
+// ── 먼 산: 세상 끝 너머로 겹겹이 보이는 산줄기 (멀수록 안개에 흐려짐)
+var mtn = [];
+(function () {
+  function ring(r, h0, h1, seed, lean) {
+    var rg = rngOf(seed), seg = 180, p = [], col = [], idx = [], ph = [], i, k; for (k = 0; k < 7; k++) ph.push(rg() * 6.283);
+    for (i = 0; i <= seg; i++) {
+      var a = i / seg * 6.2832, n = Math.abs(Math.sin(a * 3 + ph[0])) * 0.34 + Math.abs(Math.sin(a * 7 + ph[1])) * 0.26 + Math.abs(Math.sin(a * 13 + ph[2])) * 0.2 + Math.abs(Math.sin(a * 29 + ph[3])) * 0.12 + (i % 2) * 0.08 * Math.abs(Math.sin(a * 41 + ph[4]));
+      var h = h0 + (h1 - h0) * Math.min(1, n * 1.15), cx = Math.cos(a), cz = Math.sin(a), sn = n > 0.62 ? 1.45 : 1.0;
+      p.push(cx * r, -8, cz * r, cx * (r + lean * 0.5), h * 0.55, cz * (r + lean * 0.5), cx * (r + lean), h, cz * (r + lean));
+      col.push(0.62, 0.62, 0.66, 0.84, 0.84, 0.86, sn, sn, sn * 1.03);
+      if (i < seg) { var b = i * 3; idx.push(b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5); }
+    }
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx);
+    var m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: true })); m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); mtn.push(m);
+  }
+  ring(168, 14, 44, 3101, 16); ring(226, 30, 92, 3102, 26);
+})();
+function skyApply(id) {
+  var p = skyPal(id); scene.fog.color.set(p.fog);
+  SKYU.uHz.value.set(p.fog); SKYU.uMid.value.set(p.mid); SKYU.uTop.value.set(p.top); SKYU.uSunC.value.set(p.sun); SKYU.uCl.value.set(p.cl); SKYU.uCld.value.set(p.cld); SKYU.uCov.value = p.cov; SKYU.uStar.value = p.star;
+  var f = new T.Color(p.fog), g = new T.Color(p.gr);
+  mtn[0].material.color.copy(f).lerp(g, 0.5).multiplyScalar(0.72); mtn[1].material.color.copy(f).lerp(g, 0.22).multiplyScalar(0.9);
+}
+function skyStep(dt) {
+  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; if (!on) return;
+  skyDome.position.copy(camera.position); SKYU.uT.value = tNow; SKYU.uNight.value = (typeof CP !== 'undefined' && CP.on) ? Math.min(1, CP.dark || 0) : 0;
+}
+skyApply(0);
+function v14Step(dt) { skyStep(dt); fx2Step(dt); floatStep(); animStep(dt); TOON.k.value = Math.max(0.05, sun.intensity / SUN0); }
 
 // ───────── 시작 ─────────
 C = load();

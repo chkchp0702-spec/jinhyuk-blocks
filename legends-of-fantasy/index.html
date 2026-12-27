@@ -119,6 +119,37 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 @media (max-height:430px){.card em{font-size:36px}.card{font-size:12.5px;padding:6px}.card b{font-size:18px}#atk{width:88px;height:88px;font-size:36px}}
 @media (max-height:430px){.panel{padding:8px 14px}.panel p{margin:2px 0;font-size:14px}.panel .big{padding:8px 36px;font-size:21px}#bagL{max-height:50vh}#sk{bottom:128px}#sk button{width:50px;height:50px;font-size:23px}#bMount{width:50px;height:50px;right:calc(max(26px,env(safe-area-inset-right)) + 172px)}#dodge{width:52px;height:52px;font-size:22px;bottom:88px;right:calc(max(26px,env(safe-area-inset-right)) + 96px)}#mini{width:88px;height:88px;top:60px}#combo{top:64px;font-size:21px;right:max(108px,calc(env(safe-area-inset-right) + 108px))}#gate h2{font-size:22px}#gate .sub{margin:2px 0 6px;font-size:13px}#bag h2{font-size:22px;margin:0}#bagG{margin:0!important;font-size:13px!important}.tabs{margin:2px 0 4px}.tabs button{padding:5px 12px;font-size:14px}.row{padding:4px 8px}.row b{font-size:15px}.rb{padding:6px 10px;font-size:14px}#pot{width:58px;height:58px;font-size:24px;right:calc(max(26px,env(safe-area-inset-right)) + 104px)}.ghostbtn{padding:7px 14px;font-size:15px;margin:4px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
+/* ── v2.0 화면 새 단장: 금테 두른 유리판 · 보석 단추 · 또렷한 숫자 ── */
+.chip,#zone,#quest,#ct,#tr button{background:linear-gradient(rgba(34,42,104,.9),rgba(10,13,42,.92));border:1.5px solid rgba(243,207,107,.6);box-shadow:0 3px 0 rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.22)}
+#tr button{border-radius:50%;width:44px;height:44px}#tr button:active{transform:translateY(2px)}
+#zone{border-radius:16px;padding:6px 18px;color:#fff6d8}
+#who{font-size:18px;letter-spacing:.3px;text-shadow:0 2px 0 #3a2606,0 0 10px rgba(0,0,0,.7)}
+.bar{height:18px;border-radius:10px;border:1.5px solid #d9b55e;background:linear-gradient(#0a0c22,#1a1f4a);box-shadow:0 2px 0 rgba(0,0,0,.45),inset 0 2px 3px rgba(0,0,0,.6)}
+.bar::after{content:'';position:absolute;left:2px;right:2px;top:1px;height:42%;border-radius:8px;background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,0));pointer-events:none}
+.bar span{line-height:16px;font-size:12.5px;text-shadow:0 1px 2px #000,0 0 3px #000}
+#hpB u{background:linear-gradient(#ff9a86,#ee4038 52%,#b3182c)}
+#xpB{height:12px;border-color:#7f8fe0}#xpB u{background:linear-gradient(#b8f0ff,#4ab8ff 55%,#6a5cf0)}
+#rage{border-color:#c98a3a}
+#boss .bar{height:18px;border-color:#ffb3a0;box-shadow:0 0 16px rgba(255,70,50,.55),inset 0 2px 3px rgba(0,0,0,.6)}#boss b{font-size:19px;color:#ffe0d6;text-shadow:0 2px 0 #5a1010,0 0 12px #ff3a2a}
+#mini{border-radius:50%;border:3px solid #e8c468;box-shadow:0 0 0 2px #3a2a0a,0 4px 10px rgba(0,0,0,.55),inset 0 0 14px rgba(0,0,0,.6)}
+#atk{border:4px solid #fff3c8;background:radial-gradient(circle at 35% 28%,#fff6d0,#f2c14e 45%,#b5781c);box-shadow:0 6px 0 #5e3f0c,0 0 0 3px rgba(94,63,12,.9),0 0 30px rgba(255,214,110,.75),inset 0 -8px 14px rgba(120,70,0,.35)}
+#atk:active,#atk.on{box-shadow:0 2px 0 #5e3f0c,0 0 0 3px rgba(94,63,12,.9),0 0 36px rgba(255,230,150,.95)}
+#pot{border:3px solid #ffd9d2;background:radial-gradient(circle at 35% 28%,#ffd0c8,#e8504a 50%,#96202a);box-shadow:0 5px 0 #4e1216,0 0 0 2px rgba(78,18,22,.9),0 0 16px rgba(255,90,80,.5)}
+#pot b{border:1.5px solid #f3cf6b;background:#141a44}
+#sk button{border-radius:50%;border:2.5px solid #f3cf6b;background:radial-gradient(circle at 35% 26%,#8f8bf2,#3b3aa6 52%,#1a1a58);box-shadow:0 4px 0 #0b0d2c,0 0 0 2px rgba(11,13,44,.85),0 0 14px rgba(143,123,255,.65),inset 0 -6px 10px rgba(0,0,40,.4)}
+#sk button i{border-radius:50%}
+#sk button u{bottom:-17px;font-size:10.5px;padding:1px 6px;border-radius:8px;background:rgba(8,10,30,.7);color:#fff6d8}
+#bMount,#dodge{border:2.5px solid #fff3c8}
+#bPerk{border:2px solid #fff;box-shadow:0 4px 0 #3a2a80,0 0 0 2px rgba(58,42,128,.8),0 0 26px rgba(180,155,255,.9)}
+#msg{top:31%;font-family:'Black Han Sans','Jua',sans-serif;font-size:25px;color:#ffe9a8;letter-spacing:.5px;text-shadow:0 2px 0 #3a2606,0 0 14px rgba(0,0,0,.9),0 0 3px #000}
+#dmg b{font-family:'Black Han Sans','Jua',sans-serif;font-size:25px;letter-spacing:.5px;text-shadow:-2px 0 0 #1a0f2a,2px 0 0 #1a0f2a,0 -2px 0 #1a0f2a,0 3px 0 #1a0f2a,0 0 10px rgba(0,0,0,.6);animation:up2 .85s cubic-bezier(.2,.9,.3,1) forwards}
+#dmg b.crit{font-size:36px;color:#ffe066;text-shadow:-2px 0 0 #6a1a00,2px 0 0 #6a1a00,0 -2px 0 #6a1a00,0 3px 0 #6a1a00,0 0 16px #ff8a2a}
+@keyframes up2{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}14%{transform:translate(-50%,-50%) scale(1.45);opacity:1}30%{transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{margin-top:-64px;opacity:0;transform:translate(-50%,-50%) scale(.9)}}
+#combo{font-family:'Black Han Sans','Jua',sans-serif;font-size:30px;color:#ffc24a;text-shadow:0 3px 0 #6a2a00,0 0 14px #ff7a1a}
+.big{border:3px solid #fff3c8;box-shadow:0 6px 0 #6b4c12,0 0 0 3px rgba(107,76,18,.85),0 0 34px rgba(243,207,107,.6)}
+.card{border:2px solid rgba(243,207,107,.55);background:linear-gradient(#2a3380,#131842);box-shadow:0 5px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+#vig{background:radial-gradient(ellipse at center,transparent 62%,rgba(8,6,30,.42) 100%)}
 </style>
 </head>
 <body>
@@ -178,7 +209,7 @@ h2{font-family:'Black Han Sans','Jua',sans-serif;font-weight:400;font-size:min(8
 <div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bName"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='e6af5941cd';
+(function(){var LFV='a3a5a61138';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;
