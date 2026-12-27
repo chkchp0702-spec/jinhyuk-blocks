@@ -10,6 +10,7 @@
 | slime, bat, dragon | LowPoly Animated Monsters — https://opengameart.org/content/lowpoly-animated-monsters | Quaternius | CC0 |
 | wolf | Animated Animales Low Poly (Animal Pack Vol.2) — https://opengameart.org/content/animated-animales-low-poly | Quaternius | CC0 |
 | imp, demon, cyc, yeti, ghost, tree, crab | Textured Cute Monster Pack (Aug 2020) — https://opengameart.org/content/textured-cute-monster-pack | Quaternius | CC0 |
+| env (집·나무·바위·산·소품 36개를 한 파일로) | KayKit : Medieval Hexagon Pack 1.0 — https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 | Kay Lousberg | CC0 |
 
 고친 점: 쓰는 애니메이션·무기만 남기고 이름을 짧게 바꿈(idle, run, atk1, die …). FBX는 glTF로 바꿈. 그림은 256px로 줄임.
 
