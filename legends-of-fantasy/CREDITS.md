@@ -35,3 +35,7 @@
 - models/envb.glb — KayKit Medieval Hexagon Pack 1.0 (Kay Lousberg, CC0): 성·탑·병영·활터·광산·제재소·물레방아·성벽·다리·무너진 집·나무 무리·연잎·물풀 등
 - models/env2.glb — KayKit Dungeon Remastered 1.0 (Kay Lousberg, CC0, https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0): 기둥·벽·잔해·횃불·깃발·보물·계단 등
 - 영웅 4종 모델에 동작 11가지 추가 (KayKit Adventurers, 같은 묶음): 맞기 2·쓰러지기 2·점프·줍기·물건 쓰기·손짓·막기·눕기·바닥에 앉기·긴 주문·회전
+
+## v2.3에서 더한 것 (CC0)
+- models/envn.glb — Stylized Nature MegaKit 무료판 (Quaternius, CC0, https://opengameart.org/content/stylized-nature-megakit): 잎 달린 나무 4종(넓은잎·소나무)·꽃 덤불·바위 3종·고사리·풀·꽃·버섯
+  - 고친 점: 나무 줄기를 3,000~4,500세모 → 300~420세모로 줄이고, 그림을 256~512칸으로 줄임 (tools/build_nat.mjs). 1.0MB

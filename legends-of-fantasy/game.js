@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v2.2';
+var VER = 'v2.3';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -2525,8 +2525,61 @@ function envLoad() {
     } catch (e) { ENV = null; if (window.console) console.warn('env', e); }
   }, undefined, function () {});
 }
+// ───────── v2.3: 🌳 자연 모델 묶음 — 잎이 달린 진짜 나무·덤불·바위·고사리·꽃·버섯 (Quaternius Stylized Nature MegaKit, CC0) ─────────
+var NAT = null, NAT_ST = 0, natMats = {}, natDeps = {}; // NAT_ST: 0 받는 중 · 1 받음 · 2 못 받음(예전 나무 그대로)
+function natLoad() {
+  function done(ok) { if (NAT_ST !== 0) return; NAT_ST = ok ? 1 : 2; try { envApply(); landmarksTry(); } catch (e) { if (window.console) console.warn('nat', e); } }
+  if (!MDL_OK || !T.GLTFLoader || opt.gfx === 'low') { NAT_ST = 2; return; } // 「가볍게」로 시작하면 예전 가벼운 나무 그대로 (받지도 않음)
+  setTimeout(function () { done(false); }, 12000); // 12초 안에 못 받으면 예전 나무로
+  new T.GLTFLoader().load('models/envn.glb?v=' + (window.LFV || ''), function (g) {
+    if (NAT_ST !== 0) return;
+    try {
+      g.scene.updateMatrixWorld(true); var M = {}, mats = {};
+      g.scene.children.forEach(function (n) {
+        var parts = [], bb = new T.Box3();
+        n.traverse(function (o) { if (!o.isMesh) return; var q = plainGeo(o.geometry); q.applyMatrix4(o.matrixWorld); q.computeBoundingBox(); bb.union(q.boundingBox); var mk = o.material.name || 'm'; if (!mats[mk]) mats[mk] = { map: o.material.map, leaf: /^Lea|^Flow/.test(mk) }; parts.push({ geo: q, mk: mk }); });
+        if (parts.length) M[n.name] = { parts: parts, h: bb.max.y - bb.min.y, w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), y0: bb.min.y };
+      });
+      NAT = { m: M, mats: mats }; done(!!(M.tC4 && M.tP5 && M.rk1));
+    } catch (e) { if (window.console) console.warn('nat', e); done(false); }
+  }, undefined, function () { done(false); });
+}
+function natFade(sh) { // 카메라 바로 앞을 가리는 나무는 점점이 비쳐 보이게 (영웅이 잎에 가려지지 않게)
+  terrUni(sh);
+  sh.vertexShader = 'varying float vCamD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvCamD = -mvPosition.z;');
+  sh.fragmentShader = 'varying float vCamD;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n\tif ( vCamD < 10.0 ) { float ft = ( vCamD - 4.0 ) / 6.0; vec2 ff = floor( gl_FragCoord.xy ); if ( fract( sin( dot( ff, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) > ft ) discard; }');
+}
+function natSway(sh) { natFade(sh); sh.uniforms.uT = grassU.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{ float ph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23; float k = max( 0.0, transformed.y - 0.4 ); transformed.x += sin( uT * 1.3 + ph + transformed.y * 0.5 ) * 0.016 * k; transformed.z += cos( uT * 1.05 + ph * 1.3 + transformed.x * 0.4 ) * 0.012 * k; }\n#endif'); }
+function natMat(mk, tint) {
+  var d = NAT.mats[mk], k = mk + '|' + (tint == null || !d.leaf || mk.indexOf('Flow') === 0 ? '' : tint); if (natMats[k]) return natMats[k];
+  var m = new T.MeshLambertMaterial({ map: d.map, alphaTest: d.leaf ? 0.45 : 0, side: d.leaf ? T.DoubleSide : T.FrontSide });
+  if (k.charAt(k.length - 1) !== '|') { var c = new T.Color(tint), mx = Math.max(c.r, c.g, c.b, 0.01); m.color.set(0xffffff).lerp(c.multiplyScalar(1 / mx), 0.6); }
+  m.onBeforeCompile = d.leaf ? natSway : natFade;
+  return (natMats[k] = m);
+}
+function natDepth(mk) { return natDeps[mk] || (natDeps[mk] = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: NAT.mats[mk].map, alphaTest: 0.45 })); }
+// 모델을 여러 개 한꺼번에 놓음. 구역(나무 64칸·작은 풀 48칸)으로 나눠서 화면 밖·먼 구역은 그리지 않음 (나무가 전보다 세밀해서 꼭 필요)
+var NATM = [], natT = 0;
+function natBuild(items) {
+  var G = {}, d = new T.Object3D();
+  items.forEach(function (q) { if (!NAT.m[q.n]) return; var cs = q.sh ? 96 : 64, cx = Math.round(q.x / cs), cz = Math.round(q.z / cs), k = (q.p ? q.p.uuid : 'r0') + '|' + q.n + '|' + (q.tint == null ? '' : q.tint) + '|' + (q.sh ? 1 : 0) + '|' + cx + ',' + cz; (G[k] = G[k] || { n: q.n, p: q.p, tint: q.tint, sh: q.sh, cs: cs, cx: cx * cs, cz: cz * cs, items: [] }).items.push(q); });
+  Object.keys(G).forEach(function (k) {
+    var g = G[k], md = NAT.m[g.n];
+    md.parts.forEach(function (pt) {
+      var geo = new T.BufferGeometry(), at = pt.geo.attributes; Object.keys(at).forEach(function (a) { geo.setAttribute(a, at[a]); }); if (pt.geo.index) geo.setIndex(pt.geo.index);
+      geo.boundingSphere = new T.Sphere(new T.Vector3(g.cx, 5, g.cz), g.cs * 0.75 + 16);
+      var im = new T.InstancedMesh(geo, natMat(pt.mk, g.tint), g.items.length);
+      g.items.forEach(function (q, i) { d.position.set(q.x, q.y || 0, q.z); d.rotation.set(0, q.ry || 0, 0); d.scale.set(q.s, q.sy || q.s, q.s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+      im.castShadow = !!g.sh; im.receiveShadow = true; if (g.sh && NAT.mats[pt.mk].leaf) im.customDepthMaterial = natDepth(pt.mk); im.instanceMatrix.needsUpdate = true;
+      var holder = new T.Group(); holder.add(im); NATM.push({ h: holder, x: g.cx, z: g.cz, far: g.sh ? 190 : 84 }); // 겉 묶음(holder)의 보임으로 거리 조절 (마을 묶음의 보임 조절과 안 겹치게)
+      if (g.p) g.p.add(holder); else { scene.add(holder); r0Objs.push(im); im.visible = REG === 0; }
+    });
+  });
+  natT = 0;
+}
+function natStep(dt) { natT -= dt; if (natT > 0) return; natT = 0.3; for (var i = 0; i < NATM.length; i++) { var o = NATM[i]; o.h.visible = Math.hypot(o.x - P.x, o.z - P.z) < o.far; } }
 function envApply() { // 기다리던 나무·바위·집을 모델로 바꿈 (지역을 새로 만들 때마다 다시 부름)
-  if (!ENV) return; var groups = {}, d = new T.Object3D();
+  if (!ENV || NAT_ST === 0) return; var groups = {}, d = new T.Object3D(), natL = [];
   envQ.forEach(function (q) {
     if (q.done) return; q.done = 1; var h = Math.abs(Math.sin(q.x * 12.9898 + q.z * 78.233) * 43758.5453) % 1;
     if (q.t === 'house') {
@@ -2534,8 +2587,16 @@ function envApply() { // 기다리던 나무·바위·집을 모델로 바꿈 (�
       m.position.set(q.x, 0, q.z); m.rotation.y = q.rot; scene.add(m); r0Objs.push(m); m.visible = REG === 0; q.o.visible = false; q.o.userData.gone = 1; if (q.sol) q.sol.r = 4.3; return;
     }
     var name = q.t === 'tree' ? (q.v != null ? (q.v ? 'tree2' : 'tree1') : (h < 0.5 ? 'tree1' : 'tree2')) : 'rock' + (1 + Math.floor(h * 5)), key = (q.p ? q.p.uuid : 'r0') + name + (q.tint || '');
-    (groups[key] = groups[key] || { name: name, p: q.p, tint: q.t === 'tree' ? q.tint : null, items: [] }).items.push(q); q.o.visible = false; q.o.userData.gone = 1; q.h = h;
+    q.o.visible = false; q.o.userData.gone = 1; q.h = h;
+    if (NAT) { // 새 자연 모델: 예전 나무·바위와 같은 크기가 되게 맞춤
+      var eb = ENV.geo[name].boundingBox, h2 = (h * 7.31) % 1, nn, md;
+      if (q.t === 'tree') { nn = name === 'tree2' ? 'tC4' : (h2 < 0.5 ? 'tP1' : 'tP5'); md = NAT.m[nn]; var ts = (eb.max.y - eb.min.y) * q.s * 5.6 * 1.18 / md.h; natL.push({ n: nn, p: q.p, tint: q.tint, sh: 1, x: q.x, y: -md.y0 * ts - 0.08, z: q.z, ry: h * 6.283, s: ts, sy: ts * (0.92 + h * 0.2) }); }
+      else { nn = h < 0.5 ? 'rk1' : 'rk3'; md = NAT.m[nn]; var rs = Math.max(eb.max.x - eb.min.x, eb.max.z - eb.min.z) * q.s * (name === 'rock5' ? 4 : 6.5) * 1.05 / md.w; natL.push({ n: nn, p: q.p, sh: 1, x: q.x, y: -md.y0 * rs - 0.12 * rs, z: q.z, ry: h * 6.283, s: rs }); }
+      return;
+    }
+    (groups[key] = groups[key] || { name: name, p: q.p, tint: q.t === 'tree' ? q.tint : null, items: [] }).items.push(q);
   });
+  if (natL.length) natBuild(natL);
   Object.keys(groups).forEach(function (k) {
     var G = groups[k], im = new T.InstancedMesh(ENV.geo[G.name], G.name.indexOf('tree') === 0 ? treeMat(G.tint) : envMat(G.tint), G.items.length);
     G.items.forEach(function (q, i) { var s = q.t === 'tree' ? q.s * 5.6 : q.s * (G.name === 'rock5' ? 4 : 6.5); d.position.set(q.x, q.t === 'tree' ? 0.5 * q.s : 0, q.z); d.rotation.set(0, q.h * 6.283, 0); d.scale.set(s, s * (0.9 + q.h * 0.25), s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
@@ -2922,6 +2983,7 @@ function siteCtx(s, batch, parent, sol, id, extra) {
   var cs = Math.cos(s.rot), sn = Math.sin(s.rot), rg = rngOf(s.seed), tint = REG_TINT[id];
   function wx(dx, dz) { return s.x + dx * cs + dz * sn; } function wz(dx, dz) { return s.z - dx * sn + dz * cs; }
   return { rg: rg, tint: tint, id: id, s: s, parent: parent,
+    nat: function (n, dx, dz, h, ry) { var md = NAT.m[n], sc = h / md.h; (batch.nat = batch.nat || []).push({ n: n, p: parent, tint: id === 0 || id === 1 ? null : REGIONS[id].leaf, sh: 1, x: wx(dx, dz), y: -md.y0 * sc - 0.08, z: wz(dx, dz), ry: ry || 0, s: sc }); },
     put: function (key, name, dx, dz, spec, ry, t, y) { var p = packOf(key); if (!p || !p.geo[name]) return; batch.add(key, name, wx(dx, dz), y || 0, wz(dx, dz), s.rot + (ry || 0), fitS(key, name, spec), t === undefined ? tint : t); },
     sol: function (dx, dz, r) { var o = { x: wx(dx, dz), z: wz(dx, dz), r: r }; sol.push(o); extra.push(o); },
     pm: function (geo, mt, dx, dz, y, ry, rz, sx, sy, sz) { var d = new T.Object3D(); d.position.set(wx(dx, dz), y || 0, wz(dx, dz)); d.rotation.set(0, s.rot + (ry || 0), rz || 0); d.scale.set(sx || 1, sy || sx || 1, sz || sx || 1); d.updateMatrix(); batch.proc(geo, mt, d.matrix); },
@@ -2943,7 +3005,7 @@ var SITE_FN = {
   tribal: function (c) { for (var i = 0; i < 5; i++) { var a = i * 1.257 + 0.6; c.put('a', 'tent', Math.cos(a) * 7.4, Math.sin(a) * 7.4, { w: 5.4 }, a + 1.57, i % 2 ? 0xe0a060 : 0xc86a4a); c.sol(Math.cos(a) * 7.4, Math.sin(a) * 7.4, 2.2); } c.put('b', 'stage', 0, 0, { w: 5.4 }, 0); c.sol(0, 0, 2.4); [-1, 1].forEach(function (k) { var tm = new T.Mesh(new T.CylinderGeometry(0.38, 0.46, 5.2, 8), mat(0x7a4a2a)); tm.castShadow = true; c.mesh(tm, k * 3.6, 3.4, 2.6); [0xd0402a, 0xf3cf6b, 0x3a8ad0].forEach(function (cl, q) { c.pm(PG.cyl, procMat('band' + cl, function () { return mat(cl); }), k * 3.6, 3.4, 1.4 + q * 1.3, 0, 0, 0.5, 0.42, 0.5); }); c.sol(k * 3.6, 3.4, 0.6); }); c.put('b', 'flagY', -1.6, -3.4, { h: 4.6 }, 0, null); c.put('b', 'flagG', 1.6, -3.4, { h: 4.6 }, 0, null); c.put('a', 'rack', 3.4, -2, { w: 2.2 }, 0.5, null); c.fire(0, 4.4); },
   mill: function (c) { var wm = c.id === 0 || c.rg() < 0.5; c.put('b', wm ? 'watermill' : 'lumbermill', 0, 0, { w: 10 }, 0); c.sol(0, 0, 4.8); c.put('a', 'lumber', 5.6, 3.4, { w: 2.6 }, 0.4, null); c.put('a', 'lumber', 6.4, 1, { w: 2.6 }, 1.2, null); c.put('b', 'stump2', -5.4, 4, { w: 1.6 }, 0); c.put('a', 'stump', -6.6, 2.2, { w: 1.6 }, 0); c.put('b', 'pallet', 3, 6, { w: 2 }, 0.3, null); c.put('b', 'bucket', -2.4, 5.8, { w: 0.9 }, 0, null); c.put('b', 'crateo', 0.6, 6.4, { w: 1.5 }, 0.7, null); },
   archery: function (c) { c.put('b', 'archery', 0, 0, { w: 11 }, 0); c.sol(0, 0, 5.4); for (var i = -1; i <= 1; i++) c.put('a', 'target', i * 3, 8.6, { w: 2 }, 3.14, null); c.put('b', 'arrows', -5.4, 5.6, { w: 0.9 }, 0, null); c.put('a', 'rack', 5.6, 5.4, { w: 2.2 }, -0.4, null); c.put('b', 'fenceS', -7.2, 7.6, { w: 4.5 }, 1.57); c.put('b', 'fenceS', 7.2, 7.6, { w: 4.5 }, 1.57); },
-  grove: function (c) { for (var i = 0; i < 3; i++) { var a = i * 2.1 + c.rg(), d = 2.6 + c.rg() * 2.2; c.put('b', i % 2 ? 'treesM' : 'treesL', Math.cos(a) * d, Math.sin(a) * d, { w: 7.5 + c.rg() * 2.5 }, c.rg() * 6); c.sol(Math.cos(a) * d, Math.sin(a) * d, 2.3); } c.put('b', 'stump2', 0.6, -0.4, { w: 1.5 }, 0); c.put('a', 'rock2', -4.6, -3.6, { w: 2.2 }, 1, null); },
+  grove: function (c) { for (var i = 0; i < 3; i++) { var a = i * 2.1 + c.rg(), d = 2.6 + c.rg() * 2.2; if (NAT) { var gn = ['tC4', 'tP1', 'tC4', 'tP5']; c.nat(gn[(i + c.s.seed) % 4], Math.cos(a) * d, Math.sin(a) * d, 8 + c.rg() * 3, c.rg() * 6); c.nat(gn[(i + c.s.seed + 2) % 4], Math.cos(a + 0.9) * (d + 2.4), Math.sin(a + 0.9) * (d + 2.4), 5.5 + c.rg() * 2.5, c.rg() * 6); c.nat('bushF', Math.cos(a - 0.8) * (d + 1.9), Math.sin(a - 0.8) * (d + 1.9), 1.5 + c.rg() * 0.6, c.rg() * 6); c.rg(); } else c.put('b', i % 2 ? 'treesM' : 'treesL', Math.cos(a) * d, Math.sin(a) * d, { w: 7.5 + c.rg() * 2.5 }, c.rg() * 6); c.sol(Math.cos(a) * d, Math.sin(a) * d, 2.3); } c.put('b', 'stump2', 0.6, -0.4, { w: 1.5 }, 0); c.put('a', 'rock2', -4.6, -3.6, { w: 2.2 }, 1, null); },
   farm: function (c) { for (var i = 0; i < 6; i++) c.put('b', 'grain', (i % 3 - 1) * 3.6, (Math.floor(i / 3) - 0.5) * 3.8, { w: 3.4 }, 0, null); [-1, 1].forEach(function (k) { c.put('a', 'fence', k * 6.4, 0, { w: 6 }, 1.57, null); c.put('a', 'fence', 0, k * 4.6, { w: 6 }, 0, null); }); c.put('a', 'barrow', 4.6, 5.8, { w: 2.2 }, 0.6, null); c.put('a', 'sack', -4.4, 5.6, { w: 1.3 }, 0, null); }
 };
 function landmarksBuild(id) {
@@ -2951,23 +3013,29 @@ function landmarksBuild(id) {
   if (id === 0) { parent = new T.Group(); scene.add(parent); r0Objs.push(parent); parent.visible = REG === 0; sol = solids0; } else { parent = regGroups[id]; sol = regSolids[id]; }
   sites.forEach(function (s) { var f = SITE_FN[s.t]; if (f) f(siteCtx(s, batch, parent, sol, id, extra)); });
   // 언덕 꼭대기의 나무·바위
-  (OBST[id] || []).forEach(function (m) { if (!m.mesa) return; var rg = rngOf(m.seed + 5), n = 1 + Math.floor(rg() * 3); for (var i = 0; i < n; i++) { var a = rg() * 6.283, d = rg() * m.r * 0.32, nm = rg() < 0.7 ? (rg() < 0.5 ? 'tree1' : 'tree2') : 'rock' + (1 + Math.floor(rg() * 5)); batch.add('a', nm, m.x + Math.cos(a) * d, m.h + 0.05, m.z + Math.sin(a) * d, rg() * 6, fitS('a', nm, nm.indexOf('tree') === 0 ? { h: 4 + rg() * 2.5 } : { w: 1.6 + rg() * 1.4 }), id === 0 || id === 1 || nm.indexOf('rock') === 0 ? null : R.leaf); } });
+  (OBST[id] || []).forEach(function (m) { if (!m.mesa) return; var rg = rngOf(m.seed + 5), n = 1 + Math.floor(rg() * 3); for (var i = 0; i < n; i++) { var a = rg() * 6.283, d = rg() * m.r * 0.32, nm = rg() < 0.7 ? (rg() < 0.5 ? 'tree1' : 'tree2') : 'rock' + (1 + Math.floor(rg() * 5)); var mtx = m.x + Math.cos(a) * d, mtz = m.z + Math.sin(a) * d; if (NAT && nm.indexOf('tree') === 0) { var tn = nm === 'tree1' ? 'tP5' : 'tC4', tmd = NAT.m[tn], tsc = (5 + rg() * 3) / tmd.h; (batch.nat = batch.nat || []).push({ n: tn, p: parent, tint: id === 0 || id === 1 ? null : R.leaf, sh: 1, x: mtx, y: m.h + 0.05 - tmd.y0 * tsc - 0.08, z: mtz, ry: rg() * 6, s: tsc }); continue; } batch.add('a', nm, mtx, m.h + 0.05, mtz, rg() * 6, fitS('a', nm, nm.indexOf('tree') === 0 ? { h: 4 + rg() * 2.5 } : { w: 1.6 + rg() * 1.4 }), id === 0 || id === 1 || nm.indexOf('rock') === 0 ? null : R.leaf); } });
   // 연못의 연잎·물풀
   pondList(id).forEach(function (o, pi) { if (id === 5 || id === 9) return; var rg = rngOf(o.x * 7 + pi), i, a, d; for (i = 0; i < 4; i++) { a = rg() * 6.283; d = rg() * o.r * 0.6; batch.add('b', i % 2 ? 'lily' : 'lily2', o.x + Math.cos(a) * d, 0.09, o.z + Math.sin(a) * d, rg() * 6, fitS('b', i % 2 ? 'lily' : 'lily2', { w: 1.1 + rg() * 0.7 }), null); } for (i = 0; i < 6; i++) { a = rg() * 6.283; d = o.r * (0.9 + rg() * 0.12); batch.add('b', i % 2 ? 'reed' : 'reed2', o.x + Math.cos(a) * d, 0, o.z + Math.sin(a) * d, rg() * 6, fitS('b', i % 2 ? 'reed' : 'reed2', { h: 0.9 + rg() * 0.7 }), null); } });
   // 들판 꾸밈 (v1.6): 덤불·그루터기·작은 바위·버섯을 곳곳에 (부딪히지 않음)
   var drg = rngOf(8800 + id), rad = id === 0 ? WORLD_R - 6 : 94, r0 = id === 0 ? VILLAGE_R + 4 : 12, leafT = id === 0 || id === 1 ? null : R.leaf, capM = procMat('cap' + id, function () { return mat(id === 0 || id === 1 || id === 4 ? 0xd0402a : R.leaf); }), stemM = procMat('stem', function () { return mat(0xe8dcc0); }), dd = new T.Object3D();
-  for (var di = 0; di < 150; di++) {
+  var natD = [], useN = !!NAT, lushD = id === 0 || id === 1 || id === 2 || id === 4, dN = 150 + (useN && lushD ? 130 : 0);
+  function nput(n, x, z, w, sh) { var md = NAT.m[n], s = w / md.w; natD.push({ n: n, p: parent, tint: leafT, sh: sh, x: x, y: -md.y0 * s - 0.03, z: z, ry: drg() * 6.283, s: s }); }
+  for (var di = 0; di < dN; di++) {
     var da = drg() * 6.283, dr = r0 + Math.sqrt(drg()) * (rad - r0), dx = Math.cos(da) * dr, dz = Math.sin(da) * dr, dk = drg();
     if (inObst(id, dx, dz, 1.5) || inPond(id, dx, dz) || (id === 0 && (Math.abs(dx) < 4 || Math.abs(dz) < 4)) || (id !== 0 && Math.hypot(dx, dz + 86) < 15)) continue;
-    if (dk < 0.34) batch.add('b', drg() < 0.5 ? 'treesM' : 'treesL', dx, -0.15, dz, drg() * 6, fitS('b', 'treesM', { w: 1.1 + drg() * 0.9 }), leafT); // 작게 줄인 나무 무리 = 덤불
+    if (useN && di >= 150) { nput(dk < 0.5 ? 'fern' : 'plant', dx, dz, 1.1 + drg() * 0.9, 0); continue; } // 풀 지역에는 고사리·풀·꽃을 더
+    if (useN && dk < 0.34) nput('bushF', dx, dz, 1.7 + drg() * 1.3, 0);
+    else if (useN && dk >= 0.5 && dk < 0.78) nput('rk2', dx, dz, 0.8 + drg() * 1.2, 0);
+    else if (dk < 0.34) batch.add('b', drg() < 0.5 ? 'treesM' : 'treesL', dx, -0.15, dz, drg() * 6, fitS('b', 'treesM', { w: 1.1 + drg() * 0.9 }), leafT); // 작게 줄인 나무 무리 = 덤불
     else if (dk < 0.5) batch.add(drg() < 0.5 ? 'a' : 'b', drg() < 0.5 ? 'stump' : 'stump2', dx, 0, dz, drg() * 6, fitS('a', 'stump', { w: 1 + drg() * 0.6 }), leafT);
     else if (dk < 0.78) { var rn = 'rock' + (1 + Math.floor(drg() * 5)); batch.add('a', rn, dx, 0, dz, drg() * 6, fitS('a', rn, { w: 0.7 + drg() * 1.1 }), null); }
     else for (var mi = 0; mi < 3; mi++) { var mx = dx + (drg() - 0.5) * 1.1, mz = dz + (drg() - 0.5) * 1.1, mh = 0.3 + drg() * 0.35; dd.position.set(mx, mh / 2, mz); dd.rotation.set(0, 0, 0); dd.scale.set(0.07, mh, 0.07); dd.updateMatrix(); batch.proc(PG.cyl, stemM, dd.matrix); dd.position.set(mx, mh, mz); dd.scale.set(0.3 + drg() * 0.2, 0.2, 0.3 + drg() * 0.2); dd.updateMatrix(); batch.proc(PG.cap, capM, dd.matrix); }
   }
+  if (batch.nat) natD = natD.concat(batch.nat); if (natD.length) natBuild(natD);
   batch.build(parent); aoBlobs(parent, extra);
 }
 function landmarksTry() {
-  if (!ENV || !PACK.b || !PACK.d || !T.BufferGeometryUtils) return;
+  if (!ENV || NAT_ST === 0 || !PACK.b || !PACK.d || !T.BufferGeometryUtils) return;
   var ids = [0].concat(Object.keys(regGroups).map(Number));
   ids.forEach(function (id) { if (LM_DONE[id]) return; LM_DONE[id] = 1; try { obstPlan(id); landmarksBuild(id); } catch (e) { if (window.console) console.warn('landmark', id, e); } });
 }
@@ -3208,7 +3276,7 @@ function skyApply(id) {
   mtn[0].material.color.copy(f).lerp(g, 0.5).multiplyScalar(0.72); mtn[1].material.color.copy(f).lerp(g, 0.22).multiplyScalar(0.9);
 }
 function skyStep(dt) {
-  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; carpetStep(); if (!on) { drift.visible = false; return; } driftStep(dt);
+  var on = opt.gfx !== 'low'; skyDome.visible = on; mtn[0].visible = mtn[1].visible = on; carpetStep(); if (NATM.length) natStep(dt); if (!on) { drift.visible = false; return; } driftStep(dt);
   skyDome.position.copy(camera.position); SKYU.uT.value = tNow; SKYU.uNight.value = (typeof CP !== 'undefined' && CP.on) ? Math.min(1, CP.dark || 0) : 0;
 }
 skyApply(0);
@@ -3220,8 +3288,9 @@ $('ver').textContent = VER;
 $('titleSub').textContent = C ? '이어서 하기: Lv.' + C.lv + ' ' + RACES[C.race].name + ' ' + JOBS[C.job].name : '종족 4개 · 직업 4개 중에서 골라 모험을 시작';
 if (C) $('bStart').textContent = '이어서 하기';
 keeperDress();
-['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); envLoad(); setTimeout(function () { packLoad('b', 'models/envb.glb'); packLoad('d', 'models/env2.glb'); }, 1800); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠, 지역 건물은 조금 뒤에
+['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); natLoad(); envLoad(); setTimeout(function () { packLoad('b', 'models/envb.glb'); packLoad('d', 'models/env2.glb'); }, 1800); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠, 지역 건물은 조금 뒤에
 terrSet(0); spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
 window.__lof = { TERR: TERR, terrH: terrH, terrSet: terrSet, skCd: skCd, chests: chests, OBST: OBST, SITES: SITES, obstPlan: obstPlan, inObst: inObst, PACK: PACK, LM_DONE: LM_DONE, fx2: fx2, setFace: setFace, heroDo: heroDo, get solids() { return solids; }, WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+Object.defineProperty(window.__lof, 'NAT', { get: function () { return NAT; } }); Object.defineProperty(window.__lof, 'NAT_ST', { get: function () { return NAT_ST; } });
 })();

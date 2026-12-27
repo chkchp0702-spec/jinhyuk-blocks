@@ -50,7 +50,7 @@ r = await p.evaluate(async () => { const L = __lof, W = L.WB, wait = ms => new P
   for (const mine of [true, false]) { L.wbAppear(200 + (mine ? 1 : 2), 100); await wait(300); const m = W.m, eg0 = L.C.st.eg | 0; if (mine) L.hurtMob(m, 5); L.hurtMob(m, 1e15, false, true); await wait(2200); out.push((L.C.st.eg | 0) - eg0); } return out.join(','); });
 ok('친구가 마무리: 때린 사람만 보상', r === '1,0', r);
 // 시간이 다 되면 사라지고, 다른 지역에 가면 없어짐
-r = await p.evaluate(async () => { const L = __lof, W = L.WB, wait = ms => new Promise(q => setTimeout(q, ms)); L.wbAppear(300, 0.3); await wait(2500); const gone = W.m.dead > 0 && !W.beam.visible; L.wbAppear(301, 100); await wait(200); L.loadRegion(1); await wait(1500); const left = !W.go; L.loadRegion(0); await wait(1200); return { gone, left, hidden: !L.WB.m.mesh.visible }; });
+r = await p.evaluate(async () => { const L = __lof, W = L.WB, wait = ms => new Promise(q => setTimeout(q, ms)); L.wbAppear(300, 0.3); for (let i = 0; i < 40 && !(W.m.dead > 0); i++) await wait(500); /* 느린 환경에서는 게임 시간이 천천히 가서 기다리며 확인 */ const gone = W.m.dead > 0 && !W.beam.visible; L.wbAppear(301, 100); await wait(200); L.loadRegion(1); await wait(1500); const left = !W.go; L.loadRegion(0); await wait(1200); return { gone, left, hidden: !L.WB.m.mesh.visible }; });
 ok('월드 보스: 시간 끝·지역 이동', r.gone && r.left && r.hidden, JSON.stringify(r));
 await p.evaluate(() => { __lof.loadRegion(2); }); await p.waitForTimeout(3500); await p.evaluate(() => { const L = __lof, o = L.pondList(2)[0]; L.P.x = o.x + o.r + 6; L.P.z = o.z; L.cam.yaw = Math.PI / 2; L.cam.pitch = 0.4; L.cam.dist = 15; L.P.inv = 99; }); await p.waitForTimeout(1500); await p.screenshot({ path: shot + 'pond2.png' });
 console.log('errors', errs, 'fail', fail); await b.close();
