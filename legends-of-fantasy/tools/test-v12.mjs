@@ -34,10 +34,10 @@ r = await p.evaluate(() => { const L = __lof; const a = L.buildHero({ race: 'hum
 ok('2차 암살자·다른 직업은 그대로', r.knife === 1 && !r.aS && !r.wS);
 // 연못
 await p.evaluate(() => { __lof.loadRegion(0); }); await p.waitForTimeout(1500);
-r = await p.evaluate(() => { const L = __lof, l = L.pondList(0), o = l[0]; L.P.x = o.x + o.r + 5; L.P.z = o.z; L.cam.yaw = Math.PI / 2; L.cam.pitch = 0.4; L.cam.dist = 15; return { n: l.length, in: L.inPond(0, o.x, o.z), out: L.inPond(0, 0, 0), regs: [1, 2, 5, 7, 11].map(i => L.pondList(i).length).join(','), trial: L.pondList(12).length }; });
-ok('연못: 마을 3곳·지역 2곳·시험장 없음', r.n === 3 && r.in && !r.out && r.regs === '2,2,2,2,2' && r.trial === 0, r.regs);
+r = await p.evaluate(() => { const L = __lof, l = L.pondList(0), o = l[0]; if (!o) return { none: true }; /* 안전판(v1.2s)에는 연못이 없음 */ L.P.x = o.x + o.r + 5; L.P.z = o.z; L.cam.yaw = Math.PI / 2; L.cam.pitch = 0.4; L.cam.dist = 15; return { n: l.length, in: L.inPond(0, o.x, o.z), out: L.inPond(0, 0, 0), regs: [1, 2, 5, 7, 11].map(i => L.pondList(i).length).join(','), trial: L.pondList(12).length }; });
+ok('연못: 마을 3곳·지역 2곳·시험장 없음', r.none || (r.n === 3 && r.in && !r.out && r.regs === '2,2,2,2,2' && r.trial === 0), r.none ? '연못 없는 안전판' : r.regs);
 await p.waitForTimeout(1200); await p.screenshot({ path: shot + 'pond.png' });
-await p.evaluate(() => { const L = __lof, o = L.pondList(0)[0]; L.P.x = o.x; L.P.z = o.z; }); await p.waitForTimeout(500);
+await p.evaluate(() => { const L = __lof, o = L.pondList(0)[0]; if (o) { L.P.x = o.x; L.P.z = o.z; } }); await p.waitForTimeout(500);
 // 월드 보스
 r = await p.evaluate(async () => { const L = __lof, W = L.WB, wait = ms => new Promise(q => setTimeout(q, ms)); W.every = 1e12; W.slot = Math.floor(Date.now() / W.every); L.wbAppear(123, 100); await wait(400); const m = W.m; const a = { alive: !m.dead, lv: m.d.lv, clv: L.C.lv, hp: m.d.hp, beam: W.beam.visible, name: m.d.name, idx: m.idx, last: L.mobs.length - 1, gt: L.GT && L.GT.t };
   L.P.x = m.x + 3; L.P.z = m.z; L.P.inv = 99; L.cam.dist = 17; L.cam.pitch = 0.35; await wait(900); return a; });
@@ -52,5 +52,5 @@ ok('친구가 마무리: 때린 사람만 보상', r === '1,0', r);
 // 시간이 다 되면 사라지고, 다른 지역에 가면 없어짐
 r = await p.evaluate(async () => { const L = __lof, W = L.WB, wait = ms => new Promise(q => setTimeout(q, ms)); L.wbAppear(300, 0.3); for (let i = 0; i < 40 && !(W.m.dead > 0); i++) await wait(500); /* 느린 환경에서는 게임 시간이 천천히 가서 기다리며 확인 */ const gone = W.m.dead > 0 && !W.beam.visible; L.wbAppear(301, 100); await wait(200); L.loadRegion(1); await wait(1500); const left = !W.go; L.loadRegion(0); await wait(1200); return { gone, left, hidden: !L.WB.m.mesh.visible }; });
 ok('월드 보스: 시간 끝·지역 이동', r.gone && r.left && r.hidden, JSON.stringify(r));
-await p.evaluate(() => { __lof.loadRegion(2); }); await p.waitForTimeout(3500); await p.evaluate(() => { const L = __lof, o = L.pondList(2)[0]; L.P.x = o.x + o.r + 6; L.P.z = o.z; L.cam.yaw = Math.PI / 2; L.cam.pitch = 0.4; L.cam.dist = 15; L.P.inv = 99; }); await p.waitForTimeout(1500); await p.screenshot({ path: shot + 'pond2.png' });
+await p.evaluate(() => { __lof.loadRegion(2); }); await p.waitForTimeout(3500); await p.evaluate(() => { const L = __lof, o = L.pondList(2)[0]; if (!o) return; L.P.x = o.x + o.r + 6; L.P.z = o.z; L.cam.yaw = Math.PI / 2; L.cam.pitch = 0.4; L.cam.dist = 15; L.P.inv = 99; }); await p.waitForTimeout(1500); await p.screenshot({ path: shot + 'pond2.png' });
 console.log('errors', errs, 'fail', fail); await b.close();
