@@ -4,6 +4,7 @@
    몇 무리로 모여 자라고, 바람에 위쪽일수록 크게 살랑살랑 흔들림(정점 셰이더, 매 장 CPU 일 0).
    세계마다 색: 에덴 싱그러운 초록 · 인도 노란 초록 · 올림푸스 올리브 — 아스가르드(얼음 물)는 마른 갈대에 눈 얹은 끝.
    그리기: 모든 물가 덤불을 InstancedMesh 1개(그리기 호출 +1, 덤불 하나 약 60삼각형). 충돌 없음 — 낚시·물 규칙 그대로. */
+/* v314: 내가 덤불 사이를 지나가면 갈대가 옆으로 눕는 모습 — 풀(GRASSP)과 같은 내 위치 uniform 2개를 같이 씀, CPU 일·그리기 그대로 */
 const REEDS=(()=>{ let im=null, sig="", t=99;
   function clumpGeo(){ const pos=[], col=[]; const tri=(a,b,c,ca,cb,cc)=>{ pos.push(...a,...b,...c); col.push(...ca,...cb,...cc); };
     let sd=7; const R=()=>{ sd=(sd*9301+49297)%233280; return sd/233280; };
@@ -24,11 +25,17 @@ const REEDS=(()=>{ let im=null, sig="", t=99;
   const TINT=[0x3f9a2a,0xb8a77a,0x5c9a2a,0x6a8a34];   // 에덴·아스가르드(마른 갈대)·인도·올림푸스
   function realmAt(x,z){ let best=-1, bd=1e9; try{ for(const rg of REGIONS){ if(rg.realm==null||rg.realm<0) continue; const d=Math.hypot(rg.x-x,rg.z-z); if(d<bd){ bd=d; best=rg.realm; } } }catch(e){} return best; }
   function mat(){ const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide}); m.userData.cs=1;
-    m.onBeforeCompile=sh=>{ sh.uniforms.time=TIME;
-      sh.vertexShader="uniform float time;\nvarying float vH; varying float vSnow; varying vec3 vTint;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+    m.onBeforeCompile=sh=>{ sh.uniforms.time=TIME; if(typeof GRASSP!=="undefined"){ sh.uniforms.uPA=GRASSP.a; sh.uniforms.uPB=GRASSP.b; } else { sh.uniforms.uPA={value:new THREE.Vector4(0,-999,0,0)}; sh.uniforms.uPB={value:new THREE.Vector4(0,-999,0,0)}; }
+      sh.vertexShader="uniform float time; uniform vec4 uPA; uniform vec4 uPB;\nvarying float vH; varying float vSnow; varying vec3 vTint;\n"+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         vec3 ip=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]); float ph=fract(sin(dot(ip.xz,vec2(12.9898,78.233)))*43758.5453)*6.2832;
         float hy=max(transformed.y,0.); float bend=hy*hy*.055;
         transformed.x+=bend*(sin(time*1.6+ph+ip.x*.15)*.9+sin(time*3.7+ph*2.)*.25); transformed.z+=bend*(cos(time*1.2+ph*1.3+ip.z*.15)*.6);
+        /* v314: 내가 덤불 사이로 지나가면 내 반대쪽으로 갈대가 눕고(위쪽일수록 많이 휨), 지나간 자리는 천천히 일어남 */
+        { vec2 dA=ip.xz-uPA.xz; float lA=length(dA); float kA=uPA.w*smoothstep(2.6,.6,lA)*step(abs(ip.y-uPA.y),3.);
+          vec2 dB=ip.xz-uPB.xz; float lB=length(dB); float kB=uPB.w*smoothstep(2.,.5,lB)*.75*step(abs(ip.y-uPB.y),3.);
+          float kk=max(kA,kB); if(kk>.001){ vec2 dw=kA>=kB? dA/max(lA,.05) : dB/max(lB,.05); if(max(lA,lB)<.05) dw=vec2(1.,0.);
+            mat3 m3=mat3(instanceMatrix); float sc2=max(.01,dot(m3[0],m3[0])); vec3 w3=vec3(dw.x,0.,dw.y); vec3 lv=vec3(dot(m3[0],w3),dot(m3[1],w3),dot(m3[2],w3))/sc2;
+            float ang=kk*1.15*clamp(hy/1.3,0.,1.); transformed.xz+=lv.xz*hy*sin(ang)*sqrt(sc2); transformed.y-=hy*(1.-cos(ang)); } }
         vH=hy; vTint=vec3(1.);
 #ifdef USE_INSTANCING_COLOR
  vTint=instanceColor; vSnow=instanceColor.r>instanceColor.g?1.:0.;
@@ -42,7 +49,7 @@ const REEDS=(()=>{ let im=null, sig="", t=99;
           if(k>1.9){ diffuseColor.rgb=mix(vec3(.36,.2,.09),vec3(.24,.13,.06),clamp(k-2.,0.,1.)*2.); }
           else { vec3 leaf=vTint*mix(.55,1.18,k); diffuseColor.rgb=leaf; if(vSnow>.5&&vH>1.15) diffuseColor.rgb=mix(leaf,vec3(.95,.97,1.),smoothstep(1.15,1.4,vH)); } }`)
 
-    }; m.customProgramCacheKey=()=>"reeds1"; return m; }
+    }; m.customProgramCacheKey=()=>"reeds2"; return m; }
   function build(L){ if(im){ scene.remove(im); im.geometry.dispose(); im=null; }
     const M=[]; const o=new THREE.Object3D();
     L.forEach(p=>{ const rlm=realmAt(p[0],p[2]); if(rlm<0) return; let sd=Math.abs(Math.sin(p[0]*7.13+p[2]*3.71))*1e4; const R=()=>{ sd=(sd*9301+49297)%233280; return sd/233280; };
