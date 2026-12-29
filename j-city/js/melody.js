@@ -102,6 +102,11 @@ window.G = window.G || {};
     for (let j = 0; j < 6; j++) { b.push(sph(0.045, 0, 0, 0, 1, 1.5, 1, 0xbfe8ff, { aDp: j + 1, aGl: 1.2 }, 4, 3)); } // 처마 물방울
     b.push(cyl(0.7, 0.7, 0.02, -1.2, 0.03, 0.9, 0x6ab8e8, { aGl: 0.5 }, 14)); // 물웅덩이
     for (let j = 0; j < 2; j++) b.push({ g: new THREE.TorusGeometry(0.3, 0.018, 3, 14), m: mtx(-1.2, 0.05, 0.9, Math.PI / 2, 0, 0), c: 0xdff4ff, a: { aRp: j + 1, aGl: 0.8 } });
+    for (let k = 1; k <= 3; k++) { const A = { aLb: k }; // 12/29 지붕 물방울 미끄럼 무당벌레 (+x 로 미끄러져요)
+      b.push(sph(0.09, 0, 0.0, 0, 1.6, 0.55, 1.25, 0xbfe8ff, { aLb: k, aLw: 2, aGl: 1.3 }, 8, 5), sph(0.03, 0.05, 0.04, 0.05, 1, 1, 1, WH, { aLb: k, aLw: 2, aGl: 2 }, 4, 3)); // 물방울 썰매 · 반짝
+      b.push(sph(0.07, 0, 0.07, 0, 1.15, 0.55, 1, BK, A, 7, 4), sph(0.042, 0.085, 0.07, 0, 1, 0.9, 1, BK, A, 6, 4)); // 몸 · 머리
+      for (const t of [-1, 1]) { b.push(sph(0.012, 0.115, 0.085, t * 0.022, 1, 1, 1, WH, A, 4, 3), beam([0.1, 0.1, t * 0.015], [0.14, 0.15, t * 0.04], 0.008, BK, A));
+        b.push(sph(0.066, 0, 0.09, t * 0.032, 1.15, 0.5, 0.55, 0xff3a2a, { aLb: k, aLw: t }, 7, 4), sph(0.016, 0.01, 0.12, t * 0.04, 1, 0.5, 1, BK, { aLb: k, aLw: t }, 4, 3), sph(0.012, -0.04, 0.11, t * 0.035, 1, 0.5, 1, BK, { aLb: k, aLw: t }, 4, 3)); } } // 눈 · 더듬이 · 빨간 날개 · 점
     // 고양이(1)·강아지(2) — 의자에 앉아 +z 를 봐요
     const pet = (k, A) => { const q = [], c0 = k ? 0xffffff : 0xffa64a, c1 = k ? 0x9a6a3a : 0xffd8a8;
       q.push(sph(0.2, 0, 0.2, 0, 1, 1.1, 0.9, c0, A, 9, 6), sph(0.13, 0, 0.16, 0.12, 1, 1.1, 0.7, c1, A, 7, 5)); // 몸·배
@@ -126,9 +131,17 @@ window.G = window.G || {};
       b.push(sph(0.15, 0.7, 1.0, 0.0, 1, 1, 1, 0x5ad04a, A, 7, 5), sph(0.045, 0.82, 1.1, -0.06, 1, 1, 1, WH, A, 4, 3), sph(0.045, 0.82, 1.1, 0.06, 1, 1, 1, WH, A, 4, 3)); // 개구리 기사님
       b.push(sph(0.09, -0.6, 0.98, -0.47, 1, 1, 0.6, 0xffa64a, { aBs: 1, aIn: 1 }, 6, 4), sph(0.09, 0.0, 0.98, -0.47, 1, 1, 0.6, WH, { aBs: 1, aIn: 2 }, 6, 4)); // 창문의 고양이·강아지 얼굴
       for (let j = 0; j < 4; j++) b.push(sph(0.12, -1.05, 0.3, 0, 1, 1, 1, 0xe8eef4, { aBs: 1, aPf: j + 1 }, 5, 4)); } // 뒤 뽀얀 김
-    const bm = animLambert('busstop', `attribute float aGl, aDp, aRp, aPt, aTl, aBs, aWh, aWx, aIn, aPf; varying float vGl; ${YAW} ${ROT}
+    const bm = animLambert('busstop', `attribute float aGl, aDp, aRp, aPt, aTl, aBs, aWh, aWx, aIn, aPf, aLb, aLw; varying float vGl; ${YAW} ${ROT}
       float busX(float u){ if (u < 0.28) return -7.5; if (u < 0.45) { float m = (u - 0.28) / 0.17; return -7.5 + 7.5 * (1.0 - (1.0 - m) * (1.0 - m)); } if (u < 0.64) return 0.0; float m = clamp((u - 0.64) / 0.18, 0.0, 1.0); return 7.5 * m * m; }`, 'vGl = aGl;', `
         float u = fract(uTime / 20.0), bxp = busX(u);
+        if (aLb > 0.5) { float cy = uTime / 4.0 + aLb / 3.0, ph = fract(cy), an = aLb * 2.094 + floor(cy) * 0.9, r, fl = 0.0; vec3 p = transformed;
+          if (ph < 0.12) r = 0.22; else if (ph < 0.72) { float m = (ph - 0.12) / 0.6; r = 0.22 + 1.26 * m * m; } else { fl = (ph - 0.72) / 0.28; r = mix(1.48, 0.22, fl); }
+          if (aLw > 1.5) p *= step(0.1, ph) * step(ph, 0.72);
+          if (aLw != 0.0 && aLw < 1.5) { float op = sin(fl * 3.1416); vec2 q = rot(vec2(p.z, p.y - 0.07), aLw * op * (1.0 + 0.3 * sin(uTime * 40.0))); p.z = q.x; p.y = q.y + 0.07; }
+          float rr = min(r / 1.55, 0.97), sl = -0.6975 * rr / 1.55 / sqrt(1.0 - rr * rr);
+          p.xy = rot(p.xy, atan(sl) * (1.0 - fl)); p *= 2.1 * smoothstep(0.0, 0.05, ph);
+          float yy = 2.55 + 0.6975 * sqrt(1.0 - rr * rr) + 0.04 + sin(fl * 3.1416) * 0.9;
+          transformed = yaw(p, -an) + vec3(cos(an) * r, yy, -0.2 + sin(an) * r); }
         if (aDp > 0.5) { float s2 = fract(uTime * 0.9 + aDp * 0.37); transformed *= 1.0 - smoothstep(0.85, 1.0, s2); float da = aDp * 1.047 - 0.547; transformed += vec3(cos(da) * 1.5, 2.38 - s2 * 2.3, -0.2 + sin(da) * 1.5); }
         if (aRp > 0.5) { float ag = fract(uTime * 0.7 + (aRp - 1.0) * 0.5); transformed.xz = (transformed.xz - vec2(-1.2, 0.9)) * (0.3 + ag * 1.6) + vec2(-1.2, 0.9); vGl *= 1.0 - ag; }
         if (aPt > 0.5) { float k = aPt - 1.0, sx = k < 0.5 ? -0.45 : 0.45, t0 = 0.47 + k * 0.07, tb = 0.84 + k * 0.04;
@@ -149,7 +162,7 @@ window.G = window.G || {};
           transformed.y += idle + (u > 0.28 && u < 0.82 ? abs(sin(uTime * 9.0)) * 0.02 : 0.0);
           transformed *= sc; transformed += vec3(bxp, 0.0, 1.75); }`,
       ['varying float vGl;', 'totalEmissiveRadiance += vColor * (0.08 + min(vGl, 2.4) * 0.3);'], THREE.DoubleSide);
-    stop = new THREE.Mesh(merge(b, ['aGl', 'aDp', 'aRp', 'aPt', 'aTl', 'aBs', 'aWh', 'aWx', 'aIn', 'aPf']), bm); stop.frustumCulled = false; stop.visible = false; scene.add(stop);
+    stop = new THREE.Mesh(merge(b, ['aGl', 'aDp', 'aRp', 'aPt', 'aTl', 'aBs', 'aWh', 'aWx', 'aIn', 'aPf', 'aLb', 'aLw']), bm); stop.frustumCulled = false; stop.visible = false; scene.add(stop);
 
     // ---------- 👨‍🍳🍲 전쟁 세상 성벽 위 꼬마 요리사 (편마다 하나, 밖(+z)을 보고 만들어요) ----------
     const SC = [[0x2f6fd6, 0x9ad0ff], [0xd64a4a, 0xffb0a0]], c = [], SK = 0xffd8b0;
