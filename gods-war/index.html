@@ -1074,7 +1074,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v324";
+const VER="v325";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -17662,7 +17662,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="b7dec72d";
+(function(){ var CUR="9444fd5d";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
@@ -18460,5 +18460,59 @@ const CRITLINES=(()=>{ if(typeof THREE==="undefined"||typeof floatDmg!=="functio
     if(gT>0){ gT-=dt; if(SP.on) SP.q.material.uniforms.uA.value=Math.min(1,gT/.12*1.6); if(gT<=0){ cv.style.filter=""; unspot(); } }
     if(bigT>0){ bigT-=dt; const k=1-bigT/.55; U.uT.value=Math.min(1,k); CRITLINES.mesh.visible=bigT>0; if(bigT<=0){ U.uBig.value=0; } }
   });
+})();
+</script>
+<script>
+/* ================= v325 그래픽: 화면 밖 보스·정예 방향 표시(가장자리 화살표) — 상업 모바일 MMO 처럼 =================
+   70m 안에 보스·정예·거대 보스가 있는데 화면 밖(또는 뒤쪽)이면 화면 가장자리에 그쪽을 가리키는 표시가 붙음:
+   색 동그라미 안 아이콘(보스 💀 빨강 · 정예 ⭐ 금빛 · 거대 보스 👹 보라) + 바깥을 가리키는 뾰족 화살 + 거리(m).
+   가까울수록 크고 진해지며 살짝 숨 쉬듯 커졌다 작아짐(3D 프레임에서 transform 만 — CSS 무한 애니메이션 없음).
+   화면에 들어오면 쓱 사라짐. HUD(왼쪽 위 초상·오른쪽 아래 버튼)를 피해 붙음. 최대 3개, 그리기 호출 0(겹 div 작게).
+   모습만 — 괴물·전투 규칙 그대로. */
+const OFFIND=(()=>{ if(typeof THREE==="undefined") return {};
+  let box=null, W=innerWidth, H=innerHeight, fr=0; const items=[]; const v=new THREE.Vector3();
+  addEventListener("resize",()=>{ W=innerWidth; H=innerHeight; });
+  const KIND={boss:{c:"#ff4a3a",g:"rgba(255,70,50,.55)",i:"💀"},elite:{c:"#ffc93a",g:"rgba(255,200,60,.5)",i:"⭐"},titan:{c:"#b77bff",g:"rgba(170,110,255,.6)",i:"👹"}};
+  function build(){ box=document.createElement("div"); box.id="offind"; box.style.cssText="position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:6";
+    const st=document.createElement("style"); st.textContent=
+      "#offind .oi{position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px 0 0 -20px;display:none;will-change:transform}"+
+      "#offind .oa{position:absolute;left:50%;top:50%;width:0;height:0;margin:-9px 0 0 17px;border-left:15px solid var(--c);border-top:9px solid transparent;border-bottom:9px solid transparent;filter:drop-shadow(0 0 3px rgba(0,0,0,.7));transform-origin:-17px 9px}"+
+      "#offind .oc{position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(20,14,30,.88) 60%);border:2.5px solid var(--c);box-shadow:0 0 10px var(--g),inset 0 0 6px var(--g);display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1}"+
+      "#offind .od{position:absolute;left:50%;top:41px;transform:translateX(-50%);font:800 11px/1 sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 3px #000;padding:2px 5px;border-radius:7px;background:rgba(0,0,0,.45);border:1px solid var(--c)}";
+    document.head.appendChild(st);
+    for(let i=0;i<3;i++){ const d=document.createElement("div"); d.className="oi"; d.innerHTML='<div class="oa"></div><div class="oc"></div><div class="od"></div>';
+      box.appendChild(d); items.push({d,a:d.firstChild,c:d.children[1],t:d.children[2],k:"",dist:-1,on:false,fade:0}); }
+    document.body.appendChild(box); }
+  function kindOf(m){ return m.titan?"titan":m.boss?"boss":m.elite?"elite":""; }
+  function hideAll(){ items.forEach(it=>{ if(it.on){ it.d.style.display="none"; it.on=false; } }); }
+  function tick(dt){ if(typeof P==="undefined"||typeof camera==="undefined"||typeof mobs==="undefined") return;
+    if(!box) build();
+    if((typeof started!=="undefined"&&!started)||(typeof layerOpen!=="undefined"&&layerOpen)||P.dead){ hideAll(); return; }
+    if((++fr&1)&&typeof ECO==="function"&&ECO()) return;   // 절약 모드: 두 장에 한 번
+    const list=[];
+    for(const m of mobs){ if(!m||m.corpse||m.hp<=0||!m.mesh) continue; const k=kindOf(m); if(!k) continue;
+      const d=Math.hypot(m.x-P.x,m.z-P.z); if(d>70||d<3) continue; list.push([d,m,k]); }
+    list.sort((a,b)=>a[0]-b[0]);
+    const t=performance.now()/1000; let n=0;
+    const land=W>H, cx=land?W/2-45:W/2, cy=land?H/2+5:H/2, rx=land?Math.min(235,W*.28):W*.36, ry=land?Math.min(105,H*.27):H*.3;   // HUD(초상·미니맵·기술 버튼·아래 메뉴) 피한 타원
+    for(const [d,m,k] of list){ if(n>=3) break;
+      v.set(m.x,(m.mesh.position.y||0)+1.4*(m.scale||1),m.z).project(camera);
+      let x=v.x, y=v.y; const behind=v.z>1; if(behind){ x=-x; y=-y; }
+      if(!behind&&Math.abs(x)<.94&&Math.abs(y)<.9) continue;   // 화면 안 — 표시 안 함
+      /* 화면 가운데에서 그쪽으로 뻗어 타원에 닿는 점 */
+      let dx=x*W/2, dy=-y*H/2; if(Math.abs(dx)<1e-3&&Math.abs(dy)<1e-3) dy=1;
+      const s=1/Math.sqrt((dx/rx)*(dx/rx)+(dy/ry)*(dy/ry)), px=cx+dx*s, py=cy+dy*s;
+      const it=items[n++]; if(it.k!==k){ const K=KIND[k]; it.k=k; it.d.style.setProperty("--c",K.c); it.d.style.setProperty("--g",K.g); it.c.textContent=K.i; }
+      const dm=Math.round(d/5)*5; if(dm!==it.dist){ it.dist=dm; it.t.textContent=dm+"m"; }
+      if(!it.on){ it.d.style.display="block"; it.on=true; it.fade=0; }
+      it.fade=Math.min(1,it.fade+dt*5);
+      const near=1-Math.min(1,(d-3)/67), pul=1+Math.sin(t*(4+near*4))*.06*(.5+near);
+      const sc=(.9+near*.25)*pul*(.6+.4*it.fade), ang=Math.atan2(dy,dx);
+      it.d.style.transform=`translate(${px.toFixed(1)}px,${py.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+      it.d.style.opacity=((.8+near*.2)*it.fade).toFixed(2);
+      it.a.style.transform=`rotate(${ang.toFixed(3)}rad)`; }
+    for(let i=n;i<3;i++){ const it=items[i]; if(it.on){ it.d.style.display="none"; it.on=false; } } }
+  XTICK.push(dt=>{ try{ tick(dt); }catch(e){ console.warn(e); } });
+  return {get items(){ return items; }};
 })();
 </script>
