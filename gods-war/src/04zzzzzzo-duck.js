@@ -5,7 +5,7 @@
    꼬리를 쏙 들었다가(먹이 찾기) 다시 올라옴 — 그동안 아기들은 기다리듯 느려짐. 가까우면 꽥꽥(짧은 합성음).
    그리기: 오리 몸 InstancedMesh 1 + V자 물결 InstancedMesh 1 = 보일 때만 2. PointLight 없음. 모습만 — 낚시·규칙 그대로. */
 const DUCK=(()=>{ if(typeof THREE==="undefined") return {};
-  let body=null, wake=null, lake=null, scanT=0, RK=.5, ang=0, dive=0, diveWait=5, quackT=4;
+  let body=null, wake=null, wings=null, lake=null, scare=0, flap=0, flapCD=0, rkC=.5, offX=0, offZ=0, splT=0, scanT=0, RK=.5, ang=0, dive=0, diveWait=5, quackT=4;
   const N=4, SC=2.8;
   function merge(list){ const pos=[], nor=[], col=[]; const c=new THREE.Color();
     list.forEach(([g,hex])=>{ g=g.index?g.toNonIndexed():g; g.computeVertexNormals(); c.setHex(hex); const p=g.attributes.position, n=g.attributes.normal;
@@ -31,6 +31,9 @@ const DUCK=(()=>{ if(typeof THREE==="undefined") return {};
     const wm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{time:TIME},
       vertexShader:`attribute float al; varying float vA; varying float vZ; void main(){ vA=al; vZ=position.z; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }`,
       fragmentShader:`uniform float time; varying float vA; varying float vZ; void main(){ float w=.55+.45*sin(vZ*14.+time*6.); gl_FragColor=vec4(vec3(.97,1.,1.),vA*w); }`});
+    /* v327: 놀랐을 때만 보이는 파닥 날개(오리마다 둘 — 인스턴스 2N, 그리기 +1 놀란 동안만) */
+    const wgm=new THREE.SphereGeometry(.12,8,6); wgm.scale(.3,1.25,.8); wgm.translate(0,.14,0);
+    wings=new THREE.InstancedMesh(wgm,new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x2a2a20}),N*2); wings.frustumCulled=false; wings.visible=false; wings.userData.noLod=true; scene.add(wings);
     wake=new THREE.InstancedMesh(wg,wm,N); wake.frustumCulled=false; wake.visible=false; wake.renderOrder=3; wake.userData.noOutline=true; wake.userData.noLod=true; scene.add(wake); }
   function indoor(){ return (typeof DG!=="undefined"&&DG.on)||(typeof HM!=="undefined"&&HM.on)||(typeof DS!=="undefined"&&DS.on)||(typeof PG!=="undefined"&&PG.on); }
   function scan(){ lake=null; if(indoor()||typeof SHORE==="undefined"||!SHORE.lakes) return; let bd=1e9;
@@ -46,22 +49,34 @@ const DUCK=(()=>{ if(typeof THREE==="undefined") return {};
     let b=1; for(let k=0;k<4;k++) if(n[k]<n[b]||(n[k]===n[b]&&Math.abs(C[k]-.55)<Math.abs(C[b]-.55))) b=k; return C[b]; }
   const _o=new THREE.Object3D();
   function tick(dt){ if(typeof P==="undefined") return;
-    scanT-=dt; if(scanT<=0){ scanT=4; const old=lake; scan(); if(lake!==old&&lake){ ang=Math.random()*6.28; RK=bestR(lake); } }
+    scanT-=dt; if(scanT<=0){ scanT=4; const old=lake; scan(); if(lake!==old&&lake){ ang=Math.random()*6.28; RK=bestR(lake); rkC=RK; offX=offZ=0; scare=flap=0; } }
     if(!body){ if(!lake) return; build(); }
-    if(!lake||P.dead){ body.visible=wake.visible=false; return; }
+    if(!lake||P.dead){ body.visible=wake.visible=wings.visible=false; return; }
     const n=(typeof ECO==="function"&&ECO())?3:N; body.count=wake.count=n; body.visible=wake.visible=true;
-    const t=performance.now()/1000, R=lake[3]*RK, y0=lake[1]+.03;
+    const t=performance.now()/1000, y0=lake[1]+.03; let R=lake[3]*rkC;
     /* 엄마 잠수: 머리 박고 꼬리 들기(1.4초) */
     diveWait-=dt; if(dive<=0&&diveWait<=0){ dive=1.4; diveWait=6+Math.random()*7; } const dk=dive>0?Math.sin((1-dive/1.4)*Math.PI):0; if(dive>0) dive-=dt;
-    ang+=dt*(.32-dk*.24)/Math.max(1,R*.35);
+    /* v327: 내가 물가로 다가가면(엄마 오리 7m 안) 깜짝 — 날개 파닥·물보라·꽥꽥, 둥근 길을 나와 반대쪽·안쪽으로 바꿔 멀어짐 */
+    { const mx=lake[0]+offX+Math.cos(ang)*lake[3]*rkC, mz=lake[2]+offZ+Math.sin(ang)*lake[3]*rkC, dp=Math.hypot(P.x-mx,P.z-mz), dl=Math.hypot(P.x-lake[0],P.z-lake[2]);
+      flapCD-=dt; if(DUCK.force||dp<7||(dl<lake[3]+4&&dp<10)){ if(scare<=.3&&flapCD<=0){ flap=1; flapCD=4.5; splT=0; try{ tone(640,.06,"sawtooth",0,.035); tone(560,.07,"sawtooth",.08,.035); tone(600,.06,"sawtooth",.17,.03); STEP.ring&&STEP.ring(mx,y0,mz,2.4*SC*.6,.8,.85); }catch(e){} } scare=Math.max(scare,2.5); DUCK.force=0; }
+      const away=Math.hypot(lake[0]-P.x,lake[2]-P.z)||1, room=lake[3]*.16, tx=scare>0?(lake[0]-P.x)/away*room:0, tz=scare>0?(lake[2]-P.z)/away*room:0, k=Math.min(1,dt*1.6);
+      offX+=(tx-offX)*k; offZ+=(tz-offZ)*k; rkC+=((scare>0?Math.max(.3,RK-.22):RK)-rkC)*k; if(scare>0) scare-=dt; }
+    if(flap>0) flap-=dt*.85; const fk=Math.max(0,flap);
+    ang+=dt*(.32-dk*.24+(scare>0?.55:0)+fk*.6)/Math.max(1,R*.35);
     for(let i=0;i<n;i++){ const sc=i?SC*.58:SC, a=ang-i*(i?.95+.55*(i-1):1)*1.25/R, ph=t*2.2+i*1.7;
-      const x=lake[0]+Math.cos(a)*R, z=lake[2]+Math.sin(a)*R, yaw=Math.atan2(-Math.sin(a),Math.cos(a));   // 접선 방향(반시계)
-      const tip=i===0?dk*1.25:0;
-      _o.position.set(x,y0+Math.sin(ph)*.025*sc-tip*.12*sc,z); _o.rotation.set(tip+Math.sin(ph*.8)*.05,yaw,Math.sin(ph)*.06,"YXZ"); _o.scale.setScalar(sc); _o.updateMatrix(); body.setMatrixAt(i,_o.matrix);
-      const ws=sc*(1+.06*Math.sin(t*3+i)); _o.position.set(x,y0+.005,z); _o.rotation.set(0,yaw,0); _o.scale.set(ws,1,ws*(i===0&&dk>.3?.6:1)); _o.updateMatrix(); wake.setMatrixAt(i,_o.matrix); }
+      const x=lake[0]+offX+Math.cos(a)*R, z=lake[2]+offZ+Math.sin(a)*R, yaw=Math.atan2(-Math.sin(a),Math.cos(a));   // 접선 방향(반시계)
+      const tip=i===0?dk*(1-fk)*1.25:0, fl=fk>0?Math.max(0,Math.min(1,fk*1.6-i*.12)):0, lift=fl*(.05+.03*Math.sin(t*26+i*2))*sc;
+      _o.position.set(x,y0+Math.sin(ph)*.025*sc-tip*.12*sc+lift,z);
+      if(wings){ const fa=Math.sin(t*(i?34:26)+i*1.3); for(let sd=0;sd<2;sd++){ const sg=sd?-1:1, cy=Math.cos(yaw), sy=Math.sin(yaw); _o.position.set(x+cy*sg*.14*sc,y0+lift+.13*sc,z-sy*sg*.14*sc); _o.rotation.set(-.2,yaw,-sg*(fl>0?(.5+1.0*(fa*.5+.5)):0),"YXZ"); _o.scale.setScalar(fl>0?sc*(.85+.15*fl):0); _o.updateMatrix(); wings.setMatrixAt(i*2+sd,_o.matrix); } }
+      _o.position.set(x,y0+Math.sin(ph)*.025*sc-tip*.12*sc+lift,z); _o.rotation.set(tip+Math.sin(ph*.8)*.05-fl*.35,yaw,Math.sin(ph)*.06+fl*Math.sin(t*20+i)*.12,"YXZ"); _o.scale.setScalar(sc); _o.updateMatrix(); body.setMatrixAt(i,_o.matrix);
+      const ws=sc*(1+.06*Math.sin(t*3+i)); _o.position.set(x,y0+.005,z); _o.rotation.set(0,yaw,0); _o.scale.set(ws*(1+fl*.5),1,ws*(i===0&&dk>.3?.6:1)*(1+fl*.9+(scare>0?.35:0))); _o.updateMatrix(); wake.setMatrixAt(i,_o.matrix); }
     body.instanceMatrix.needsUpdate=true; wake.instanceMatrix.needsUpdate=true;
+    if(wings){ wings.count=n*2; wings.visible=fk>0; if(fk>0) wings.instanceMatrix.needsUpdate=true; }
+    /* 파닥이는 동안 오리 옆에 작은 물보라 고리가 톡톡 */
+    if(fk>.15&&typeof STEP!=="undefined"&&STEP.ring){ splT-=dt; if(splT<=0){ splT=(typeof ECO==="function"&&ECO())?.22:.11; const i=(Math.random()*n)|0, sc=i?SC*.58:SC, a=ang-i*(i?.95+.55*(i-1):1)*1.25/R;
+      STEP.ring(lake[0]+offX+Math.cos(a)*R+(Math.random()-.5)*.6,y0,lake[2]+offZ+Math.sin(a)*R+(Math.random()-.5)*.6,(.9+Math.random()*.6)*sc*.6,.6,.75); } }
     quackT-=dt; if(quackT<=0){ quackT=5+Math.random()*6; const d=Math.hypot(lake[0]-P.x,lake[2]-P.z)-lake[3]; if(d<10){ try{ tone(520,.07,"sawtooth",0,.02); tone(470,.09,"sawtooth",.1,.02); }catch(e){} } } }
   XTICK.push(dt=>{ try{ tick(dt); }catch(e){ console.warn(e); } });
-  return {get lake(){ return lake; }, get body(){ return body; }, dive(){ dive=1.4; }, set ang(v){ ang=v; }};
+  return {force:0,get scare(){ return scare; },get flap(){ return flap; },get lake(){ return lake; }, get body(){ return body; }, dive(){ dive=1.4; }, set ang(v){ ang=v; }};
 })();
 </script>
