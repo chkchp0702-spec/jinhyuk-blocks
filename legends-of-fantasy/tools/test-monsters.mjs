@@ -1,7 +1,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 60, exp: 0, gold: 0, seen: true, q: 10, tut: 9, bal1: 1, pet: 'slime', pets: ['slime'], pk: { atk: 5, hp: 5, spd: 4, crit: 5, leech: 3, zap: 5, fire: 5, gold: 5, exp: 5, cd: 4, thorn: 3, roll: 3, pet: 5, dbl: 4, bogus: 9 } })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'mid', gfxLock: true })); });
+await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 60, exp: 0, gold: 0, seen: true, q: 10, tut: 9, bal1: 1, pet: 'slime', pets: ['slime'], pk: { atk: 5, hp: 5, spd: 4, crit: 5, leech: 3, zap: 5, fire: 5, gold: 5, exp: 5, cd: 4, thorn: 3, roll: 3, pet: 5, dbl: 4, bogus: 9 } })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'mid', gfxLock: true, v3: 1, gov: false })); });
 const p = await ctx.newPage(); let errs = 0; p.on('pageerror', e => { errs++; console.log('[err]', e.message, (e.stack || '').split('\n')[1]); });
 await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForTimeout(2000);
 console.log('perks kept', await p.evaluate(() => JSON.stringify(__lof.C.pk)), 'avail', await p.evaluate(() => __lof.perkAvail()), 'stats', await p.evaluate(() => JSON.stringify(__lof.P.st)));

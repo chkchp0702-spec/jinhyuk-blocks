@@ -1,7 +1,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let errs = 0;
-async function open(save) { const ctx = await b.newContext({ viewport: { width: 844, height: 390 } }); await ctx.addInitScript((sv) => { localStorage.setItem('lof-save', JSON.stringify(sv)); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true })); }, save); await ctx.addInitScript(() => { setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.getElementById('bPerkX'); if (b) b.click(); } }, 150); });
+async function open(save) { const ctx = await b.newContext({ viewport: { width: 844, height: 390 } }); await ctx.addInitScript((sv) => { localStorage.setItem('lof-save', JSON.stringify(sv)); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true, v3: 1, gov: false })); }, save); await ctx.addInitScript(() => { setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.getElementById('bPerkX'); if (b) b.click(); } }, 150); });
   const p = await ctx.newPage(); p.on('pageerror', e => { errs++; console.log('[err]', e.message); }); await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForTimeout(1500); return p; }
 // (a) 직업별 수치표: 상점에서 살 수 있는 고급 장비(Lv100부터는 전설 무기) 기준
 let p = await open({ race: 'human', job: 'warrior', lv: 10, exp: 0, gold: 0, seen: true, q: 4, bal1: 1 });

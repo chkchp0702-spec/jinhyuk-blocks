@@ -1,7 +1,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 6, exp: 0, gold: 0, seen: true, q: 3, tut: 9, bal1: 1, pk: { atk: 2, hp: 2, zap: 1 } })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'high', gfxLock: true })); setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.querySelector('#perkC button'); if (b) b.click(); } }, 150); });
+await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 6, exp: 0, gold: 0, seen: true, q: 3, tut: 9, bal1: 1, pk: { atk: 2, hp: 2, zap: 1 } })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'high', gfxLock: true, v3: 1, gov: false })); setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.querySelector('#perkC button'); if (b) b.click(); } }, 150); });
 const p = await ctx.newPage(); let errs = 0; p.on('pageerror', e => { errs++; console.log('[err]', e.message, (e.stack || '').split('\n')[1]); });
 await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForFunction('window.__lof.ENV', null, { timeout: 20000 }).catch(() => 0); await p.waitForTimeout(1500);
 // 차원문 화면에 카드가 있는지

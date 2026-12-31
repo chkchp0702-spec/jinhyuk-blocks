@@ -2,7 +2,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 90, exp: 0, gold: 500000, seen: true, q: 9, tut: 9, bal1: 1, pot: 5, pk: {} })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true })); });
+await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'warrior', lv: 90, exp: 0, gold: 500000, seen: true, q: 9, tut: 9, bal1: 1, pot: 5, pk: {} })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true, v3: 1, gov: false })); });
 const p = await ctx.newPage(); let errs = 0, fail = 0; const seenE = {}; p.on('pageerror', e => { errs++; if (!seenE[e.message]) { seenE[e.message] = 1; console.log('[err]', e.message, (e.stack || '').split('\n')[1]); } });
 await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForTimeout(1500);
 const ok = (name, v, extra) => { if (!v) fail++; console.log((v ? 'ok  ' : 'FAIL') + ' ' + name + (extra != null ? ' — ' + extra : '')); };

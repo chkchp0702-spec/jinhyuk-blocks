@@ -2,7 +2,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'assassin', lv: 120, adv: 2, br: 'a', exp: 0, gold: 0, seen: true, q: 16, tut: 9, bal1: 1, pk: {} })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'high', gfxLock: true })); });
+await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'assassin', lv: 120, adv: 2, br: 'a', exp: 0, gold: 0, seen: true, q: 16, tut: 9, bal1: 1, pk: {} })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'high', gfxLock: true, v3: 1, gov: false })); });
 await ctx.addInitScript(() => { setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.getElementById('bPerkX'); if (b) b.click(); } }, 150); });
 const p = await ctx.newPage(); let errs = 0, fail = 0; const seen = {}; p.on('pageerror', e => { errs++; if (!seen[e.message]) { seen[e.message] = 1; console.log('[err]', e.message, (e.stack || '').split('\n')[1]); } });
 await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForFunction('window.__lof.ENV', null, { timeout: 30000 }).catch(() => 0); await p.waitForTimeout(4000);

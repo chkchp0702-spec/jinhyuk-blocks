@@ -4,7 +4,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 let errs = 0;
 async function open(opts = {}) {
   const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-  if (opts.save) await ctx.addInitScript((sv) => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('lof-save', JSON.stringify(sv)); localStorage.setItem('lof-opt', JSON.stringify({ snd: true, gfx: 'mid', gfxLock: true })); } }, opts.save);
+  if (opts.save) await ctx.addInitScript((sv) => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('lof-save', JSON.stringify(sv)); localStorage.setItem('lof-opt', JSON.stringify({ snd: true, gfx: 'mid', gfxLock: true, v3: 1, gov: false })); } }, opts.save);
   await ctx.addInitScript(() => { setInterval(() => { const s = document.getElementById('perk'); if (s && s.classList.contains('on')) { const b = document.querySelector('#perkC button'); if (b) b.click(); } }, 150); });
   const p = await ctx.newPage();
   if (opts.block) await p.route(opts.block, r => r.abort());

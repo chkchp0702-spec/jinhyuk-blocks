@@ -167,6 +167,30 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
 @keyframes cardIn{from{opacity:0;transform:translateY(26px) scale(.9)}to{opacity:1;transform:none}}
 .ghostbtn{border:1.5px solid rgba(243,207,107,.5);background:linear-gradient(#2a3380,#131842);box-shadow:0 3px 0 rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.2)}
 .panel{box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.18)}
+
+/* ── v3.0: 화면 정리(가운데를 비워 영웅이 잘 보이게) · 💎 보석 · ✨ 꾸미기 ── */
+#wow{position:fixed;inset:0;opacity:0;pointer-events:none;z-index:3}
+#wallet{padding:3px 11px;font-size:14px;line-height:1.3;text-align:right}#wallet #gem{color:#9fe8ff}
+#bCos{position:relative}#bCos.can::after{content:'';position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:#ff4a6a;border:2px solid #fff;animation:glowp .8s ease-in-out infinite alternate}
+#msg{top:96px;font-size:18px;letter-spacing:0;max-width:min(520px,58vw);background:rgba(8,10,30,.62);border-radius:14px;padding:5px 14px;line-height:1.35}
+#bPerk{left:max(12px,env(safe-area-inset-left));top:182px;transform:none;font-size:14px;padding:5px 12px;border-radius:12px}
+#bAdv{bottom:14px;font-size:16px;padding:7px 18px}#bGate{bottom:62px}
+#bAwake{bottom:118px;font-size:20px;padding:8px 22px}
+#skn{top:24%;font-size:26px}
+#banner{top:25%;font-size:min(10vh,46px)}
+#cosG{font-size:17px;margin:2px 0 6px}#cosG b{color:#9fe8ff;font-weight:400;font-size:21px}#cosG span{font-size:12px;color:var(--dim);margin-left:6px}
+#cosTop{display:flex;align-items:center;justify-content:center;gap:14px;min-height:64px;margin-bottom:4px}
+#bPull{font-size:20px;padding:9px 26px}#bPull:disabled{filter:grayscale(1);opacity:.55}
+#cosR{--rc:#6fb4ff;display:none;min-width:190px;text-align:left;border:2px solid var(--rc);border-radius:14px;padding:5px 12px 5px 58px;position:relative;background:rgba(8,10,30,.7);box-shadow:0 0 22px var(--rc)}
+#cosR.go{display:block;animation:cosIn .5s cubic-bezier(.2,1.5,.4,1)}@keyframes cosIn{0%{transform:scale(.3) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+#cosR em{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:36px}#cosR b{display:block;font-weight:400;font-size:19px;color:#fff}#cosR i{font-style:normal;font-size:13px;color:var(--rc)}#cosR u{display:block;text-decoration:none;font-size:12px;color:var(--pale)}
+#cosL{overflow:auto;flex:1;min-height:80px;max-height:46vh;text-align:left;touch-action:pan-y;margin-bottom:6px}
+#cosL h3{font-weight:400;font-size:15px;color:var(--gold);margin:6px 0 3px}
+.cosrow{display:flex;flex-wrap:wrap;gap:6px}
+.cosi{--rc:#6fb4ff;font-size:12.5px;padding:5px 8px;border-radius:12px;background:linear-gradient(#2a3380,#131842);border:2px solid var(--rc);color:#fff;min-width:78px}
+.cosi em{display:block;font-style:normal;font-size:24px;line-height:1.15}.cosi.lock{opacity:.5;border-style:dashed}.cosi.on{background:linear-gradient(#fff3c8,#e0a83a);color:#2b1a02;box-shadow:0 0 14px var(--rc)}
+@media (max-width:800px){#zone{display:none!important}}
+#cos .panel{padding:8px 16px}#cos h2{font-size:22px;margin:0}@media (max-height:430px){#cosL{max-height:44vh}#cosTop{min-height:50px}#bCosX{padding:6px 30px;margin:2px}}
 </style>
 </head>
 <body>
@@ -177,6 +201,7 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
 <div id="vig"></div>
 <div id="flash"></div>
 <div id="flash2"></div>
+<div id="wow"></div>
 <canvas id="mini" width="120" height="120" style="display:none"></canvas>
 <div class="hud" id="combo"></div>
 <div id="emoP"></div>
@@ -190,7 +215,7 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
   <div id="quest"></div>
 </div>
 <div class="hud" id="zone" style="display:none"></div>
-<div class="hud" id="tr" style="display:none"><div class="chip" id="gold">🪙 0</div><button id="bEmo">😀</button><button id="bBag">🎒</button><button id="bSnd">🔊</button><button id="bMenu">☰</button></div>
+<div class="hud" id="tr" style="display:none"><div class="chip" id="wallet"><div id="gold">🪙 0</div><div id="gem">💎 0</div></div><button id="bCos">✨</button><button id="bEmo">😀</button><button id="bBag">🎒</button><button id="bSnd" style="display:none">🔊</button><button id="bMenu">☰</button></div>
 <div class="hud chip" id="net" style="display:none"></div>
 <button id="ct"></button>
 <div class="hud" id="cp" style="display:none"><div class="bar"><u id="cpB"></u></div><b id="cpT"></b></div>
@@ -214,7 +239,7 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
   <h1>LEGENDS OF FANTASY<small>네 종족의 인정을 받고, 마왕에게서 세계를 구할 영웅의 이야기</small></h1>
   <p class="sub" id="titleSub"></p>
   <button class="big" id="bStart">모험 시작</button>
-  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 스킬 · 🌀 구르기 · 🧪 물약 · 🎒 가방<br>💻 WASD 이동 · 마우스 끌기 · 스페이스/J 공격 · 1~5 스킬 · Shift 구르기 · R 각성 · Q 물약 · B 가방<br><span id="ver"></span></p>
+  <p class="sub" style="font-size:14px">📱 왼쪽 화면: 움직이기 · 오른쪽 화면: 둘러보기 · ⚔️ 공격 · 스킬 · 🌀 구르기 · 🧪 물약 · 🎒 가방 · ✨ 꾸미기<br>💻 WASD 이동 · 마우스 끌기 · 스페이스/J 공격 · 1~5 스킬 · Shift 구르기 · R 각성 · Q 물약 · B 가방<br><span id="ver"></span></p>
 </div>
 <div class="screen" id="race"><h2>종족 고르기</h2><p class="sub">어느 종족으로 모험을 시작할지 고르기</p><div class="cards" id="raceC"></div></div>
 <div class="screen" id="job"><h2>직업 고르기</h2><p class="sub">직업마다 무기와 싸우는 방법이 다름</p><div class="cards" id="jobC"></div><button class="ghostbtn" id="bBackRace">← 종족 다시 고르기</button></div>
@@ -222,11 +247,12 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
 <div class="screen" id="gate"><h2>🌀 차원문</h2><p class="sub">갈 곳 고르기 · 지역마다 북쪽 끝에 👑 보스가 있음</p><div class="cards" id="gateC"></div><button class="ghostbtn" id="bGateX">닫기</button></div>
 <div class="screen" id="adv"><h2>✨ 2차 전직</h2><p class="sub">두 갈래 중 하나를 고르면 시험장으로 감 · 시험의 보스를 이기면 전직 성공</p><div class="cards two" id="advC"></div><button class="ghostbtn" id="bAdvX">나중에</button></div>
 <div class="screen" id="perk"><h2>🃏 능력 카드</h2><p class="sub" id="perkS">하나 고르기</p><div class="cards three" id="perkC"></div><button class="ghostbtn" id="bPerkX">나중에 고르기</button></div>
+<div class="screen" id="cos"><div class="panel wide"><h2>✨ 꾸미기</h2><p id="cosG"></p><div id="cosTop"><button class="big" id="bPull"></button><div id="cosR"></div></div><div id="cosL"></div><button class="ghostbtn" id="bCosX">닫기</button></div></div>
 <div class="screen" id="story"><div class="panel"><p id="storyT"></p><button class="big" id="bStory">다음 ▶</button></div></div>
-<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bName"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
+<div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bSnd2"></button><button class="ghostbtn" id="bName"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='9e6abff7d5';
+(function(){var LFV='70acea187c';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;

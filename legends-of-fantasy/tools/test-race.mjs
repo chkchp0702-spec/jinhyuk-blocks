@@ -1,7 +1,7 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
-await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'archer', lv: 9, exp: 0, gold: 0, seen: true, q: 3, tut: 9 })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true })); });
+await ctx.addInitScript(() => { localStorage.setItem('lof-save', JSON.stringify({ race: 'human', job: 'archer', lv: 9, exp: 0, gold: 0, seen: true, q: 3, tut: 9 })); localStorage.setItem('lof-opt', JSON.stringify({ snd: false, gfx: 'low', gfxLock: true, v3: 1, gov: false })); });
 const p = await ctx.newPage(); p.on('pageerror', e => console.log('[err]', e.message));
 await p.goto('http://localhost:8124/legends-of-fantasy/'); await p.waitForFunction('window.__lof'); await p.click('#bStart'); await p.waitForTimeout(1500);
 const log = async (t) => console.log(t, await p.evaluate(() => JSON.stringify({ left: __lof.CT.end ? Math.round((__lof.CT.end - Date.now()) / 100) / 10 : 0, score: __lof.CT.score, ct: document.getElementById('ct').textContent, cr: __lof.C.st.cr, cw: __lof.C.st.cw, gold: __lof.C.gold })));
