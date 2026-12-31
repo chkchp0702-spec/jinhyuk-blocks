@@ -174,8 +174,9 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
 #bCos{position:relative}#bCos.can::after{content:'';position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:#ff4a6a;border:2px solid #fff;animation:glowp .8s ease-in-out infinite alternate}
 #msg{top:96px;font-size:18px;letter-spacing:0;max-width:min(520px,58vw);background:rgba(8,10,30,.62);border-radius:14px;padding:5px 14px;line-height:1.35}
 #bPerk{left:max(12px,env(safe-area-inset-left));top:182px;transform:none;font-size:14px;padding:5px 12px;border-radius:12px}
-#bAdv{bottom:14px;font-size:16px;padding:7px 18px}#bGate{bottom:62px}
-#bAwake{bottom:118px;font-size:20px;padding:8px 22px}
+#boss{top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:min(340px,40vw)}
+#bAdv{bottom:64px;font-size:16px;padding:7px 18px}#bGate{bottom:110px}
+#bAwake{bottom:64px;font-size:20px;padding:8px 22px}
 #skn{top:24%;font-size:26px}
 #banner{top:25%;font-size:min(10vh,46px)}
 #cosG{font-size:17px;margin:2px 0 6px}#cosG b{color:#9fe8ff;font-weight:400;font-size:21px}#cosG span{font-size:12px;color:var(--dim);margin-left:6px}
@@ -252,7 +253,7 @@ h2{background:linear-gradient(#fff6c8,#f3cf6b 55%,#d98a22);-webkit-background-cl
 <div class="screen" id="menu"><div class="panel"><h2>메뉴</h2><div id="menuB"></div><button class="big" id="bResume">계속하기</button><br><button class="ghostbtn" id="bGfx"></button><button class="ghostbtn" id="bSnd2"></button><button class="ghostbtn" id="bName"></button><button class="ghostbtn" id="bBgm"></button><button class="ghostbtn" id="bJob">직업 바꾸기</button><button class="ghostbtn" id="bNew">캐릭터 새로 만들기</button></div></div>
 
 <script>
-(function(){var LFV='70acea187c';
+(function(){var LFV='552e75db1b';
 // 새 버전 확인: 바뀌었으면 새 주소로 다시 열어서 예전 파일을 쓰지 않아요
 try{if(/^https?:/.test(location.protocol))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.v&&j.v!==LFV&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v);}).catch(function(){});}catch(e){}
 window.LFV=LFV;

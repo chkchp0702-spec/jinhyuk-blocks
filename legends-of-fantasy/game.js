@@ -3,7 +3,7 @@
 // 숫자(RACES·JOBS·MOBS·성장 공식)는 로블록스 버전(roblox/)과 똑같이 맞춤
 (function () {
 'use strict';
-var VER = 'v3.0';
+var VER = 'v3.0.1';
 var T = THREE;
 
 // ───────── v1.5: ⛰️ 진짜 높낮이 — 땅이 오르락내리락함 ─────────
@@ -167,15 +167,19 @@ function perfTick(rdt) {
     PERF.good = 0; PERF.slow++;
     // 절전 모드 등으로 화면이 초당 30장에 묶인 폰: 줄여도 안 빨라지므로 괜히 화질만 깎지 않음
     if (!PERF.cap30 && f > 27.5 && f < 31.5) { if (++PERF.capN >= 4 && PERF.rs <= 0.82) { PERF.cap30 = 1; PERF.rs = 0.9; PERF.k = 1; perfApply(); return; } } else PERF.capN = 0;
-    if (PERF.rs > rsMin + 0.01) { PERF.rs = Math.max(rsMin, PERF.rs - (f < lo * 0.7 ? 0.2 : 0.1)); ch = true; }
+    // 순서: 해상도를 80%까지 → 풀·나무·몬스터 양 → 그래도 느리면 해상도를 더 (화면이 뿌옇게 되는 것은 맨 마지막)
+    if (PERF.rs > 0.81) { PERF.rs = Math.max(0.8, PERF.rs - 0.1); ch = true; }
     else if (PERF.k > kMin + 0.01) { PERF.k = Math.max(kMin, PERF.k - (f < lo * 0.7 ? 0.3 : 0.15)); ch = true; }
+    else if (PERF.rs > rsMin + 0.01) { PERF.rs = Math.max(rsMin, PERF.rs - 0.1); ch = true; }
+    else if (false) { PERF.k = Math.max(kMin, PERF.k - (f < lo * 0.7 ? 0.3 : 0.15)); ch = true; }
     else if (f < (PERF.cap30 ? 20 : 30) && ++PERF.bad >= 4 && opt.auto && opt.gfx !== 'low') { PERF.bad = 0; if (opt.gfx === 'high') opt.noHigh = 1; PERF.rs = 0.8; PERF.k = 0.6; perfTier(opt.gfx === 'high' ? 'mid' : 'low'); return; }
     if (opt.gfx === 'high' && opt.auto && PERF.slow >= 3 && PERF.rs < 0.75) { opt.noHigh = 1; PERF.rs = 0.9; PERF.k = 1; perfTier('mid'); return; } // 「최고」가 버거우면 바로 「좋게」로
   } else {
     PERF.slow = 0; PERF.bad = 0; if (f >= hi) PERF.good++; else PERF.good = 0;
     if (PERF.good >= 4 && PERF.upLock <= 0) {
       PERF.pk = PERF.k; PERF.prs = PERF.rs;
-      if (PERF.k < 0.999) { PERF.k = Math.min(1, PERF.k + 0.15); ch = true; }
+      if (PERF.rs < 0.799) { PERF.rs = Math.min(0.8, PERF.rs + 0.1); ch = true; }
+      else if (PERF.k < 0.999) { PERF.k = Math.min(1, PERF.k + 0.15); ch = true; }
       else if (PERF.rs < 0.999) { PERF.rs = Math.min(1, PERF.rs + 0.1); ch = true; }
       else if (opt.auto && opt.gfx === 'mid' && !opt.noHigh && PERF.good >= 10) { perfTier('high'); return; }
       else if (opt.auto && opt.gfx === 'low' && PERF.good >= 12 && !PERF.triedMid) { PERF.triedMid = 1; perfTier('mid'); return; }
@@ -1078,7 +1082,7 @@ function toggleMenu() {
   } else show(null);
 }
 $('bMenu').onclick = toggleMenu; $('bResume').onclick = toggleMenu;
-function gfxLabel() { return '그래픽: ' + (opt.auto ? '자동 🤖 (' + GFX_NAME[opt.gfx] + ')' : GFX_NAME[opt.gfx]); }
+function gfxLabel() { return '그래픽: ' + (opt.auto ? '자동 🤖 (' + GFX_NAME[opt.gfx] + ')' : GFX_NAME[opt.gfx]) + ' · 초당 ' + Math.round(PERF.fps) + '장 · 선명도 ' + Math.round(PERF.rs * 100) + '% · 양 ' + Math.round(PERF.k * 100) + '%'; }
 $('bGfx').onclick = function () { // 자동 → 최고 → 좋게 → 가볍게 → 자동
   if (opt.auto) { opt.auto = false; opt.gfx = 'high'; } else if (opt.gfx === 'high') opt.gfx = 'mid'; else if (opt.gfx === 'mid') opt.gfx = 'low'; else { opt.auto = true; opt.gfx = 'mid'; delete opt.noHigh; }
   opt.gfxLock = !opt.auto; PERF.k = 1; PERF.rs = 1; PERF.cap30 = 0; PERF.upLock = 0; PERF.upWait = 20; PERF.triedMid = 0; perfTier(opt.gfx); $('bGfx').textContent = gfxLabel(); };
