@@ -59,7 +59,7 @@ const BUNNY=(()=>{ if(typeof THREE==="undefined") return {};
   function tick(dt){ tickPrints(dt); if(typeof P==="undefined") return;
     scanT-=dt; if(scanT<=0){ scanT=1.5; const r=indoor()?null:regionAt(P.x,P.z); const nr=(r&&!r.cap&&!r.center&&r.realm>=0)?r:null;
       if(nr!==rg){ rg=nr; if(rg){ if(!mesh) build(); tint(rg.realm); B.forEach(place); } } }
-    if(!mesh) return; if(!rg||P.dead){ mesh.visible=false; return; }
+    if(!mesh) return; if(!rg||P.dead||(typeof DAY!=="undefined"&&DAY.d<.5)){ mesh.visible=false; return; }   // v331: 밤엔 토끼는 숨고 풀숲 눈빛(EYES)만
     const n=(typeof ECO==="function"&&ECO())?4:N; mesh.count=n; mesh.visible=true;
     const t=performance.now()/1000, fight=(P.combat>0||P.atkAnim>0);
     for(let i=0;i<n;i++){ const b=B[i]; if(!b.on){ place(b); }
