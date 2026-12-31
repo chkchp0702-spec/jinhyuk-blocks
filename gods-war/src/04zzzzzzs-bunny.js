@@ -37,8 +37,26 @@ const BUNNY=(()=>{ if(typeof THREE==="undefined") return {};
   function place(b){ for(let k=0;k<14;k++){ const cy=Math.atan2(P.x-camera.position.x,P.z-camera.position.z), a=cy+(Math.random()-.5)*2.6, d=15+Math.random()*23, x=P.x+Math.sin(a)*d, z=P.z+Math.cos(a)*d;
       if(!inField(x,z)||wet(x,z)) continue; b.x=x; b.z=z; b.yaw=Math.random()*6.28; b.st="sit"; b.t=1+Math.random()*3; b.flee=0; b.on=1; return; } b.on=0; }
   function hopTo(b,ang,dist,fast){ b.hx=b.x+Math.sin(ang)*dist; b.hz=b.z+Math.cos(ang)*dist; b.yaw=ang; b.st="hop"; b.hop=0; b.sx=b.x; b.sz=b.z; b.dur=fast?.34:.46; }
+  /* v330: 도망칠 때 눈밭·모래에 토끼 발자국(긴 뒷발 둘 + 작은 앞발 둘) — InstancedMesh 1개, 자국마다 투명도 따로(aA) */
+  const NP=18; let pm=null, pa=null, pIdx=0; const PR=[]; const _p=new THREE.Object3D();
+  function buildPrints(){ const c=document.createElement("canvas"); c.width=64; c.height=128; const g=c.getContext("2d"); g.fillStyle="#fff"; g.filter="blur(1.5px)";
+    const el=(x,y,rx,ry)=>{ g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fill(); };
+    el(18,30,9,20); el(46,30,9,20); el(26,88,7,9); el(38,108,7,9);                 // 위: 긴 뒷발(앞서 찍힘) · 아래: 앞발 둘(어긋나게)
+    const geo=new THREE.PlaneGeometry(1.5,2.7); geo.rotateX(-Math.PI/2);
+    pa=new THREE.InstancedBufferAttribute(new Float32Array(NP),1); geo.setAttribute("aA",pa);
+    const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,color:0x34405c,polygonOffset:true,polygonOffsetFactor:-2});
+    mat.onBeforeCompile=sh=>{ sh.vertexShader="attribute float aA;\nvarying float vA;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvA=aA;");
+      sh.fragmentShader="varying float vA;\n"+sh.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.a*=vA;"); };
+    mat.customProgramCacheKey=()=>"bnPrint";
+    pm=new THREE.InstancedMesh(geo,mat,NP); pm.frustumCulled=false; pm.userData.noLod=true; pm.userData.noOutline=true; pm.renderOrder=2; pm.count=0; scene.add(pm);
+    for(let i=0;i<NP;i++) PR.push({t:9,d:1,op:0}); }
+  function footprint(b){ if(typeof STEP==="undefined"||!STEP.ground) return; const g=STEP.ground(b.x,b.z); if(g!==1&&g!==2) return; if(!pm) buildPrints();
+    const i=pIdx=(pIdx+1)%NP, r=PR[i]; r.t=0; r.d=g===1?7:5; r.op=g===1?.82:.62; if(g===2) pm.material.color.setHex(0x6e4c22); else pm.material.color.setHex(0x40506e);
+    _p.position.set(b.x,hAt(b.x,b.z)+.18,b.z); _p.rotation.set(0,b.yaw,0); _p.scale.setScalar(1); _p.updateMatrix(); pm.setMatrixAt(i,_p.matrix); pm.instanceMatrix.needsUpdate=true; pm.count=NP; }
+  function tickPrints(dt){ if(!pm) return; let any=0; for(let i=0;i<NP;i++){ const r=PR[i]; if(r.t>=r.d){ pa.array[i]=0; continue; } r.t+=dt; const k=r.t/r.d; pa.array[i]=r.op*(k<.65?Math.min(1,r.t*8):Math.max(0,(1-k)/.35)); any=1; }
+    pa.needsUpdate=true; pm.visible=!!any&&!indoor(); }
   const _o=new THREE.Object3D();
-  function tick(dt){ if(typeof P==="undefined") return;
+  function tick(dt){ tickPrints(dt); if(typeof P==="undefined") return;
     scanT-=dt; if(scanT<=0){ scanT=1.5; const r=indoor()?null:regionAt(P.x,P.z); const nr=(r&&!r.cap&&!r.center&&r.realm>=0)?r:null;
       if(nr!==rg){ rg=nr; if(rg){ if(!mesh) build(); tint(rg.realm); B.forEach(place); } } }
     if(!mesh) return; if(!rg||P.dead){ mesh.visible=false; return; }
@@ -53,7 +71,7 @@ const BUNNY=(()=>{ if(typeof THREE==="undefined") return {};
       let sq=0, lift=0, pitch=0;
       if(b.st==="hop"){ b.hop+=dt/b.dur; const k=Math.min(1,b.hop), e=k*k*(3-2*k); b.x=b.sx+(b.hx-b.sx)*e; b.z=b.sz+(b.hz-b.sz)*e;
         lift=Math.sin(k*Math.PI)*(b.flee>0?.95:.6); pitch=Math.cos(k*Math.PI)*-.35; sq=-Math.sin(k*Math.PI)*.18;   // 뛸 때 쭉 펴짐
-        if(k>=1){ b.st="land"; b.t=b.flee>0?.06:.14; try{ if(typeof STEP!=="undefined"&&STEP.ring&&dp<34&&Math.random()<.6) STEP.ring(b.x,hAt(b.x,b.z),b.z,.9,.45,.5); }catch(e){} } }
+        if(k>=1){ b.st="land"; b.t=b.flee>0?.06:.14; if(b.flee>0&&dp<40) footprint(b); try{ if(typeof STEP!=="undefined"&&STEP.ring&&dp<34&&Math.random()<.6) STEP.ring(b.x,hAt(b.x,b.z),b.z,.9,.45,.5); }catch(e){} } }
       else { b.t-=dt; if(b.st==="land") sq=.16*Math.max(0,b.t/.14);                                                  // 착지 움츠림
         if(b.t<=0){ if(b.flee>0){ const a=Math.atan2(b.x-P.x,b.z-P.z)+(Math.random()-.5)*.7; let ok=false; for(let k=0;k<5&&!ok;k++){ const aa=a+(k?(k%2?1:-1)*k*.4:0), d=2.6; if(inField(b.x+Math.sin(aa)*d,b.z+Math.cos(aa)*d)&&!wet(b.x+Math.sin(aa)*d,b.z+Math.cos(aa)*d)){ hopTo(b,aa,d,1); ok=true; } } if(!ok){ b.st="sit"; b.t=.5; } }
           else if(b.st==="land"&&b.combo>0){ b.combo--; const d=1.1+Math.random()*.6, aa=b.yaw+(Math.random()-.5)*.6; if(inField(b.x+Math.sin(aa)*d,b.z+Math.cos(aa)*d)&&!wet(b.x+Math.sin(aa)*d,b.z+Math.cos(aa)*d)) hopTo(b,aa,d,0); else { b.st="sit"; b.t=1; } }
@@ -68,6 +86,6 @@ const BUNNY=(()=>{ if(typeof THREE==="undefined") return {};
       const s=1+sq; _o.scale.set(1/Math.sqrt(s)*(1-sq*.2),s*(alert?1.08:1),1/Math.sqrt(s)*(1-sq*.6)); _o.updateMatrix(); mesh.setMatrixAt(i,_o.matrix); }
     mesh.instanceMatrix.needsUpdate=true; }
   XTICK.push(dt=>{ try{ tick(dt); }catch(e){ console.warn(e); } });
-  return { get list(){ return B; }, get mesh(){ return mesh; }, get rg(){ return rg; }, scatter(){ if(mesh) B.forEach(place); } };
+  return { get list(){ return B; }, get mesh(){ return mesh; }, get prints(){ return pm; }, foot:footprint, get rg(){ return rg; }, scatter(){ if(mesh) B.forEach(place); } };
 })();
 </script>
