@@ -589,6 +589,15 @@ body:has(#warbar:not([hidden])) #bossbar .bpo{width:32px!important;height:32px!i
 body:has(#warbar:not([hidden])) #bossbar .bmain{padding:2px 8px 3px 13px} body:has(#warbar:not([hidden])) #bossbar .nm{font-size:12px!important}
 body:has(#warbar:not([hidden])) #bossbar .bar.hp{height:10px;margin-top:2px} body:has(#warbar:not([hidden])) #bossbar #bossNum{font-size:8.5px}
 
+/* v328: 점령 띠 ↔ 보스 체력판 겹침 정리 — 보스판이 뜨면 점령 띠가 그 바로 아래 얇은 리본으로 내려가 붙음(보스판 글씨가 띠 밑에 비치지 않게) */
+#capbar{transition:opacity .25s,transform .25s,top .3s cubic-bezier(.2,1.2,.4,1),width .3s,padding .3s}
+body:has(#bossbar:not([hidden])) #capbar:not(.war){top:calc(max(6px,env(safe-area-inset-top)) + 58px);width:min(30vw,236px);padding:2px 9px 4px;font-size:11px;border-width:1.5px;border-radius:0 0 10px 10px;
+  background:linear-gradient(180deg,rgba(28,16,52,.9),rgba(12,8,28,.9));box-shadow:0 0 0 1px #3a2208 inset,0 3px 8px rgba(0,0,0,.5),0 -2px 0 rgba(255,210,120,.35)}
+body:has(#bossbar:not([hidden])) #capbar:not(.war)::before{content:"";position:absolute;left:50%;top:-7px;width:2px;height:6px;margin-left:-1px;background:linear-gradient(#ffcf4a,#8a5a10);box-shadow:-40px 0 0 #b08030,40px 0 0 #b08030}
+body:has(#bossbar:not([hidden])) #capbar:not(.war) .tr{height:6px;margin-top:2px}
+body:has(#bossbar:not([hidden])) #capbar:not(.war) small{font-size:9.5px}
+@media (orientation:portrait){ body:has(#bossbar:not([hidden])) #capbar:not(.war){top:calc(max(6px,env(safe-area-inset-top)) + 184px);width:min(56vw,236px)} }
+
 /* v90: 괴물 이름표 — 레벨 색 배지 · 정예 별 배지 · 보스 금테 리본 */
 .lbl .mbdg{position:relative;display:inline-block;flex:none;width:19px;height:22px;margin-right:-1px;text-shadow:none}
 .lbl .mbdg::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#f4f0e4,#9a948a 60%,#3e3a34);clip-path:polygon(50% 0,100% 13%,100% 55%,50% 100%,0 55%,0 13%)}
@@ -1074,7 +1083,7 @@ body.introOn #labels,body.introOn .hud,body.introOn #minimap,body.introOn #zoomB
 <script src="SkeletonUtils.js"></script>
 <script>
 /* ================= 신화 데이터: 네 세계 ================= */
-const VER="v327";
+const VER="v328";
 const REALMS=[
  { id:"eden", n:"에덴", sub:"천상의 왕국", icon:"✝", c1:"#ffd95e", c2:"#fff7d6", a:"#e9c46a", b:"#5c4a1c",
    ground:"#cfe3a8", ground2:"#b8d890", sky:"#9fd4ff", fog:"#dcefff", prop:"tree-gold",
@@ -17677,7 +17686,7 @@ window.__gw={regionBanner,PG,PLO,pgEnter,pgExit,pgBegin,pgHostStart,pgData,pgBoa
 if("serviceWorker" in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 <!--auto-update--><script>
-(function(){ var CUR="68c98713";
+(function(){ var CUR="f021cf46";
   function check(){ if(!/^https?:/.test(location.protocol)) return;
     fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){
       if(!j||!j.v||j.v===CUR) return; var k="upd:"+location.pathname; if(sessionStorage.getItem(k)===j.v) return; sessionStorage.setItem(k,j.v);
