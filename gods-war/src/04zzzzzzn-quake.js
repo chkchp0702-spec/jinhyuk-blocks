@@ -47,10 +47,10 @@ const QUAKE=(()=>{ if(typeof THREE==="undefined"||typeof scene==="undefined") re
     dust=new THREE.Points(dg,new THREE.PointsMaterial({size:2.6,map:dustTex(),transparent:true,opacity:0,depthWrite:false,color:0xd9c7a8}));
     dust.frustumCulled=false; dust.userData.noOutline=true; dust.userData.noLod=true; dust.visible=false; scene.add(dust); for(let i=0;i<ND;i++) du.push({}); }
   const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _e=new THREE.Euler(), _p=new THREE.Vector3(), _s=new THREE.Vector3(1,1,1), _c=new THREE.Color();
-  function slam(x,z){ if(typeof hAt!=="function") return; if(!crack) init(); const realm=G.realm in GROUND?G.realm:2;
+  function slam(x,z,big){ if(typeof hAt!=="function") return; if(!crack) init(); const realm=G.realm in GROUND?G.realm:2;
     if(!TX[realm]){ const t=tex(realm); TX[realm]={c:t,g:glowTex(t.userData.lines)}; }
     crack.material.map=TX[realm].c; crack.material.needsUpdate=true; glow.material.map=TX[realm].g; glow.material.needsUpdate=true;
-    X=x; Z=z; Y=hAt(x,z); T=0; S=11; const rot=R(0,6.28);
+    X=x; Z=z; Y=hAt(x,z); T=0; S=big?15:11; const rot=R(0,6.28);
     for(const m of [crack,glow]){ m.position.set(x,Y+.12+(m===glow?.02:0),z); m.rotation.y=rot; m.visible=true; } glow.visible=HIGH();
     const [cr,cg,cb]=GROUND[realm]; const eco=ECO();
     // 돌판: 금 테두리에서 비스듬히 솟음
@@ -83,6 +83,10 @@ const QUAKE=(()=>{ if(typeof THREE==="undefined"||typeof scene==="undefined") re
     if(T>=6.5){ crack.visible=glow.visible=slabs.visible=rocks.visible=dust.visible=false; } }
   if(typeof useSkill==="function"){ const _us=useSkill; useSkill=function(i){ const before=(typeof P!=="undefined"&&P.sklCd)?P.sklCd[i||0]:1; const out=_us.apply(this,arguments);
     try{ const Sk=RM().skills[i||0]; if(Sk&&Sk.type==="dash"&&before<=0&&P.sklCd[i||0]>0) setTimeout(()=>{ try{ slam(P.x,P.z); }catch(e){ console.warn(e); } },300); }catch(e){} return out; }; }
+  /* v335: 보스·거대 보스가 쓰러지면 쓰러진 자리 땅이 크게 쩍 갈라져 몇 초 남음(같은 금·돌판·먼지, 크기 1.4배). 모습만 */
+  if(typeof killMob==="function"){ const _km=killMob; killMob=function(m){ let ok=false,x=0,z=0;
+    try{ ok=!!m&&!!(m.boss||m.titan)&&!m.arena&&!(typeof inDungeon==="function"&&inDungeon()); if(ok){ x=m.x; z=m.z; } }catch(e){ ok=false; }
+    const r=_km.apply(this,arguments); if(ok) setTimeout(()=>{ try{ slam(x,z,true); }catch(e){ console.warn(e); } },220); return r; }; }
   XTICK.push(dt=>{ try{ tick(dt); }catch(e){ console.warn(e); } });
   return {slam, get t(){ return T; }};
 })();
