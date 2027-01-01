@@ -81,6 +81,7 @@
     G.Tune && G.Tune.init(w, m);
     G.Tug && G.Tug.init(w, m);
     G.Piggy && G.Piggy.init(w, m);
+    G.Balloon && G.Balloon.start(w, m);
     G.Paint && G.Paint.init(w, m);
     G.Mugung && G.Mugung.init(w, m);
     G.Sponge && G.Sponge.init(w, m);
@@ -212,6 +213,7 @@
   { const attic = new THREE.Group(); G.Pals.init(attic); G.Dino.init(attic); }
   scene.background = null;
   G.Ride && G.Ride.init(scene, cam);
+  G.Balloon && G.Balloon.init(scene);
   G.Quest && G.Quest.init(scene);
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
   hl.visible = false; scene.add(hl);
@@ -871,6 +873,7 @@
     G.Harbor.update(dt, { L, cityView });
     G.Carnival.update(dt, { cam, time, night: nightU.value });
     G.Ride && G.Ride.update(run ? dt : 0, { cam, time, cityView, me: P, L, night: nightU.value });
+    if (started && G.Balloon) G.Balloon.update(run ? dt : 0, { cam, time, cityView, L }); // 🎈 둘이 타는 열기구
     if (started && G.Quest) G.Quest.update(run ? dt : 0, { cam, time, cityView, L });
     G.Juice && G.Juice.update(dt, { cam, L, time, cityView, me: P, sel, mode, started, paused, top: rv || bv });
     G.Looks.update(dt);

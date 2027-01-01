@@ -53,6 +53,7 @@ window.G = window.G || {};
   const flush = () => { try { localStorage.setItem('jc-adv-' + who, JSON.stringify(st)); } catch (e) { } };
   Q.lv = () => { if (!st) return 1; let l = 0; while (l < LV.length && st.xp >= LV[l]) l++; if (l >= LV.length) l = LV.length + Math.floor((st.xp - LV[LV.length - 1]) / 400); return Math.max(1, l); };
   const lvBase = l => (l <= LV.length ? LV[l - 1] : LV[LV.length - 1] + (l - LV.length) * 400), lvNext = l => (l < LV.length ? LV[l] : LV[LV.length - 1] + (l - LV.length + 1) * 400);
+  Q.gain = xp => { if (on && st && xp > 0) gain(xp); }; // 🎈 열기구 착륙(balloon.js)처럼 다른 놀이가 주는 ⭐
   Q.unlocked = k => !on || !st ? true : Q.lv() >= (UNLOCK[k] || 1);
   const nShard = () => Object.keys(st.sh).length, nChest = () => Object.keys(st.tr).length;
   const title = l => TITLE[Math.min(TITLE.length - 1, l - 1)];

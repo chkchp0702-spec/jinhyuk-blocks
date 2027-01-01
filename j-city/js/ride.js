@@ -145,6 +145,7 @@ window.G = window.G || {};
     const v = V[t]; if (!v || mode() !== 'creative') return false;
     if (!unlocked(v.k)) { G.toast('🔒 ' + v.n + '은(는) 레벨 ' + v.lv + '에 열려요! 임무를 깨서 레벨을 올려요'); return false; }
     if (G.ui && G.ui.isCity && G.ui.isCity()) { G.toast('걸어 다닐 때 탈 수 있어요'); return false; }
+    if (G.Balloon && G.Balloon.on()) G.Balloon.off(); // 🎈 열기구에서 갈아타기
     if (busy()) { G.toast('🚗 지금 하는 놀이를 끝내고 타요'); return false; }
     if (cur) off('', true);
     let wt = null; if (t === 2) { wt = waterNear(); if (!wt) { G.toast('🛶 배는 물가에서 탈 수 있어요! 호수나 강 옆으로 가요'); return false; } }
@@ -170,7 +171,7 @@ window.G = window.G || {};
     if (dist >= 1 && G.Quest && G.Quest.ev) { G.Quest.ev('ride', Math.round(dist), V[t].k); } dist = 0;
     if (!quiet) { G.Snd && G.Snd.rideOff && G.Snd.rideOff(); G.toast(msg || V[t].i + ' ' + V[t].n + '에서 내렸어요' + (t === 5 && P.fly ? ' (날기는 켜 뒀어요)' : '')); }
   }
-  R.riding = () => cur;
+  R.riding = () => cur || (G.Balloon && G.Balloon.on() ? 6 : 0); // 🎈 열기구(balloon.js)를 탄 동안에도 블록을 안 건드려요
   R.off = () => off('', true);
   R.mount = mount;
   R.list = () => V.slice(1).map((v, i) => ({ id: i + 1, k: v.k, n: v.n, lv: v.lv, open: unlocked(v.k) }));
@@ -195,7 +196,7 @@ window.G = window.G || {};
 
   // ---------- 화면 ----------
   R.cam = function (cam) {
-    if (!cur) return false;
+    if (!cur) return !!(G.Balloon && G.Balloon.cam(cam)); // 🎈 열기구 화면
     const v = V[cur], w = W(), ep = Math.max(-1.25, Math.min(0.45, P.pitch - 0.3)), cp = Math.cos(ep);
     const fx = -Math.sin(P.yaw) * cp, fy = Math.sin(ep), fz = -Math.cos(P.yaw) * cp, tx = P.x, ty = P.y + 1.55, tz = P.z;
     let d = v.camD;
@@ -209,7 +210,7 @@ window.G = window.G || {};
     scene = sc; K = G.Carnival.kit;
     const br = $('bRide'), box = $('rideBox'), list = $('rideList'); if (!br) return;
     const draw = () => { list.innerHTML = V.slice(1).map((v, i) => { const op = unlocked(v.k); return `<button data-v="${i + 1}" class="${op ? (cur === i + 1 ? 'on' : '') : 'lock'}"><i>${op ? v.i : '🔒'}</i><span>${v.n}<small>${op ? v.d : '레벨 ' + v.lv + '에 열려요'}</small></span></button>`; }).join(''); };
-    br.addEventListener('click', e => { e.stopPropagation(); if (cur) { off(); box.hidden = true; return; } box.hidden = !box.hidden; if (!box.hidden) { draw(); if (document.exitPointerLock) document.exitPointerLock(); } });
+    br.addEventListener('click', e => { e.stopPropagation(); if (cur) { off(); box.hidden = true; return; } if (G.Balloon && G.Balloon.on()) { G.Balloon.off(true); box.hidden = true; return; } box.hidden = !box.hidden; if (!box.hidden) { draw(); if (document.exitPointerLock) document.exitPointerLock(); } });
     $('rideClose').addEventListener('click', e => { e.stopPropagation(); box.hidden = true; });
     box.addEventListener('pointerdown', e => e.stopPropagation());
     list.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; if (mount(+b.dataset.v)) box.hidden = true; });
@@ -249,7 +250,7 @@ window.G = window.G || {};
     // 형제 탈것
     const peers = G.Net && G.Net.peers || {};
     for (const who in peers) {
-      const p = peers[who], t = creative && p.online && p.mesh && p.mesh.visible ? Math.max(0, Math.min(5, p.veh | 0)) : 0, own = 'p' + who;
+      const p = peers[who], t = creative && p.online && p.mesh && p.mesh.visible ? ((p.veh | 0) > 5 ? 0 : Math.max(0, p.veh | 0)) : 0 /* 6 = 🎈 열기구(balloon.js 가 그려요) */, own = 'p' + who;
       hideOthers(own, t); if (!t) { if (peerSt[who]) peerSt[who].t = 0; continue; }
       const s = peerSt[who] || (peerSt[who] = { h: p.yaw + Math.PI, x: p.x, z: p.z, sp: 0, ph: 0, t: 0 });
       if (s.t !== t) { s.t = t; s.x = p.x; s.z = p.z; s.h = p.yaw + Math.PI; }
