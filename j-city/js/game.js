@@ -100,22 +100,31 @@
   }
   const queue = [];
   G.queueOps = ops => { for (const o of ops) queue.push(o); };
-  function flush() { while (queue.length) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); } }
-  function doSave() {
+  function flush() { if (queue.length) for (const o of queue.splice(0)) W.setBlock(o[0], o[1], o[2], o[3]); }
+  // 💾 저장 (1/1 — 속도): 예전엔 6초마다 세상의 블록 기록 전부를 글자로 바꿔 통째로 다시 썼어요(큰 세상일수록 뚝 멈춤).
+  //    이제 블록 기록 글자는 블록이 바뀌었을 때만 새로 만들고, 내용이 똑같으면 쓰지 않아요. 걷기만 할 땐 30초에 한 번만 써요.
+  let eVer = -1, eObj = null, eStr = '{}', nVer = -1, nStr = '{}', lastStr = '', lastKey = '', lastAt = -1e9, savedVer = '';
+  function doSave(soft) {
     flush();
     try {
       if (!who || !KEYS[mode]) return;
-      localStorage.setItem(KEYS[mode], JSON.stringify({ who, sz: mode === 'creative' ? W.SX : undefined, net: G.Net.dump(), e: W.edits, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp }));
+      const ev = W.editVer(), nv = G.Net.ver(), ver = ev + ':' + nv, now = performance.now();
+      if (soft === true && now - lastAt < (ver === savedVer ? 30000 : 8000)) return; // 저절로 하는 저장: 짓는 중엔 8초, 걷기만 할 땐 30초에 한 번 (나갈 때·화면을 내릴 때는 언제나 바로 저장)
+      if (ev !== eVer || W.edits !== eObj) { eVer = ev; eObj = W.edits; eStr = JSON.stringify(W.edits); }
+      if (nv !== nVer) { nVer = nv; nStr = JSON.stringify(G.Net.dump()); }
+      const head = JSON.stringify({ who, sz: mode === 'creative' ? W.SX : undefined, inv, coins: C.coins, food: C.food, pop: C.pop, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), stage: C.stage, day: C.day, t: C.t, p: [P.x, P.y, P.z, P.yaw, P.pitch], hp: P.hp });
+      if (head === lastStr && ver === savedVer && KEYS[mode] === lastKey) return; // 바뀐 게 없으면 안 써요
+      localStorage.setItem(KEYS[mode], head.slice(0, -1) + ',"net":' + nStr + ',"e":' + eStr + '}'); lastStr = head; lastKey = KEYS[mode]; lastAt = now; savedVer = ver;
     } catch (e) { }
   }
   let saveT = null;
-  const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(doSave, 1500); };
+  const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(doSave, Math.max(2500, 8000 - (performance.now() - lastAt))); }; // 블록을 바꾼 뒤 저장 — 8초에 한 번까지만
   G.queueSave = queueSave;
 
   // ---------- 3D 화면 ----------
   const cv = $('cv');
   const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
-  ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); G.ren = ren;
   const scene = G.scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fd3ff);
   scene.fog = new THREE.Fog(0x8fd3ff, 30, 85);
@@ -162,16 +171,19 @@
   W.dirty.clear();
   // 가까운 땅만 그려요 (큰 세상이라 전부 그리면 느려요)
   function unload(k) { const m = meshes[k]; scene.remove(m.s, m.w); m.s.geometry.dispose(); m.w.geometry.dispose(); delete meshes[k]; }
+  let sCx = -9, sCz = -9, sR = -9, sMore = true; // 같은 칸에 서 있고 더 그릴 땅이 없으면 아무것도 안 해요 (예전엔 매 화면마다 땅 조각 170개를 다 살폈어요)
   function stream(fx, fz, R, budget) {
     const cx0 = Math.floor(fx / W.CH), cz0 = Math.floor(fz / W.CH);
-    for (const k in meshes) { const [a, b] = k.split(',').map(Number); if (Math.max(Math.abs(a - cx0), Math.abs(b - cz0)) > R + 1) unload(k); }
+    if (cx0 === sCx && cz0 === sCz && R === sR && !sMore) return;
+    if (cx0 !== sCx || cz0 !== sCz || R !== sR) for (const k in meshes) { const [a, b] = k.split(',').map(Number); if (Math.max(Math.abs(a - cx0), Math.abs(b - cz0)) > R + 1) unload(k); }
+    sCx = cx0; sCz = cz0; sR = R;
     const want = [];
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
       const a = cx0 + dx, b = cz0 + dz;
       if (a < 0 || b < 0 || a >= W.NCX || b >= W.NCZ || meshes[a + ',' + b]) continue;
       want.push([dx * dx + dz * dz, a + ',' + b]);
     }
-    want.sort((p, q) => p[0] - q[0]);
+    want.sort((p, q) => p[0] - q[0]); sMore = want.length > budget;
     for (let i = 0; i < Math.min(budget, want.length); i++) rebuild(want[i][1]);
   }
   // 하늘: 해, 달, 별, 구름
@@ -193,7 +205,12 @@
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true }));
   scene.add(stars);
   // 그라데이션 하늘·두툼한 구름·발밑 그림자·반짝이 (fx.js)
-  G.FX.init(scene); G.Nature.init(scene); G.Life.init(scene); G.Weather.init(scene); G.Deco.init(scene); G.Splash.init(scene); G.Garden.init(scene); G.Voyage.init(scene); G.Harbor.init(scene); G.Pals.init(scene); G.Critters.init(scene); G.Blossom.init(scene); G.Glimmer.init(scene); G.Cozy.init(scene); G.Breeze.init(scene); G.Wonder.init(scene); G.Meadow.init(scene); G.Grove.init(scene); G.Frolic.init(scene); G.Hillside.init(scene); G.Festival.init(scene); G.Carnival.init(scene); G.Skyrail.init(scene); G.Dragon.init(scene); G.Parade.init(scene); G.Treetop.init(scene); G.Battle.init(scene); G.Skyisle.init(scene); G.Dino.init(scene); G.Volley.init(scene); G.Coaster.init(scene); G.Unicorn.init(scene); G.Firebird.init(scene); G.Hotspring.init(scene); G.Runes.init(scene); G.Sweets.init(scene); G.Toytown.init(scene); G.Rainbow.init(scene); G.Swing.init(scene); G.Gala.init(scene); G.Mill.init(scene); G.Gold.init(scene); G.Eve.init(scene); G.Merry.init(scene); G.Drift.init(scene); G.Melody.init(scene); G.Reel.init(scene); G.Peak.init(scene); G.Relic.init(scene); G.Wander.init(scene); G.Temple.init(scene); G.River.init(scene); G.Welcome.init(scene); G.Jolly.init(scene); G.Romp.init(scene); G.Snooze.init(scene); G.Twinkle.init(scene); G.Carnival.slim(scene); scene.background = null;
+  // 1/1 (사용자: "우리 애들이 설치한 거 제외하고는 다 없애"): 저절로 생기던 장식(동물·탈것·건물 볼거리 50여 가지)은 모두 없앴어요.
+  //   남은 것: 하늘·구름·발밑 그림자·반짝이(fx.js) · 비(weather.js) · 번개(nature.js) · 색종이(harbor.js) · 모양 도구(carnival.js·parade.js)
+  //   pals.js·dino.js 는 왕국 놀이(아기 오리·커다란 알)가 모양만 빌려 써요 → 화면에 안 붙는 다락(attic)에 만들어 두기만 해요.
+  G.FX.init(scene); G.Weather.init(scene); G.Nature.init(scene); G.Harbor.init(scene); G.Carnival.init(scene);
+  { const attic = new THREE.Group(); G.Pals.init(attic); G.Dino.init(attic); }
+  scene.background = null;
   G.Ride && G.Ride.init(scene, cam);
   G.Quest && G.Quest.init(scene);
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
@@ -692,7 +709,7 @@
     Object.assign(C, { coins: 60, food: 20, pop: 0, blds: [], stage: 0, happy: 60, day: 1, t: 0 });
     if (!isK()) C.t = 60;
     M.endNight(); C.s = C.stats(); if (isK()) C.syncWalkers(); P.spawn(); P.yaw = P.pitch = 0; P.hp = P.maxHp;
-    G.Net.myEd = {}; G.Net.dirty();
+    G.Net.resetMine();
     for (const pb of G.Net.allBlds()) if (DEFS[pb.t]) G.queueOps(G.Bld.plan(pb.t, pb.x, pb.z, pb.y).ops);
     for (const w in G.Net.peers) for (const k in G.Net.peers[w].ed) { const [x, y, z] = k.split(',').map(Number); queue.push([x, y, z, G.Net.peers[w].ed[k]]); }
     for (const k in meshes) W.dirty.add(k);
@@ -743,14 +760,21 @@
 
   // ---------- 게임 루프 ----------
   let last = performance.now(), tickT = 1, hudT = 0, autoT = 5;
-  // 휴대폰이 버거워하면(6초 평균 초당 24장 아래) 화면 촘촘함을 한 단계씩만 낮춰서 다시 부드럽게 해요
-  let slowT = 0, slowN = 0;
+  // 🏎 부드러움 지킴이 (1/1): 3초마다 화면 빠르기를 재서, 초당 40장 아래면 한 단계씩 가볍게 해요
+  //    ① 화면 촘촘함 1.5 → 1 ② 보이는 거리 6 → 5 → 4 조각(안개도 같이 당겨요) ③ 촘촘함 0.85 → 0.7. 다시 올리지는 않아요(왔다 갔다 하면 더 거슬려요).
+  //    절전 모드처럼 초당 30장에 딱 묶인 기기는 느린 게 아니라서 그대로 둬요.
+  let slowT = 0, slowN = 0, slowMin = 1e9, viewR = 6, warm = 0;
   function keepSmooth(ms) {
-    if (!started || paused || ms > 250) { slowT = slowN = 0; return; } // 쉬는 중·다른 앱 보는 중은 빼고
-    slowT += ms; slowN++; if (slowT < 6000) return;
-    const avg = slowT / slowN, r = ren.getPixelRatio(); slowT = slowN = 0;
-    if (avg > 42 && r > 1) ren.setPixelRatio(Math.max(1, r - 0.25));
+    if (!started || paused || ms > 250) { slowT = slowN = 0; slowMin = 1e9; return; } // 쉬는 중·다른 앱 보는 중은 빼고
+    if (warm < 4000) { warm += ms; return; } // 막 들어와서 땅을 그리는 동안은 재지 않아요
+    slowT += ms; slowN++; if (ms < slowMin) slowMin = ms; if (slowT < 3000) return;
+    const avg = slowT / slowN, capped = slowMin > 29 && avg < 37, r = ren.getPixelRatio(); slowT = slowN = 0; slowMin = 1e9;
+    if (avg <= 25 || capped) return;
+    if (r > 1) ren.setPixelRatio(Math.max(1, r - 0.25));
+    else if (viewR > 4) viewR--;
+    else if (r > 0.7) ren.setPixelRatio(Math.max(0.7, r - 0.15));
   }
+  G.quality = () => ({ px: ren.getPixelRatio(), viewR });
   function loop(now) {
     requestAnimationFrame(loop);
     keepSmooth(now - last);
@@ -780,13 +804,13 @@
       }
       if (mode === 'war') G.War.update(dt, time);
       M.tickPuffs(dt);
-      autoT -= dt; if (autoT <= 0) { autoT = 6; doSave(); }
+      autoT -= dt; if (autoT <= 0) { autoT = 6; doSave(true); }
     }
     if (started && isK()) C.update(run ? dt : 0, C.t >= DAY, time);
-    for (let i = 0; i < 90 && queue.length; i++) { const o = queue.shift(); W.setBlock(o[0], o[1], o[2], o[3]); }
+    if (queue.length) for (const o of queue.splice(0, 90)) W.setBlock(o[0], o[1], o[2], o[3]);
     let n = 0;
     for (const k of W.dirty) { W.dirty.delete(k); if (meshes[k]) { rebuild(k); if (++n >= 3) break; } }
-    if (mode) { const fx = cityView ? cvc.x : P.x, fz = cityView ? cvc.z : P.z; stream(fx, fz, cityView ? Math.min(9, Math.ceil(cvc.h / 14) + 3) : 6, started ? 2 : 6); }
+    if (mode) { const fx = cityView ? cvc.x : P.x, fz = cityView ? cvc.z : P.z; stream(fx, fz, cityView ? Math.min(9, Math.ceil(cvc.h / 14) + 3) : viewR, started ? 2 : 6); }
     G.Net.update(dt);
     if (started) G.Fun.update(run ? dt : 0, { time, cityView, night: isK() && C.t >= DAY });
     if (started && G.Play) G.Play.update(run ? dt : 0, { time, cityView });
@@ -823,7 +847,7 @@
     if (WD > 0) sky.lerp(RAIN_C.setScalar(0.62 * Math.min(1, L + 0.1)), WD * 0.55);
     if (G.Nature.flash > 0) sky.lerp(FLASH_C, G.Nature.flash * 0.75);
     scene.fog.color.copy(sky);
-    scene.fog.near = (cityView ? cvc.h + 40 : 40) * (1 - WD * 0.3); scene.fog.far = (cityView ? cvc.h * 2.6 + 90 : 100) * (1 - WD * 0.25);
+    scene.fog.near = (cityView ? cvc.h + 40 : viewR * 6.7) * (1 - WD * 0.3); scene.fog.far = (cityView ? cvc.h * 2.6 + 90 : viewR * 16 + 4) * (1 - WD * 0.25);
     stars.material.opacity = Math.max(0, (0.75 - L) / 0.37);
     stars.visible = L < 0.75;
     nightU.value = isK() || mode === 'creative' ? Math.max(0, Math.min(1, (0.8 - L) / 0.42)) : 0; // 창조 세상도 ☀️ 단추로 밤이 돼요
@@ -844,62 +868,10 @@
     G.FX.update(dt, { cam, sky, L, dusk, time, cityView, sunPos: sun.visible ? sun.position : moon.position, kingdom: isK(), war: mode === 'war', me: cityView ? P : null });
     G.Nature.update(dt, { cam, sky, L, time, cityView, me: P, night: nightU.value });
     G.Weather.update(dt, { cam, L, time, cityView, on: started });
-    G.Life.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD, kingdom: isK() });
-    G.Deco.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Splash.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Garden.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Voyage.update(dt, { cam, L, time, cityView, me: P, night: nightU.value, rain: WD });
-    G.Harbor.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Pals.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Critters.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Blossom.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Glimmer.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Cozy.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Breeze.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Wonder.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Meadow.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Grove.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Frolic.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Hillside.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Festival.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Carnival.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Skyrail.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Dragon.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Parade.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Treetop.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Battle.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Skyisle.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Dino.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Volley.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Coaster.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Unicorn.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Firebird.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Hotspring.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Runes.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Sweets.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Toytown.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Rainbow.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Swing.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Gala.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Mill.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Gold.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Eve.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Merry.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Drift.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
+    G.Harbor.update(dt, { L, cityView });
+    G.Carnival.update(dt, { cam, time, night: nightU.value });
     G.Ride && G.Ride.update(run ? dt : 0, { cam, time, cityView, me: P, L, night: nightU.value });
     if (started && G.Quest) G.Quest.update(run ? dt : 0, { cam, time, cityView, L });
-    G.Melody.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Reel.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Peak.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Relic.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Wander.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Temple.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.River.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Welcome.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Jolly.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Romp.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Snooze.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
-    G.Twinkle.update(dt, { cam, L, time, cityView, me: P, night: nightU.value });
     G.Juice && G.Juice.update(dt, { cam, L, time, cityView, me: P, sel, mode, started, paused, top: rv || bv });
     G.Looks.update(dt);
 
@@ -1078,6 +1050,6 @@
     setTimeout(() => el.classList.add('old'), 12000);
   };
   requestAnimationFrame(loop);
-  addEventListener('pagehide', doSave);
+  addEventListener('pagehide', () => doSave());
   document.addEventListener('visibilitychange', () => { if (document.hidden) doSave(); });
 })(window.G);

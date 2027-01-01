@@ -29,9 +29,8 @@ window.G = window.G || {};
     return best;
   }
   function scan() {
-    const e = W.edits, list = [];
-    for (const k in e) {
-      if (e[k] !== B.ZIP) continue;
+    const list = [];
+    for (const k of W.where(B.ZIP)) {
       const c = k.split(',').map(Number);
       if (W.get(c[0], c[1], c[2]) !== B.ZIP) continue;
       list.push({ x: c[0], y: c[1], z: c[2], k, d: Math.hypot(P.x - c[0], P.z - c[2]) });

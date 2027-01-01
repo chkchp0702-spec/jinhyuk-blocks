@@ -191,8 +191,8 @@ window.G = window.G || {};
   }
   let scanT = 0, yard = null;
   function scan() { // 가장 가까운 마당 하나에만 골렘이 서 있어요
-    let best = null, bd = 60; const e = W.edits;
-    for (const k in e) { if (!is(e[k])) continue; const c = k.split(',').map(Number), d = Math.hypot(P.x - c[0], P.z - c[2]); if (d < bd && is(W.get(c[0], c[1], c[2]))) { bd = d; best = c; } }
+    let best = null, bd = 60;
+    for (const k of W.whereIn(B.TUG, B.TUG + 3)) { const c = k.split(',').map(Number), d = Math.hypot(P.x - c[0], P.z - c[2]); if (d < bd && is(W.get(c[0], c[1], c[2]))) { bd = d; best = c; } }
     yard = best ? yardOf(best[0], best[1], best[2]) : null;
   }
   function draw(dt) {

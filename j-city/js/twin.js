@@ -179,9 +179,8 @@ window.G = window.G || {};
   function tanksClear() { for (const k of [...tanks.keys()]) dropTank(k); }
   function tankScan() {
     const want = [];
-    const e = W.edits;
-    for (const k in e) {
-      const v = e[k]; if (!W.isTank(v)) continue;
+    for (const k of W.whereIn(W.B.TANK, W.B.TANKF + 19)) {
+      const v = W.edits[k];
       const c = k.split(',').map(Number);
       if (W.get(c[0], c[1], c[2]) !== v) continue;
       const d = Math.hypot(P.x - c[0] - 0.5, P.z - c[2] - 0.5);

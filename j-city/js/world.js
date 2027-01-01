@@ -171,7 +171,7 @@ window.G = window.G || {};
     [SX, SZ] = mode === 'creative' ? [768, 768] : mode === 'war' ? [176, 96] : [512, 256];
     NCX = SX / CH; NCZ = SZ / CH;
     data = new Uint8Array(SX * SY * SZ);
-    edits = {}; dirty.clear(); secOpen.clear();
+    edits = {}; track = null; editVer++; dirty.clear(); secOpen.clear();
     Object.assign(W, { SX, SZ, NCX, NCZ, mode, edits });
   }
   // 창조 세상: 끝없이 평평한 잔디밭
@@ -239,17 +239,30 @@ window.G = window.G || {};
     if (data[id(x, y, z)] === v) return;
     data[id(x, y, z)] = v;
     if (v !== B.SECRET && v !== B.QUIZ && secOpen.size) secOpen.delete(id(x, y, z));
-    edits[x + ',' + y + ',' + z] = v;
+    const k = x + ',' + y + ',' + z;
+    if (track) { const o = edits[k]; if (o >= TRACK0) { const a = track.get(o); if (a) a.delete(k); } if (v >= TRACK0) { let n = track.get(v); if (!n) track.set(v, n = new Set()); n.add(k); } }
+    edits[k] = v; editVer++;
     touch(x, z);
   }
+  // 🔎 특별한 블록 찾기(속도): 놀이·가구 같은 특별한 블록(51번부터)의 자리를 종류별로 한 번만 모아 두고, 블록이 바뀔 때 그 목록만 고쳐요.
+  //    (예전엔 놀이 30가지가 1초마다 세상의 모든 블록 기록을 처음부터 끝까지 훑어서 뚝뚝 끊겼어요)
+  const TRACK0 = 51, NONE = new Set();
+  let track = null, editVer = 0;
+  function where(v) {
+    if (!track) { track = new Map(); for (const k in edits) { const e = edits[k]; if (e >= TRACK0) { let s = track.get(e); if (!s) track.set(e, s = new Set()); s.add(k); } } }
+    if (v < TRACK0) { const s = new Set(); for (const k in edits) if (edits[k] === v) s.add(k); return s; }
+    return track.get(v) || NONE;
+  }
+  function* whereIn(lo, hi) { for (let v = lo; v <= hi; v++) yield* where(v); }
   function applyEdits(e) {
     for (const k in e) {
       const [x, y, z] = k.split(',').map(Number);
       if (inB(x, y, z)) { data[id(x, y, z)] = e[k]; edits[k] = e[k]; }
     }
+    track = null; editVer++;
     markAll();
   }
-  function reset() { edits = {}; W.edits = edits; secOpen.clear(); generate(); }
+  function reset() { edits = {}; W.edits = edits; track = null; editVer++; secOpen.clear(); generate(); }
 
   const FACES = [
     { d: [1, 0, 0], ax: [1, 2], s: 0.82, v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
@@ -370,5 +383,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, isTank, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, isTank, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty, where, whereIn, editVer: () => editVer };
 })(window.G);

@@ -136,8 +136,8 @@ window.G = window.G || {};
     }
 
     function scan() {
-      let best = null, bd = 70; const e = W.edits;
-      for (const k in e) { if (!is(e[k])) continue; const c = k.split(',').map(Number), d = Math.hypot(P.x - c[0], P.z - c[2]); if (d < bd && is(W.get(c[0], c[1], c[2]))) { bd = d; best = c; } }
+      let best = null, bd = 70;
+      for (const k of W.whereIn(o.base, o.base + 3)) { const c = k.split(',').map(Number), d = Math.hypot(P.x - c[0], P.z - c[2]); if (d < bd && is(W.get(c[0], c[1], c[2]))) { bd = d; best = c; } }
       yard = best ? yardOf(best[0], best[1], best[2]) : null;
     }
     M.init = function (w, m) {

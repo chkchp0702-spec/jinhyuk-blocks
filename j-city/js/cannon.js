@@ -19,9 +19,8 @@ window.G = window.G || {};
   // ---------- 대포 찾기 · 포신 그리기 ----------
   let guns = [], scanT = 0;
   function scan() {
-    const e = W.edits, list = [];
-    for (const k in e) {
-      if (e[k] !== B.CANNON) continue;
+    const list = [];
+    for (const k of W.where(B.CANNON)) {
       const c = k.split(',').map(Number);
       if (W.get(c[0], c[1], c[2]) !== B.CANNON) continue;
       list.push({ x: c[0], y: c[1], z: c[2], k, d: Math.hypot(P.x - c[0] - 0.5, P.z - c[2] - 0.5), yaw: 0 });

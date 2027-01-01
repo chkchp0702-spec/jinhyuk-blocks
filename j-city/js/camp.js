@@ -19,9 +19,8 @@ window.G = window.G || {};
   // ---------- 모닥불 찾기 ----------
   let fires = [], scanT = 0;
   function scan() {
-    const e = W.edits, list = [];
-    for (const k in e) {
-      if (e[k] !== B.CAMP) continue;
+    const list = [];
+    for (const k of W.where(B.CAMP)) {
       const c = k.split(',').map(Number);
       if (W.get(c[0], c[1], c[2]) !== B.CAMP) continue;
       list.push({ x: c[0], y: c[1], z: c[2], k, cx: c[0] + 0.5, cz: c[2] + 0.5, d: Math.hypot(P.x - c[0] - 0.5, P.z - c[2] - 0.5) });

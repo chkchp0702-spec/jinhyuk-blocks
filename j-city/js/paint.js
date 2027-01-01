@@ -26,7 +26,7 @@ window.G = window.G || {};
   Pt.recv = function (x, y, z, v) {
     const k = key(x, y, z);
     if (who === 'jh' && is(v) && mineAt[k] && time - mineAt[k].t < 1 && W.get(x, y, z) === mineAt[k].v) { G.Net.edit(x, y, z, mineAt[k].v); return true; }
-    delete G.Net.myEd[k]; return false; // 이제 그 칸의 진짜 기록은 형제 쪽이에요
+    delete G.Net.myEd[k]; G.Net.bump(); return false; // 이제 그 칸의 진짜 기록은 형제 쪽이에요
   };
 
   // ---------- 날아가는 물감 공 ----------

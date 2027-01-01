@@ -35,7 +35,8 @@ function MiniMQTT(url,opt){
   Net.name = w => NAMES[w] || w;
   Net.other = w => (w === 'jh' ? 'jy' : 'jh');
   // 저장에서 친구 마을 정보 불러오기/내보내기
-  Net.load = s => { if (!s) return; Net.myEd = s.myEd || {}; for (const w in (s.peers || {})) { const p = ensure(w); p.blds = s.peers[w].blds || []; p.ed = s.peers[w].ed || {}; p.pop = s.peers[w].pop || 0; p.fl = Net.okFlag(s.peers[w].fl); } };
+  Net.load = s => { if (!s) return; edVer++; Net.myEd = s.myEd || {}; idx = null; todo = []; for (const w in (s.peers || {})) { const p = ensure(w); p.blds = s.peers[w].blds || []; p.ed = s.peers[w].ed || {}; p.pop = s.peers[w].pop || 0; p.fl = Net.okFlag(s.peers[w].fl); } };
+  let edVer = 0; Net.ver = () => edVer; Net.bump = () => { edVer++; }; // 저장할 것이 바뀌었는지 (game.js 저장이 봐요)
   Net.dump = () => { const o = {}; for (const w in Net.peers) { const p = Net.peers[w]; o[w] = { blds: p.blds, ed: p.ed, pop: p.pop, fl: p.fl || null }; } return { myEd: Net.myEd, peers: o }; };
   // 마을 깃발 그림: 가로 10 × 세로 6 칸, 칸마다 색 번호 0~9
   Net.okFlag = f => (typeof f === 'string' && /^[0-9]{60}$/.test(f) ? f : null);
@@ -61,16 +62,59 @@ function MiniMQTT(url,opt){
     if (!p) p = Net.peers[w] = { who: w, blds: [], ed: {}, pop: 0, stage: 0, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, yaw: 0, last: 0, pq: 0, eq: 0, mesh: null, online: false };
     return p;
   }
+  // 🧩 내 블록 기록은 32칸 구역으로 나눠서, 바뀐 구역만 조금씩 보내요 (1/1 — 속도)
+  //    예전엔 블록 하나만 놓아도 2.5초마다 내가 놓은 블록 기록 전부를 서버 4곳에 보내고, 형제 기기는 그걸 4번씩 읽느라 뚝뚝 멈췄어요.
+  //    주제: f/<누구>/<구역> (서버가 마지막 것을 기억 → 나중에 들어온 형제도 다 받아요). 방금 놓은 블록은 예전처럼 e/ 로 바로 가요.
+  const rkOf = (x, z) => (x >> 5) + '_' + (z >> 5);
+  const rkOfKey = k => rkOf(+k.slice(0, k.indexOf(',')), +k.slice(k.lastIndexOf(',') + 1));
+  const T0 = Date.now();
+  let idx = null, regVer = {}, todo = [], sentAt = [], regT = 0;
+  function regions() { if (!idx) { idx = new Map(); for (const k in Net.myEd) { const r = rkOfKey(k); let s = idx.get(r); if (!s) idx.set(r, s = new Set()); s.add(k); } } return idx; }
+  function markReg(r) { regVer[r] = Date.now(); for (let i = 0; i < BROKERS.length; i++) (todo[i] || (todo[i] = new Set())).add(r); }
+  function regMsg(r) {
+    const s = regions().get(r), e = {};
+    if (s) for (const k of s) { const v = Net.myEd[k]; if (v === undefined) s.delete(k); else e[k] = v; }
+    return JSON.stringify({ q: regVer[r] || T0, e });
+  }
+  function sendRegs(all) { // 서버마다 한 번에 구역 하나씩 (같은 구역은 20초에 한 번만 — 그 사이 바뀐 건 e/ 로 이미 갔어요)
+    const now = Date.now(); let cr = null, cs = '';
+    for (let i = 0; i < clients.length; i++) {
+      const c = clients[i], t = todo[i]; if (!c || !c.ok || !t || !t.size) continue;
+      const sa = sentAt[i] || (sentAt[i] = {}); let n = 0;
+      for (const r of t) {
+        if (!all && now - (sa[r] || 0) < 20000) continue;
+        t.delete(r); sa[r] = now;
+        if (cr !== r) { cr = r; cs = regMsg(r); }
+        try { c.publish(ROOTN + 'f/' + me + '/' + r, cs, true); } catch (e) { }
+        if (!all || ++n >= 60) break;
+      }
+    }
+  }
+  Net.resetMine = function () { const old = [...regions().keys()]; edVer++; Net.myEd = {}; idx = new Map(); old.forEach(markReg); profDirty = true; };
+  function applyRegion(w, rk, d) {
+    const p = ensure(w); p.fq = p.fq || {}; p.rk = p.rk || {};
+    if (!((d.q || 0) > (p.fq[rk] || 0))) return; p.fq[rk] = d.q; edVer++;
+    const e = d.e && typeof d.e === 'object' ? d.e : {}, ops = [];
+    for (const k in e) if (p.ed[k] !== e[k]) { p.ed[k] = e[k]; const c = k.split(','); ops.push([+c[0], +c[1], +c[2], e[k]]); }
+    const prev = p.rk[rk]; if (prev) for (const k of prev) if (!(k in e)) delete p.ed[k];
+    p.rk[rk] = Object.keys(e);
+    const safe = ops.filter(o => !(G.isMine && G.isMine(o[0], o[1], o[2])));
+    if (safe.length) G.queueOps(safe);
+    G.netChanged && G.netChanged();
+  }
   const bkey = b => b.t + ':' + b.x + ':' + b.z;
   function applyProfile(w, d) {
     const p = ensure(w);
-    if ((d.q || 0) <= p.pq) return; p.pq = d.q || 0;
+    if ((d.q || 0) <= p.pq) return; p.pq = d.q || 0; edVer++;
     const old = new Map(p.blds.map(b => [bkey(b), b])), neu = new Map((d.blds || []).map(b => [bkey(b), b]));
     const ops = [];
     for (const [k, b] of old) if (!neu.has(k) && G.DEFS[b.t]) ops.push(...G.Bld.unplan(b));
     for (const [k, b] of neu) if (!old.has(k) && G.DEFS[b.t]) { ops.push(...G.Bld.plan(b.t, b.x, b.z, b.y).ops); if (p.online && old.size) G.toastOnce('nb' + k, NAMES[w] + '가 ' + G.DEFS[b.t].n + '을 지었어요!', 1); }
-    for (const k in (d.ed || {})) if (p.ed[k] !== d.ed[k]) { const [x, y, z] = k.split(',').map(Number); ops.push([x, y, z, d.ed[k]]); }
-    p.blds = d.blds || []; p.ed = d.ed || {}; p.pop = d.pop || 0; p.stage = d.st || 0; p.pet = d.pet || 0; p.cr = d.cr || 0; p.fl = Net.okFlag(d.fl); p.sk = (d.sk && typeof d.sk === 'object') ? d.sk : null; // ⭐ 받은 칭찬 스티커
+    if (d.ed) { // 예전 버전 형제가 보낸 통째 기록 (새 버전은 f/ 구역으로 따로 와요)
+      for (const k in d.ed) if (p.ed[k] !== d.ed[k]) { const [x, y, z] = k.split(',').map(Number); ops.push([x, y, z, d.ed[k]]); }
+      p.ed = d.ed; p.rk = {};
+    }
+    p.blds = d.blds || []; p.pop = d.pop || 0; p.stage = d.st || 0; p.pet = d.pet || 0; p.cr = d.cr || 0; p.fl = Net.okFlag(d.fl); p.sk = (d.sk && typeof d.sk === 'object') ? d.sk : null; // ⭐ 받은 칭찬 스티커
     const safe = ops.filter(o => !(G.isMine && G.isMine(o[0], o[1], o[2])));
     if (safe.length) G.queueOps(safe);
     G.netChanged && G.netChanged();
@@ -87,7 +131,9 @@ function MiniMQTT(url,opt){
     sp.scale.set(4.4, 0.7, 1); sp.position.y = 3.3; sp.renderOrder = 12; p.mesh.add(sp); p.bub = sp;
     clearTimeout(p.bubT); p.bubT = setTimeout(() => { if (p.bub === sp) { p.mesh.remove(sp); p.bub = null; } }, 5000);
   }
+  const rawSeen = new Map();
   function onMsg(topic, msg) {
+    if (msg.length > 160) { const sig = msg.length + ':' + msg.slice(0, 28); if (rawSeen.get(topic) === sig) return; rawSeen.set(topic, sig); } // 같은 글이 서버 4곳에서 와요 → 큰 것은 읽기 전에 걸러요
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     if (topic === ROOT + 'chat') {
       if (!d.w || d.w === me || !NAMES[d.w]) return;
@@ -102,6 +148,7 @@ function MiniMQTT(url,opt){
     if (!w || w === me || !NAMES[w]) return;
     const p = ensure(w);
     if (kind === 'p') applyProfile(w, d);
+    else if (kind === 'f') { if (parts[2]) applyRegion(w, parts[2], d); }
     else if (kind === 'm') {
       if ((d.q || 0) <= p.mq) return; p.mq = d.q;
       if (!p.online) { p.online = true; G.toast(NAMES[w] + '가 들어왔어요! 같이 놀아요'); }
@@ -109,7 +156,7 @@ function MiniMQTT(url,opt){
       if (!p.mesh) { p.mesh = avatar(w); p.x = d.x; p.y = d.y; p.z = d.z; }
       p.mesh.visible = true;
     } else if (kind === 'e') {
-      if ((d.q || 0) <= p.eq) return; p.eq = d.q;
+      if ((d.q || 0) <= p.eq) return; p.eq = d.q; edVer++;
       const ops = [];
       for (const [x, y, z, v] of d.e || []) { if (G.isMine && G.isMine(x, y, z)) continue; if (G.Paint && G.Paint.is(v) && G.Paint.recv(x, y, z, v)) continue; p.ed[x + ',' + y + ',' + z] = v; ops.push([x, y, z, v]); }
       G.queueOps(ops);
@@ -119,7 +166,7 @@ function MiniMQTT(url,opt){
   function open1(i) {
     const c = MiniMQTT(BROKERS[i], {
       clientId: 'jc_' + me + '_' + i + '_' + Math.random().toString(36).slice(2, 7), keepalive: 25,
-      onconnect: () => { Net.up++; c.subscribe(ROOTN + 'p/+'); c.subscribe(ROOTN + 'm/+'); c.subscribe(ROOTN + 'e/+'); c.subscribe(ROOT + 'chat'); HANDLERS.forEach(h => c.subscribe(ROOTN + h.sub)); profDirty = true; },
+      onconnect: () => { Net.up++; c.subscribe(ROOTN + 'p/+'); c.subscribe(ROOTN + 'm/+'); c.subscribe(ROOTN + 'e/+'); c.subscribe(ROOTN + 'f/+/+'); c.subscribe(ROOT + 'chat'); HANDLERS.forEach(h => c.subscribe(ROOTN + h.sub)); profDirty = true; todo[i] = new Set(regions().keys()); sentAt[i] = {}; },
       onclose: () => { Net.up = Math.max(0, Net.up - 1); },
       onmessage: onMsg
     });
@@ -133,6 +180,7 @@ function MiniMQTT(url,opt){
     let hideT = null;
     document.addEventListener('visibilitychange', () => {
       clearTimeout(hideT);
+      if (document.hidden) sendRegs(true); // 나가기 전에 아직 못 보낸 구역을 마저 보내요
       if (document.hidden) hideT = setTimeout(() => { clients.forEach(c => c && c.close()); clients = []; Net.up = 0; }, 30000);
       else if (!clients.length) BROKERS.forEach((u, i) => open1(i));
     });
@@ -148,8 +196,13 @@ function MiniMQTT(url,opt){
     G.onChat && G.onChat(me, text);
     if (Net.started && !Net.off) sendAll(ROOT + 'chat', { q: ++q, w: me, t: text }, false);
   };
-  Net.edit = function (x, y, z, v) { Net.myEd[x + ',' + y + ',' + z] = v; edQ.push([x, y, z, v]); profDirty = true; };
+  Net.edit = function (x, y, z, v) {
+    const k = x + ',' + y + ',' + z, r = rkOf(x, z); Net.myEd[k] = v; edVer++; edQ.push([x, y, z, v]);
+    let s = regions().get(r); if (!s) idx.set(r, s = new Set()); s.add(k); markReg(r);
+  };
   Net.dirty = () => { profDirty = true; };
+  let sentPop = -1, sentSt = -1;
+  Net._fake = c => { clients[0] = c; todo[0] = new Set(regions().keys()); sentAt[0] = {}; Net.up = 1; }; // 점검용 가짜 서버
   Net.update = function (dt) {
     // 친구 움직임 부드럽게
     const now = performance.now();
@@ -165,10 +218,12 @@ function MiniMQTT(url,opt){
     Net.state = o && o.online ? NAMES[Net.other(me)] + '와 함께 · 접속 중' : NAMES[Net.other(me)] + ' 기다리는 중';
     posT -= dt; if (posT <= 0) { posT = 0.25; sendAll(ROOTN + 'm/' + me, { q: ++q, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.yaw.toFixed(2), h: P.zip && !P.cn ? 1 : 0, c: P.cn | 0, s: P.sit | 0, g: P.pig | 0, v: P.veh | 0 }, false); }
     edT -= dt; if (edT <= 0 && edQ.length) { edT = 0.3; sendAll(ROOTN + 'e/' + me, { q: ++q, e: edQ.splice(0, 400) }, false); }
+    regT -= dt; if (regT <= 0) { regT = 0.35; sendRegs(false); }
     profT -= dt;
+    if (C.pop !== sentPop || C.stage !== sentSt) profDirty = true; // 인구·단계가 바뀌면 알려요
     if (profDirty && profT <= 0) {
-      profT = 2.5; profDirty = false;
-      sendAll(ROOTN + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), ed: Net.myEd, pop: C.pop, st: C.stage, pet: G.Fun ? G.Fun.hasPet() : 0, cr: G.Fun ? G.Fun.hasCrown() : 0, fl: G.Fun && G.Fun.myFlag ? G.Fun.myFlag() : null, sk: G.Brain && G.Brain.mySk ? G.Brain.mySk() : null }, true);
+      profT = 2.5; profDirty = false; sentPop = C.pop; sentSt = C.stage;
+      sendAll(ROOTN + 'p/' + me, { q: ++q, blds: C.blds.map(b => ({ t: b.t, x: b.x, z: b.z, y: b.y })), pop: C.pop, st: C.stage, pet: G.Fun ? G.Fun.hasPet() : 0, cr: G.Fun ? G.Fun.hasCrown() : 0, fl: G.Fun && G.Fun.myFlag ? G.Fun.myFlag() : null, sk: G.Brain && G.Brain.mySk ? G.Brain.mySk() : null }, true);
     }
   };
 })(window.G);
