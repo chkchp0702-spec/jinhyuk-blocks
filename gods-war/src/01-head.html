@@ -526,6 +526,11 @@ body.eco .row.rr3::before{animation:none;display:none}
 @keyframes rrStar{0%,100%{transform:scale(.55) rotate(0);opacity:.35}45%{transform:scale(1.15) rotate(45deg);opacity:1}70%{transform:scale(.8) rotate(80deg);opacity:.7}}
 .row.rr3 .t .rar{animation:rrTag 2.8s ease-in-out infinite}
 @keyframes rrTag{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 4px rgba(255,207,74,.9))}}
+/* v334: 영웅·신화 장비 칸 아이콘 뒤에 등급 색 빛 테두리가 천천히 빙 돎(transform 만) */
+.row.rr2 .ic,.row.rr3 .ic{isolation:isolate;overflow:visible}
+.row .ic .icHalo{position:absolute;inset:-8px;border-radius:50%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--rc) 85%,#fff) 40deg,transparent 95deg,transparent 180deg,color-mix(in srgb,var(--rc) 85%,#fff) 220deg,transparent 275deg,transparent 360deg);-webkit-mask:radial-gradient(circle closest-side,transparent 66%,#000 76%,#000 86%,transparent 100%);mask:radial-gradient(circle closest-side,transparent 66%,#000 76%,#000 86%,transparent 100%);opacity:.95;animation:icHalo 6s linear infinite;will-change:transform}
+.row.rr3 .ic .icHalo{inset:-9px;opacity:1;animation-duration:4.5s;background:conic-gradient(from 0deg,transparent 0deg,#ffe48a 30deg,#fffbe8 45deg,transparent 90deg,#ffcf4a 120deg,transparent 150deg,transparent 180deg,#ffe48a 210deg,#fffbe8 225deg,transparent 270deg,#ffcf4a 300deg,transparent 330deg)}
+@keyframes icHalo{to{transform:rotate(360deg)}}
 /* v45: 머리 위 체력바 — 금테·눈금·광택·흰 잔상·낮으면 깜빡 */
 .lbl .hp{position:relative;width:74px;height:7px;margin:4px auto 0;border-radius:3px;overflow:hidden;background:linear-gradient(180deg,#2a1530,#0b0410);box-shadow:0 0 0 1px #2a1606,0 0 0 2px rgba(255,214,120,.8),0 2px 3px 2px rgba(0,0,0,.55)}
 .lbl .hp i,.lbl .hp s{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:2px;text-decoration:none}
@@ -783,7 +788,7 @@ body.eco .mbtn.newdot,body.eco .mbtn.newdot::before{animation:none!important}
 .act.pot.pdrink .pbub{animation:pbBub .7s ease-out}
 .act.pot.pdrink .pbub.b2{animation-delay:.08s} .act.pot.pdrink .pbub.b3{animation-delay:.16s}
 .act.pot.pdrink .pbadge,.act.pot.pgain .pbadge{animation:pbBadge .45s cubic-bezier(.3,1.8,.5,1)}
-.act.pot.pdrink::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #9dffb8;box-shadow:0 0 14px #5dff9a;pointer-events:none;animation:pbRing .55s ease-out forwards;z-index:4}
+.act.pot.pdrink::before{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid #9dffb8;box-shadow:0 0 14px #5dff9a;pointer-events:none;animation:pbRing .55s ease-out forwards;z-index:4}
 .act.pot.pnope .pbot{animation:pbNope .34s ease-in-out}
 .act.pot.pnope .pbadge{background:linear-gradient(180deg,#ffb4a8,#e0392a);color:#fff;border-color:#4a0800}
 .act.pot.plow:not(.pempty){animation:pbLow .7s ease-out}
