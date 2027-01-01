@@ -54,9 +54,9 @@ if (r.has) { await p.waitForTimeout(1500); const r2 = await p.evaluate(() => { c
   r = await p.evaluate(() => { const L = __lof; L.NET.recv({ t: 'st', i: 'peerB', q: 1, r: 'elf', j: 'mage', l: 5, g: 0, rg: 0, a: 0, b: 'a', x: 3, z: 3, f: 0, co: '<script>,zz,' + 'x'.repeat(40) }); L.NET.recv({ t: 'st', i: 'peerC', q: 1, r: 'elf', j: 'mage', l: 5, g: 0, rg: 0, a: 0, b: 'a', x: 3, z: 3, f: 0, co: 12345 }); const o = L.PEERS.peerB, c = L.PEERS.peerC; return { b: o && o.cos, c: c && c.cos }; }); ok('이상한 꾸미기 글자는 무시', r.b && !r.b.w && !r.b.a && r.c && !r.c.w, r); } else console.log('  (netRecv 없음 — 건너뜀)');
 
 console.log('⑦ 속도 엔진');
-r = await p.evaluate(() => { const L = __lof, P = L.PERF, o = L.opt, log = {}; o.gov = true; o.auto = true; o.gfxLock = false; P.k = 1; P.rs = 1; P.hold = 0; P.cap30 = 0; P.upLock = 0;
+r = await p.evaluate(() => { const L = __lof, P = L.PERF, o = L.opt, log = {}; o.gov = true; o.auto = true; o.gfxLock = false; L.perfLv(0); P.hold = 0; P.cap30 = 0; P.upLock = 0;
   for (let i = 0; i < 20 * 6; i++) L.perfTick(1 / 20); log.slow = { k: P.k, rs: P.rs, gfx: o.gfx };      // 느린 폰: 초당 20장
-  for (let i = 0; i < 60 * 60; i++) L.perfTick(1 / 60); log.fast = { k: P.k, rs: P.rs, gfx: o.gfx };     // 빠른 폰: 초당 60장
+  for (let r = 0; r < 8; r++) { for (let i = 0; i < 60 * 30; i++) L.perfTick(1 / 60); L.perfCalm(); P.hold = 0; } log.fast = { k: P.k, rs: P.rs, gfx: o.gfx };     // 빠른 폰: 초당 60장
   o.gov = false; return log; });
 ok('느리면 해상도·양을 내림', r.slow.rs < 0.75 && r.slow.k <= 1, r.slow); ok('빨라지면 다시 올림', r.fast.k === 1 && r.fast.rs === 1, r.fast);
 r = await p.evaluate(() => { const L = __lof; L.P.x = 0; L.P.z = 46; return 1; }); await p.waitForTimeout(2500);

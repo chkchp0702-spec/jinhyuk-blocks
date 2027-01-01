@@ -136,7 +136,7 @@ if (['high', 'mid', 'low'].indexOf(opt.gfx) < 0) opt.gfx = 'high';
 // ───────── v3.0: ⚡ 속도 엔진 — 화면이 절대 버벅이지 않게 스스로 조절함 ─────────
 // 「자동」(기본): 1초마다 화면 빠르기를 재서 ① 해상도 ② 풀·나무·몬스터를 그리는 거리와 양 ③ 그래픽 단계 순서로 조금씩 내리고, 여유가 생기면 다시 올림
 if (opt.v3 !== 1) { opt.v3 = 1; opt.auto = true; opt.gfx = 'mid'; opt.gfxLock = false; delete opt.noHigh; }
-var PERF = { k: 1, rs: 1, mobFar: 60, fn: 0, acc: 0, n: 0, slow: 0, good: 0, bad: 0, hold: 3, upLock: 0, upWait: 20, probe: 0, pk: 1, prs: 1, fps: 60, cap30: 0, capN: 0, sweepT: 0, lodT: 0 };
+var PERF = { k: 1, rs: 1, mobFar: 60, fn: 0, acc: 0, n: 0, slow: 0, good: 0, bad: 0, hold: 3, upLock: 0, upWait: 20, probe: 0, plv: 0, lv: 0, lookT: 0, pend: 0, fps: 60, cap30: 0, capN: 0, sweepT: 0, lodT: 0 };
 function perfPR() { var cap = opt.gfx === 'low' ? 1.1 : 1.75, pr = Math.min(window.devicePixelRatio || 1, cap) * PERF.rs; return Math.max(0.55, Math.round(pr * 20) / 20); }
 function perfApply() { // k(양)·rs(해상도)가 바뀌었을 때 실제로 반영
   PERF.mobFar = opt.gfx === 'low' ? 30 + 8 * PERF.k : 32 + 18 * PERF.k;
@@ -153,40 +153,49 @@ function perfSweep() { // 그림자는 「최고」에서만 건물·바위도 �
 function perfSweepO(o, on) { if (o.userData.chr || o.userData.glb) return; if (o.isMesh && !o.isSkinnedMesh && !o.userData.natc) { if (o.userData.cs0 == null) o.userData.cs0 = o.castShadow ? 1 : 0; if (o.userData.cs0) o.castShadow = on; } var c = o.children; for (var i = 0; i < c.length; i++) perfSweepO(c[i], on); }
 function perfTick(rdt) {
   if (playing && (PERF.sweepT -= rdt) <= 0) { PERF.sweepT = 2.5; perfSweep(); } // rdt = 실제로 지난 시간(초). 프레임마다 부름
+  if (PERF.lookT > 0) PERF.lookT -= rdt; if (PERF.pend && !perfBusy()) { PERF.pend = 0; perfApply(); }
   PERF.fn++; if (!playing || paused || opt.gov === false || document.hidden) { PERF.acc = PERF.n = 0; return; }
   if (rdt > 0.25) { if ((PERF.hitch = (PERF.hitch || 0) + 1) < 4) { PERF.acc = PERF.n = 0; return; } if (rdt > 3) return; } else PERF.hitch = 0; // 잠깐 멈춘 것(지역 이동·앱 전환)은 세지 않음. 계속 느리면 진짜 느린 것
   if (PERF.hold > 0) { PERF.hold -= rdt; PERF.acc = PERF.n = 0; return; }
   PERF.acc += rdt; PERF.n++; if (PERF.upLock > 0) PERF.upLock -= rdt;
   if (PERF.acc < 1) return;
   var f = PERF.n / PERF.acc; PERF.acc = PERF.n = 0; PERF.fps = f;
-  var lo = PERF.cap30 ? 25 : 49, hi = PERF.cap30 ? 99 : 57.5, rsMin = 0.62, kMin = 0.3, ch = false;
+  var lo = PERF.cap30 ? 25 : 49, hi = PERF.cap30 ? 99 : 57.5, ch = false, top = PLV.length - 1;
   if (PERF.probe > 0) { // 방금 올려 봤는데 느려지면 바로 되돌리고 한동안 다시 안 올림
-    PERF.probe--; if (f < lo) { PERF.k = PERF.pk; PERF.rs = PERF.prs; PERF.probe = 0; PERF.upLock = PERF.upWait; PERF.upWait = Math.min(600, PERF.upWait * 2); perfApply(); return; }
+    PERF.probe--; if (f < lo) { perfLv(PERF.plv); PERF.probe = 0; PERF.upLock = PERF.upWait; PERF.upWait = Math.min(600, PERF.upWait * 2); perfSet(); return; }
   }
   if (f < lo) {
     PERF.good = 0; PERF.slow++;
     // 절전 모드 등으로 화면이 초당 30장에 묶인 폰: 줄여도 안 빨라지므로 괜히 화질만 깎지 않음
-    if (!PERF.cap30 && f > 27.5 && f < 31.5) { if (++PERF.capN >= 4 && PERF.rs <= 0.82) { PERF.cap30 = 1; PERF.rs = 0.9; PERF.k = 1; perfApply(); return; } } else PERF.capN = 0;
-    // 순서: 해상도를 80%까지 → 풀·나무·몬스터 양 → 그래도 느리면 해상도를 더 (화면이 뿌옇게 되는 것은 맨 마지막)
-    if (PERF.rs > 0.81) { PERF.rs = Math.max(0.8, PERF.rs - 0.1); ch = true; }
-    else if (PERF.k > kMin + 0.01) { PERF.k = Math.max(kMin, PERF.k - (f < lo * 0.7 ? 0.3 : 0.15)); ch = true; }
-    else if (PERF.rs > rsMin + 0.01) { PERF.rs = Math.max(rsMin, PERF.rs - 0.1); ch = true; }
-    else if (false) { PERF.k = Math.max(kMin, PERF.k - (f < lo * 0.7 ? 0.3 : 0.15)); ch = true; }
-    else if (f < (PERF.cap30 ? 20 : 30) && ++PERF.bad >= 4 && opt.auto && opt.gfx !== 'low') { PERF.bad = 0; if (opt.gfx === 'high') opt.noHigh = 1; PERF.rs = 0.8; PERF.k = 0.6; perfTier(opt.gfx === 'high' ? 'mid' : 'low'); return; }
-    if (opt.gfx === 'high' && opt.auto && PERF.slow >= 3 && PERF.rs < 0.75) { opt.noHigh = 1; PERF.rs = 0.9; PERF.k = 1; perfTier('mid'); return; } // 「최고」가 버거우면 바로 「좋게」로
+    if (!PERF.cap30 && f > 27.5 && f < 31.5) { if (++PERF.capN >= 4 && PERF.lv >= 2) { PERF.cap30 = 1; perfLv(1); perfSet(); return; } } else PERF.capN = 0;
+    // v3.1: 한 번 느렸다고 바로 내리지 않음(카메라를 돌릴 때 잠깐 느려지는 것 때문에 화질이 오르내리지 않게). 아주 느릴 때만 바로 내림
+    var hard = f < lo * 0.7;
+    if (PERF.slow >= (hard ? 1 : 2)) {
+      PERF.slow = 0;
+      if (PERF.lv < top) { perfLv(PERF.lv + 1); ch = true; }
+      else if (f < (PERF.cap30 ? 20 : 30) && ++PERF.bad >= 4 && opt.auto && opt.gfx !== 'low') { PERF.bad = 0; if (opt.gfx === 'high') opt.noHigh = 1; perfLv(3); perfTier(opt.gfx === 'high' ? 'mid' : 'low'); return; }
+    }
+    if (opt.gfx === 'high' && opt.auto && PERF.lv >= 4) { opt.noHigh = 1; perfLv(1); perfTier('mid'); return; } // 「최고」가 버거우면 바로 「좋게」로
   } else {
     PERF.slow = 0; PERF.bad = 0; if (f >= hi) PERF.good++; else PERF.good = 0;
-    if (PERF.good >= 4 && PERF.upLock <= 0) {
-      PERF.pk = PERF.k; PERF.prs = PERF.rs;
-      if (PERF.rs < 0.799) { PERF.rs = Math.min(0.8, PERF.rs + 0.1); ch = true; }
-      else if (PERF.k < 0.999) { PERF.k = Math.min(1, PERF.k + 0.15); ch = true; }
-      else if (PERF.rs < 0.999) { PERF.rs = Math.min(1, PERF.rs + 0.1); ch = true; }
+    if (PERF.good >= 6 && PERF.upLock <= 0) {
+      // v3.1: 놀이 도중에는 풀·나무·몬스터 양만 다시 올림. 선명도(해상도)는 지역을 옮길 때만 올림(perfCalm) — 화면 픽셀이 갑자기 바뀌는 것이 눈에 띄어서
+      if (PERF.lv > 0) { if (PLV[PERF.lv - 1][1] === PERF.rs) { PERF.plv = PERF.lv; perfLv(PERF.lv - 1); ch = true; } }
       else if (opt.auto && opt.gfx === 'mid' && !opt.noHigh && PERF.good >= 10) { perfTier('high'); return; }
       else if (opt.auto && opt.gfx === 'low' && PERF.good >= 12 && !PERF.triedMid) { PERF.triedMid = 1; perfTier('mid'); return; }
       if (ch) { PERF.probe = 3; PERF.good = 0; }
     }
   }
-  if (ch) perfApply();
+  if (ch) perfSet();
+}
+// v3.1: 화질 단계표 [양 k, 선명도 rs] — 한 칸씩만 움직임
+var PLV = [[1, 1], [0.8, 1], [0.8, 0.88], [0.6, 0.88], [0.6, 0.76], [0.45, 0.76], [0.3, 0.7], [0.3, 0.64]];
+function perfLv(n) { PERF.lv = Math.max(0, Math.min(PLV.length - 1, n | 0)); PERF.k = PLV[PERF.lv][0]; PERF.rs = PLV[PERF.lv][1]; }
+function perfBusy() { return typeof look !== 'undefined' && (look.id !== null || PERF.lookT > 0); } // 카메라를 돌리는 중 + 놓고 1.5초
+function perfSet() { if (perfBusy()) PERF.pend = 1; else { PERF.pend = 0; perfApply(); } } // 돌리는 중에는 화질을 바꾸지 않고, 손을 뗀 뒤에 바꿈
+function perfCalm() { // 지역을 옮길 때(어차피 화면이 바뀌는 순간): 요즘 빨랐으면 한 칸 올려 봄
+  if (opt.gov === false || !(PERF.lv > 0) || PERF.fps < (PERF.cap30 ? 28 : 55) || PERF.upLock > 0) return;
+  PERF.plv = PERF.lv; perfLv(PERF.lv - 1); PERF.probe = 3; PERF.good = 0; PERF.hold = 3; perfApply();
 }
 function saveOpt() { try { localStorage.setItem('lof-opt', JSON.stringify(opt)); } catch (e) {} }
 
@@ -540,7 +549,11 @@ var NET = (function () {
     var cv = document.createElement('canvas'); cv.width = 256; cv.height = 48;
     var tex = new T.CanvasTexture(cv), sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(4.6, 0.86, 1); sp.position.y = 3.9; sp.renderOrder = 6;
-    sp.userData.set = function (t) { var g = cv.getContext('2d'); g.clearRect(0, 0, 256, 48); g.font = '26px Jua, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#f3cf6b'; g.strokeText(t, 128, 32); g.fillText(t, 128, 32); tex.needsUpdate = true; };
+    sp.userData.set = function (t) { // v3.1: 이름이 길면 이름표가 옆으로 늘어남 (아주 길면 이름표 끝만 …)
+      var g = cv.getContext('2d'); g.font = '26px Jua, sans-serif'; var ch = Array.from(String(t)), W = 1024;
+      if (g.measureText(t).width > W - 24) { while (ch.length > 4 && g.measureText(ch.join('') + '…').width > W - 24) ch.pop(); t = ch.join('') + '…'; }
+      var w = Math.max(256, Math.min(W, Math.ceil(g.measureText(t).width) + 24)); if (cv.width !== w) { cv.width = w; tex.dispose(); } sp.scale.x = 4.6 * w / 256;
+      g = cv.getContext('2d'); g.clearRect(0, 0, w, 48); g.font = '26px Jua, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#f3cf6b'; g.strokeText(t, w / 2, 32); g.fillText(t, w / 2, 32); tex.needsUpdate = true; };
     return sp;
   }
   function dress(o) {
@@ -556,7 +569,7 @@ var NET = (function () {
       if (!RACES[d.r] || !JOBS[d.j] || !num(d.x, -WORLD_R, WORLD_R) || !num(d.z, -WORLD_R, WORLD_R) || !num(d.f, -10, 10) || !num(d.l, 1, MAX_LV)) return;
       if (!o) { if (Object.keys(PEERS).length >= 30) return; o = PEERS[d.i] = { x: d.x, z: d.z, f: d.f, race: d.r, job: d.j, lv: d.l, wg: Math.max(0, Math.min(4, d.g | 0)), adv: Math.max(0, Math.min(2, d.a | 0)), br: d.b === 'b' ? 'b' : 'a', rg: d.rg | 0, walk: 0, swing: 0, cos: cosParse(d.co), cs0: typeof d.co === 'string' ? d.co : '' }; dress(o); pill(); if ((d.rg | 0) === REG) msg('👥 ' + RACES[d.r].name + ' ' + JOBS[d.j].name + '이(가) 근처에 있음', 2); }
       else if (o.race !== d.r || o.job !== d.j || o.lv !== d.l || o.wg !== (d.g | 0) || o.adv !== (d.a | 0) || o.br !== (d.b === 'b' ? 'b' : 'a')) { o.race = d.r; o.job = d.j; o.lv = d.l; o.wg = Math.max(0, Math.min(4, d.g | 0)); o.adv = Math.max(0, Math.min(2, d.a | 0)); o.br = d.b === 'b' ? 'b' : 'a'; dress(o); }
-      var nm = typeof d.n === 'string' ? cleanName(d.n) : ''; if (nm !== (o.name || '')) { o.name = nm; dress(o); }
+      var nm = typeof d.n === 'string' ? cleanName(d.n) : (o.name || ''); if (nm !== (o.name || '')) { o.name = nm; dress(o); }
       var co = typeof d.co === 'string' ? d.co : ''; if (co !== (o.cs0 || '')) { o.cs0 = co; o.cos = cosParse(co); dress(o); } o.fy = d.fy ? 1 : 0;
       o.rg = d.rg | 0; o.mesh.visible = o.rg === REG;
       o.tx = d.x; o.tz = d.z; o.tf = d.f; o.m = d.m ? 1 : 0; o.dead = d.D ? 1 : 0; o.last = performance.now(); o.ce = num(d.ce, 1, 1e14) ? d.ce : 0; o.cs = num(d.cs, 0, 99999) ? Math.floor(d.cs) : 0; if (o.ce) ctSeen(o);
@@ -596,7 +609,7 @@ var NET = (function () {
     }
     if (upCount() > 0) {
       N.sendT -= dt;
-      if (N.sendT <= 0) { N.sendT = P.moving ? 0.2 : 1; send({ t: 'st', n: C.name || '', r: C.race, j: C.job, l: C.lv, g: myWg(), rg: REG, a: C.adv, b: C.br, x: +P.x.toFixed(1), z: +P.z.toFixed(1), f: +P.rot.toFixed(2), m: P.moving ? 1 : 0, D: P.dead > 0 ? 1 : 0, co: cosStr(C), fy: flying() ? 1 : 0, ce: ctOn() ? CT.end : 0, cs: CT.score }); }
+      if (N.sendT <= 0) { N.sendT = P.moving ? 0.2 : 1; send({ t: 'st', n: (C.name || '').length > 40 && (N.nmN = (N.nmN | 0) + 1) % 6 ? undefined : C.name || '', r: C.race, j: C.job, l: C.lv, g: myWg(), rg: REG, a: C.adv, b: C.br, x: +P.x.toFixed(1), z: +P.z.toFixed(1), f: +P.rot.toFixed(2), m: P.moving ? 1 : 0, D: P.dead > 0 ? 1 : 0, co: cosStr(C), fy: flying() ? 1 : 0, ce: ctOn() ? CT.end : 0, cs: CT.score }); }
     }
   }
   return { start: start, send: send, tick: tick, recv: recv, label: label, get id() { return id; }, redress: function (key) { for (var k in PEERS) if (JMDL[PEERS[k].job] === key) dress(PEERS[k]); } };
@@ -870,7 +883,7 @@ touch.addEventListener('pointermove', function (e) {
     joy.x = dx / mx; joy.y = dy / mx; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
   } else if (e.pointerId === look.id) {
     cam.yaw -= (e.clientX - look.x) * 0.006; cam.pitch = Math.max(0.12, Math.min(1.2, cam.pitch + (e.clientY - look.y) * 0.004));
-    look.x = e.clientX; look.y = e.clientY;
+    look.x = e.clientX; look.y = e.clientY; PERF.lookT = 1.5;
   }
 });
 function pUp(e) {
@@ -1017,14 +1030,22 @@ function step(dt) {
   NET.tick(dt); advStep(dt);
   var zn = zoneName(); if (zn !== zoneNow) { zoneNow = zn; $('zone').textContent = zn; }
 }
-function placeCam() {
+function placeCam(rdt) {
   if (cam.tx == null || Math.hypot(P.x - cam.tx, P.z - cam.tz) > 12) { cam.tx = P.x; cam.tz = P.z; } cam.tx += (P.x - cam.tx) * 0.22; cam.tz += (P.z - cam.tz) * 0.22; // 카메라가 부드럽게 따라옴
-  var cp = Math.cos(cam.pitch), tx = cam.tx, tz = cam.tz;
-  // 언덕·큰 건물이 카메라를 가리면 카메라를 당겨 옴 (v1.4)
-  var cd = cam.dist, ol = REG === 0 ? CAM_FOUNT.concat(OBST[0] || []) : OBST[REG], // 마을에서는 가운데 분수·수정도 카메라가 피함 (v2.3.2: 카메라가 수정 속에 들어가 화면이 하얗게 가려지던 것)
-       cdx = Math.sin(cam.yaw) * cp, cdy = Math.sin(cam.pitch), cdz = Math.cos(cam.yaw) * cp;
-  if (ol && ol.length) for (var cq = 1; cq <= 10; cq++) { var cf = cq / 10 * cam.dist, cpx = tx + cdx * cf, cpy = 2 + cdy * cf, cpz = tz + cdz * cf, chit = false; for (var ci = 0; ci < ol.length; ci++) { var co = ol[ci]; if (cpy < (co.h || 8) + 0.8 && Math.hypot(cpx - co.x, cpz - co.z) < co.r * 1.03 + 0.5) { chit = true; break; } } if (chit) { cd = Math.max(3, cf - cam.dist / 10 - 0.3); break; } }
-  cam.cd = cam.cd == null ? cd : cam.cd + (cd - cam.cd) * (cd < cam.cd ? 0.5 : 0.08);
+  // v3.1: 손가락을 따라 뚝뚝 끊겨 돌지 않게, 화면에 그리는 각도는 부드럽게 따라감 (움직이는 방향 계산은 cam.yaw 그대로)
+  var ck = 1 - Math.exp(-Math.min(0.1, rdt || 0.016) * 26);
+  if (cam.ry == null || !playing || Math.abs(cam.yaw - cam.ry) > 2.6) { cam.ry = cam.yaw; cam.rp = cam.pitch; } else { cam.ry += (cam.yaw - cam.ry) * ck; cam.rp += (cam.pitch - cam.rp) * ck; }
+  var cp = Math.cos(cam.rp), tx = cam.tx, tz = cam.tz;
+  // 언덕·큰 건물 속으로 카메라가 들어갈 때만 당겨 옴. (v3.1: 예전에는 영웅과 카메라 사이를 스치기만 해도 확 당겨져서, 화면을 돌릴 때마다 확대됐다 풀렸다 했음)
+  var cd = cam.dist, ol = REG === 0 ? CAM_FOUNT.concat(OBST[0] || []) : OBST[REG], // 마을에서는 가운데 분수·수정도 카메라가 피함
+       cdx = Math.sin(cam.ry) * cp, cdy = Math.sin(cam.rp), cdz = Math.cos(cam.ry) * cp, cin = false;
+  if (ol && ol.length) {
+    var cex = tx + cdx * cam.dist, cey = 2 + cdy * cam.dist, cez = tz + cdz * cam.dist;
+    for (var ce = 0; ce < ol.length; ce++) { var cb = ol[ce]; if (cey < (cb.h || 8) + 0.8 && Math.hypot(cex - cb.x, cez - cb.z) < cb.r + (cam.cin ? 1 : 0.15)) { cin = true; break; } }
+    if (cin) for (var cq = 1; cq <= 10; cq++) { var cf = cq / 10 * cam.dist, cpx = tx + cdx * cf, cpy = 2 + cdy * cf, cpz = tz + cdz * cf, chit = false; for (var ci = 0; ci < ol.length; ci++) { var co = ol[ci]; if (cpy < (co.h || 8) + 0.8 && Math.hypot(cpx - co.x, cpz - co.z) < co.r * 1.03 + 0.5) { chit = true; break; } } if (chit) { cd = Math.max(3.5, cf - cam.dist / 10 - 0.3); break; } }
+  }
+  cam.cin = cin;
+  cam.cd = cam.cd == null ? cd : cam.cd + (cd - cam.cd) * (1 - Math.exp(-Math.min(0.1, rdt || 0.016) * (cd < cam.cd ? 6 : 2.5))); // 당길 때도 풀 때도 스르륵
   var th = terrH(tx, tz); cam.th = cam.th == null ? th : cam.th + (th - cam.th) * 0.25; // 땅 높이를 따라 카메라도 오르내림
   var fl9 = FEEL.fly, cdk = cam.cd * (1 - 0.17 * FEEL.punch) * (1 + 0.22 * fl9); camera.position.set(tx + cdx * cdk, 2 + cam.th + cdy * cdk + fl9 * 2.6, tz + cdz * cdk); camera.position.y = Math.max(camera.position.y, terrH(camera.position.x, camera.position.z) + 1.4);
   if (TERR.u.value.x) { var ty0 = 2.2 + cam.th, need = camera.position.y; for (var tq = 3; tq <= 10; tq++) { var tf = tq / 10, hh = terrH(tx + cdx * cam.cd * tf, tz + cdz * cam.cd * tf) + 0.9; if (hh > ty0) need = Math.max(need, ty0 + (hh - ty0) / tf); } cam.ty = cam.ty == null ? need : cam.ty + (need - cam.ty) * 0.2; camera.position.y = Math.max(camera.position.y, cam.ty); } // 언덕이 시야를 가리면 카메라가 올라감
@@ -1032,6 +1053,24 @@ function placeCam() {
   camera.lookAt(tx, 2.2 + cam.th + FEEL.fly * 3.0, tz);
   sun.position.set(tx - 40, 55, tz + 30); sun.target.position.set(tx, 0, tz);
 }
+// v3.1: 미리 그려 두기 — 처음 보는 방향으로 돌릴 때, 그쪽 물건들을 그래픽 칩에 올리느라 화면이 뚝 끊기던 것을 막음.
+// 지역에 들어온 직후(와 늦게 도착하는 모델을 위해 몇 초 뒤 몇 번 더) 옆·뒤 세 방향을 아주 작은 그림으로 한 번씩 그려 둠
+var WARM = { n: 0, t: 0, q: [], rt: null, cam: null, ax: null };
+function warmStart() { WARM.n = 3; WARM.t = 0; WARM.q = [2.5, 6, 12, 20]; }
+function warmStep(rdt) {
+  if (!playing || paused) return;
+  if (WARM.n <= 0) { if (!WARM.q.length) return; WARM.t += rdt; if (WARM.t < WARM.q[0]) return; WARM.q.shift(); WARM.n = 3; }
+  if (look.id !== null) return; // 돌리는 중에는 하지 않음
+  try {
+    if (!WARM.rt) { WARM.rt = new T.WebGLRenderTarget(8, 8); WARM.cam = new T.PerspectiveCamera(104, 1, 0.3, 500); WARM.ax = new T.Vector3(0, 1, 0); }
+    var wc = WARM.cam; wc.position.copy(camera.position); wc.quaternion.copy(camera.quaternion); wc.rotateOnWorldAxis(WARM.ax, WARM.n * Math.PI / 2); wc.updateMatrixWorld(true);
+    renderer.setRenderTarget(WARM.rt); renderer.render(scene, wc);
+  } catch (e) { WARM.q.length = 0; }
+  renderer.setRenderTarget(null); WARM.n--; PERF.acc = PERF.n = 0; // 이 순간은 빠르기 재는 데서 뺌
+}
+// v3.1: 화면 크기 지킴이 — 폰을 가로·세로로 돌린 직후 그림 크기가 화면과 안 맞아 늘어나 보이는 일이 없게 (0.4초마다 확인)
+var sizeT = 0;
+function sizeWatch(rdt) { if ((sizeT -= rdt) > 0) return; sizeT = 0.4; var pr = renderer.getPixelRatio(); if (Math.abs(canvas.width - Math.floor(window.innerWidth * pr)) > 1 || Math.abs(canvas.height - Math.floor(window.innerHeight * pr)) > 1) resize(); }
 var last = 0;
 function frame(t) {
   requestAnimationFrame(frame);
@@ -1040,7 +1079,7 @@ function frame(t) {
   if (hitStop > 0) hitStop -= dt; // 치명타 순간 아주 잠깐 멈춤
   else if (playing && !paused) step(dt);
   else if (playing) {} else { cam.yaw += dt * 0.08; crystal.rotation.y += dt * 0.8; } // 첫 화면: 천천히 도는 마을
-  bgmStep(dt); placeCam();
+  bgmStep(dt); placeCam(rdt); warmStep(rdt); sizeWatch(rdt);
   if (opt.gfx === 'high') { try { ppRender(); } catch (e) { opt.gfx = 'mid'; renderer.setRenderTarget(null); applyGfx(); } } else renderer.render(scene, camera);
 }
 
@@ -1085,7 +1124,7 @@ $('bMenu').onclick = toggleMenu; $('bResume').onclick = toggleMenu;
 function gfxLabel() { return '그래픽: ' + (opt.auto ? '자동 🤖 (' + GFX_NAME[opt.gfx] + ')' : GFX_NAME[opt.gfx]) + ' · 초당 ' + Math.round(PERF.fps) + '장 · 선명도 ' + Math.round(PERF.rs * 100) + '% · 양 ' + Math.round(PERF.k * 100) + '%'; }
 $('bGfx').onclick = function () { // 자동 → 최고 → 좋게 → 가볍게 → 자동
   if (opt.auto) { opt.auto = false; opt.gfx = 'high'; } else if (opt.gfx === 'high') opt.gfx = 'mid'; else if (opt.gfx === 'mid') opt.gfx = 'low'; else { opt.auto = true; opt.gfx = 'mid'; delete opt.noHigh; }
-  opt.gfxLock = !opt.auto; PERF.k = 1; PERF.rs = 1; PERF.cap30 = 0; PERF.upLock = 0; PERF.upWait = 20; PERF.triedMid = 0; perfTier(opt.gfx); $('bGfx').textContent = gfxLabel(); };
+  opt.gfxLock = !opt.auto; perfLv(0); PERF.pend = 0; PERF.cap30 = 0; PERF.upLock = 0; PERF.upWait = 20; PERF.triedMid = 0; perfTier(opt.gfx); $('bGfx').textContent = gfxLabel(); };
 $('bBgm').onclick = function () { opt.bgm = opt.bgm === false; saveOpt(); $('bBgm').textContent = '배경 음악: ' + (opt.bgm === false ? '끔' : '켬'); };
 $('bBgm').textContent = '배경 음악: ' + (opt.bgm === false ? '끔' : '켬');
 $('bSnd').onclick = function () { opt.snd = !opt.snd; saveOpt(); $('bSnd').textContent = opt.snd ? '🔊' : '🔇'; };
@@ -1206,7 +1245,7 @@ function loadRegion(id) {
   mobs.forEach(function (m) { scene.remove(m.mesh); }); mobs.length = 0;
   projs.forEach(function (p) { scene.remove(p.mesh); }); projs.length = 0;
   slams.forEach(function (s) { scene.remove(s.mesh); }); slams.length = 0;
-  REG = id; var R = REGIONS[id]; terrSet(id);
+  REG = id; var R = REGIONS[id]; terrSet(id); perfCalm(); warmStart();
   r0Objs.forEach(function (o) { o.visible = id === 0 && !o.userData.gone; });
   if (id !== 0 && !regGroups[id]) buildRegion(id);
   for (var k in regGroups) { var rgOn = +k === id, rgG = regGroups[k]; rgG.visible = rgOn; if (rgOn && !rgG.parent) scene.add(rgG); else if (!rgOn && rgG.parent === scene) scene.remove(rgG); } // v3.0: 안 쓰는 지역은 장면에서 아예 뺌 (매 프레임 위치 계산을 안 하게)
@@ -1973,8 +2012,9 @@ function emote(k) { if (!EMO[k] || !P.mesh) return; if (EMO_AN[k] && !P.moving) 
 $('bEmo').onclick = function () { var p = $('emoP'); p.style.display = p.style.display === 'flex' ? 'none' : 'flex'; };
 $('emoP').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('button') : null; if (b) emote(+b.dataset.k); });
 $('emoP').innerHTML = EMO.map(function (c, k) { return '<button data-k="' + k + '">' + c + '</button>'; }).join('');
-function cleanName(v) { return String(v || '').replace(/[<>&"'\\]/g, '').trim().slice(0, 8); }
-$('bName').onclick = function () { var v = window.prompt('친구에게 보일 이름 (8글자까지)', C.name || ''); if (v == null) return; C.name = cleanName(v); save(); hud(); $('bName').textContent = '이름: ' + (C.name || '없음'); };
+function cleanName(v) { return String(v || '').replace(/[<>&"'\\]/g, '').replace(/\s+/g, ' ').trim(); } // v3.1: 길이 제한 없음
+function shortName(v, n) { v = Array.from(String(v || '')); n = n || 14; return v.length > n ? v.slice(0, n).join('') + '…' : v.join(''); } // 알림 글처럼 자리가 좁은 곳에서만 줄여 보여 줌
+$('bName').onclick = function () { var v = window.prompt('친구에게 보일 이름 (길이 제한 없음)', C.name || ''); if (v == null) return; C.name = cleanName(v); save(); hud(); $('bName').textContent = '이름: ' + (C.name || '없음'); };
 function v7Step(dt) {
   hazardStep(dt); towerStep(dt); ambStep(dt); fpsWatch(dt);
   if (emoT > 0) { emoT -= dt; if (emoT <= 0 && emoSp) { P.mesh.remove(emoSp); emoSp = null; } }
@@ -2569,9 +2609,9 @@ function ctStart() { if (!playing || ctOn()) return; CT.end = Date.now() + CT_LE
 function ctSeen(o) { // 친구가 대결을 시작했으면 나도 같이 시작
   if (!playing || o.ce <= Date.now() + 2000 || o.ce > Date.now() + CT_LEN + 5000 || CT.end === o.ce) return;
   if (ctOn() && CT.end <= o.ce) return; // 이미 하는 중이면 먼저 시작한 쪽을 따름
-  CT.end = o.ce; CT.score = 0; banner('🏁 ' + (o.name || '친구') + '의 사냥 대결!'); msg('3분 동안 누가 더 많이 잡나!', 3); SFX.lvup(); ctHud();
+  CT.end = o.ce; CT.score = 0; banner('🏁 ' + shortName(o.name || '친구') + '의 사냥 대결!'); msg('3분 동안 누가 더 많이 잡나!', 3); SFX.lvup(); ctHud();
 }
-function ctList() { var l = [{ n: C.name || '나', s: CT.score, me: 1 }]; for (var k in PEERS) { var o = PEERS[k]; if (o.ce === CT.end) l.push({ n: o.name || '친구', s: o.cs | 0 }); } return l.sort(function (a, b) { return b.s - a.s; }); }
+function ctList() { var l = [{ n: shortName(C.name || '나', 8), s: CT.score, me: 1 }]; for (var k in PEERS) { var o = PEERS[k]; if (o.ce === CT.end) l.push({ n: shortName(o.name || '친구', 8), s: o.cs | 0 }); } return l.sort(function (a, b) { return b.s - a.s; }); }
 var ctT = 0;
 function ctHud() {
   var e = $('ct'); if (!playing) { e.style.display = 'none'; return; } e.style.display = 'block';
@@ -2834,12 +2874,12 @@ function peerAssist(o, x, z, f, r) {
 var rvMe = 0;
 function reviveStep(dt) {
   for (var k in PEERS) { var o = PEERS[k]; if (!o.dead || o.rg !== REG || P.dead) { o.rvT = 0; continue; }
-    if (Math.hypot(o.x - P.x, o.z - P.z) < 3.2) { o.rvT = (o.rvT || 0) + dt; if (o.rvT > 0 && Math.floor(o.rvT * 4) !== Math.floor((o.rvT - dt) * 4)) floatText(o.x, 3.2, o.z, '🤝 일으키는 중…', 'xp'); if (o.rvT >= 1.5) { o.rvT = -4; NET.send({ t: 'rv', to: k }); msg('🤝 ' + (o.name || '친구') + '을(를) 일으켜 줬음!', 2.5); SFX.lvup(); burst(o.x, 1.5, o.z, 0x6fff8a, 30, 7, 0.8, 0.6, 4); } }
+    if (Math.hypot(o.x - P.x, o.z - P.z) < 3.2) { o.rvT = (o.rvT || 0) + dt; if (o.rvT > 0 && Math.floor(o.rvT * 4) !== Math.floor((o.rvT - dt) * 4)) floatText(o.x, 3.2, o.z, '🤝 일으키는 중…', 'xp'); if (o.rvT >= 1.5) { o.rvT = -4; NET.send({ t: 'rv', to: k }); msg('🤝 ' + shortName(o.name || '친구') + '을(를) 일으켜 줬음!', 2.5); SFX.lvup(); burst(o.x, 1.5, o.z, 0x6fff8a, 30, 7, 0.8, 0.6, 4); } }
     else if (o.rvT > 0) o.rvT = 0; }
 }
 function reviveMe(o) { // 친구가 나를 일으켜 줌
   if (!(P.dead > 0) || !o || o.rg !== REG) return; P.dead = 0; P.hp = Math.round(P.st.maxHp * 0.45); P.inv = 2.5; P.mesh.userData.body.rotation.x = 0; rvMe = 0;
-  banner('🤝 ' + (o.name || '친구') + ' 덕분에 일어났다!'); SFX.lvup(); burst(P.x, 1.5, P.z, 0x6fff8a, 40, 8, 1, 0.7, 4); hud();
+  banner('🤝 ' + shortName(o.name || '친구') + ' 덕분에 일어났다!'); SFX.lvup(); burst(P.x, 1.5, P.z, 0x6fff8a, 40, 8, 1, 0.7, 4); hud();
   if (REG === CAMP && !CP.on && CP.overT > 0) { CP.on = true; CP.overT = 0; } // 밤 버티기도 이어서
 }
 function friendNear() { for (var k in PEERS) { var o = PEERS[k]; if (o.rg === REG && !o.dead && Math.hypot(o.x - P.x, o.z - P.z) < 90) return true; } return false; }
@@ -3598,6 +3638,6 @@ keeperDress();
 ['knight', 'mage', 'ranger', 'rogue', 'slime', 'imp', 'wolf'].forEach(mdlNeed); natLoad(); envLoad(); setTimeout(function () { packLoad('b', 'models/envb.glb'); packLoad('d', 'models/env2.glb'); }, 1800); // 영웅 넷과 마을 주변 몬스터 모델은 미리 받아 둠, 지역 건물은 조금 뒤에
 terrSet(0); spawnMobs(); applyGfx(); requestAnimationFrame(frame);
 window.addEventListener('pagehide', save);
-window.__lof = { perfApply: perfApply, DAY: DAY, COS: COS, cosPull: cosPull, cosOpen: cosOpen, cosClose: cosClose, flying: flying, drgUnlock: drgUnlock, STARS: STARS, starDrop: starDrop, FEEL: FEEL, gemGain: gemGain, COSL: COSL, PEERS: PEERS, PERF: PERF, perfTick: perfTick, TERR: TERR, terrH: terrH, terrSet: terrSet, skCd: skCd, chests: chests, OBST: OBST, SITES: SITES, obstPlan: obstPlan, inObst: inObst, PACK: PACK, LM_DONE: LM_DONE, fx2: fx2, setFace: setFace, heroDo: heroDo, get solids() { return solids; }, WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
+window.__lof = { perfLv: perfLv, perfCalm: perfCalm, PLV: PLV, WARM: WARM, warmStart: warmStart, look: look, camS: cam, camera: camera, renderer: renderer, cleanName: cleanName, NETX: NET, perfApply: perfApply, DAY: DAY, COS: COS, cosPull: cosPull, cosOpen: cosOpen, cosClose: cosClose, flying: flying, drgUnlock: drgUnlock, STARS: STARS, starDrop: starDrop, FEEL: FEEL, gemGain: gemGain, COSL: COSL, PEERS: PEERS, PERF: PERF, perfTick: perfTick, TERR: TERR, terrH: terrH, terrSet: terrSet, skCd: skCd, chests: chests, OBST: OBST, SITES: SITES, obstPlan: obstPlan, inObst: inObst, PACK: PACK, LM_DONE: LM_DONE, fx2: fx2, setFace: setFace, heroDo: heroDo, get solids() { return solids; }, WB: WB, wbAppear: wbAppear, wbStep: wbStep, pondList: pondList, inPond: inPond, isReaper: isReaper, get souls() { return souls; }, set souls(v) { souls = v; soulHud(); }, hurtPlayer: hurtPlayer, perkDraw: perkDraw, perkPts: perkPts, usePotion: usePotion, curSpd: curSpd, rollDmg: rollDmg, GRASS: GRASS, gainExp: gainExp, ULT: ULT, ultOf: ultOf, ultTier: ultTier, MAX_LV: MAX_LV, get ENV() { return ENV; }, CP: CP, CAMP: CAMP, campNight: campNight, reviveMe: reviveMe, sun: sun, hemi: hemi, EGG: EGG, CT: CT, PERKS: PERKS, perkAvail: perkAvail, openPerk: openPerk, pickPerk: pickPerk, ctStart: ctStart, eggHatch: eggHatch, PETS: PETS, get GT() { return GT; }, teles: teles, item: item, mobDef: mobDef, advInfo: advInfo, bandExp: bandExp, buildHero: buildHero, buildMob: buildMob, scene: scene, MDL: MDL, MDL_ST: MDL_ST, BGM: BGM, camera: camera, renderer: renderer, TOWER: TOWER, get towerF() { return towerF; }, bullets: bullets, waves: waves, emote: emote, get PP() { return PP; }, opt: opt, dodge: dodge, awaken: awaken, chests: chests, get rage() { return rage; }, set rage(v) { rage = v; }, get combo() { return combo; }, bursts: bursts, rebuildSkills: rebuildSkills, redress: redress, loadRegion: loadRegion, useSkill: useSkill, hurtMob: hurtMob, onKill: onKill, questDone: questDone, REGIONS: REGIONS, QUESTS: QUESTS, get REG() { return REG; }, get skList() { return skList; }, P: P, mobs: mobs, cam: cam, get C() { return C; }, attack: attack, step: step, NET: NET, PEERS: PEERS, calcStats: calcStats, expNeed: expNeed, keys: keys, RACES: RACES, JOBS: JOBS, MOBS: MOBS };
 Object.defineProperty(window.__lof, 'NAT', { get: function () { return NAT; } }); Object.defineProperty(window.__lof, 'NAT_ST', { get: function () { return NAT_ST; } });
 })();
