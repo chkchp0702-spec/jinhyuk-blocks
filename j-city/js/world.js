@@ -6,7 +6,7 @@ window.G = window.G || {};
   let SX = 512, SZ = 256, NCX = 32, NCZ = 16, MODE = 'kingdom';
   const SY = 32, CH = 16, SEA = 10;
   const TOWN = 96, TOWNS = [{ x: 16, z: 80 }, { x: 400, z: 80 }];
-  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92, TUG: 93 /* 93~96 줄다리기 시작(마당 방향 4가지) */, CANVAS: 97 /* 97~106 물감 벽 캔버스(하양~검정) */, MUG: 107 /* 107~110 무궁화 시작(방향 4가지) */, SPG: 111 /* 111~114 스펀지 벽 시작 */, ROB: 115 /* 115~118 로봇 마당 시작 */, BOWL: 119 /* 119~122 볼링 언덕 시작 */, PIZ: 123 /* 123~126 왕피자 시작 */, TWR: 127 /* 127~130 동물 탑 시작 */, ROPE: 131 /* 131~134 줄넘기 시작 */, FACE: 135 /* 135~138 얼굴 벽 시작 */, STAR: 139 /* 139~142 별 천문대 시작 */, FROG: 143 /* 143~146 개구리 연못 시작 */, RELAY: 147 /* 147~150 달리기 트랙 시작 */, MOLE: 151 /* 151~154 두더지 밭 시작 */, JIG: 155 /* 155~158 그림 맞추기 마당 시작 */, APL: 159 /* 159~162 사과나무 마당 시작 */, CAROL: 163 /* 163~166 캐럴 연주회 무대 시작 */, MAGIC: 167 /* 167~170 마술 무대 시작 */, PAT: 171 /* 171~174 무늬 기차 승강장 시작 */, SCL: 175 /* 175~178 흔들 저울 마당 시작 */, CRD: 179 /* 179~182 짝 찾기 카드 마당 시작 */, SNDC: 183 /* 183~186 모래성 바닷가 시작 */, DIFF: 187 /* 187~190 다른 곳 찾기 마당 시작 */, TAG: 191 /* 191~194 얼음땡 마당 시작 */, MRB: 195 /* 195~198 구슬 길 마당 시작 */, CLAW: 199 /* 199~202 인형뽑기 마당 시작 */, RKT: 203 /* 203~206 로켓 발사대 시작 */ };
+  const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, PLANK: 7, BRICK: 8, GLASS: 9, WALL: 10, ROOF: 11, ROAD: 12, COBBLE: 13, HAY: 14, METAL: 15, GOLD: 16, WATER: 17, FARM: 18, CRYSTAL: 19, START: 20, FINISH: 21, BOUNCE: 22, NOTE: 23 /* 23~29 도레미파솔라시 */, DOOR: 30, DOOR_OPEN: 31, BELL: 32, LIFT: 33, ICE: 34, BUTTON: 35, SECRET: 36, ORE_G: 37, ORE_C: 38, ORE_R: 39, RUBY: 40, COLOR: 41 /* 41~50 색 블록 10가지 */, QUIZ: 51, POT: 52, HEDGE: 53, TWIN: 54, TANK: 55, TANKF: 56 /* 56~75 물고기가 든 수족관(물고기 번호 = 값 - 56) */, ZIP: 76, CAMP: 77, CANNON: 78, BED: 79, CHAIR: 80, TABLE: 81, SHELF: 82, STALL: 83, DICE: 84, BD_GO: 85, BD_A: 86, BD_B: 87, BD_FWD: 88, BD_AGAIN: 89, BD_GOAL: 90, PINATA: 91, TUNE: 92, TUG: 93 /* 93~96 줄다리기 시작(마당 방향 4가지) */, CANVAS: 97 /* 97~106 물감 벽 캔버스(하양~검정) */, MUG: 107 /* 107~110 무궁화 시작(방향 4가지) */, SPG: 111 /* 111~114 스펀지 벽 시작 */, ROB: 115 /* 115~118 로봇 마당 시작 */, BOWL: 119 /* 119~122 볼링 언덕 시작 */, PIZ: 123 /* 123~126 왕피자 시작 */, TWR: 127 /* 127~130 동물 탑 시작 */, ROPE: 131 /* 131~134 줄넘기 시작 */, FACE: 135 /* 135~138 얼굴 벽 시작 */, STAR: 139 /* 139~142 별 천문대 시작 */, FROG: 143 /* 143~146 개구리 연못 시작 */, RELAY: 147 /* 147~150 달리기 트랙 시작 */, MOLE: 151 /* 151~154 두더지 밭 시작 */, JIG: 155 /* 155~158 그림 맞추기 마당 시작 */, APL: 159 /* 159~162 사과나무 마당 시작 */, CAROL: 163 /* 163~166 캐럴 연주회 무대 시작 */, MAGIC: 167 /* 167~170 마술 무대 시작 */, PAT: 171 /* 171~174 무늬 기차 승강장 시작 */, SCL: 175 /* 175~178 흔들 저울 마당 시작 */, CRD: 179 /* 179~182 짝 찾기 카드 마당 시작 */, SNDC: 183 /* 183~186 모래성 바닷가 시작 */, DIFF: 187 /* 187~190 다른 곳 찾기 마당 시작 */, TAG: 191 /* 191~194 얼음땡 마당 시작 */, MRB: 195 /* 195~198 구슬 길 마당 시작 */, CLAW: 199 /* 199~202 인형뽑기 마당 시작 */, RKT: 203 /* 203~206 로켓 발사대 시작 */, KEY: 207 /* 207~209 🔑 색깔 열쇠(빨강·파랑·노랑) */, LOCK: 210 /* 210~212 🔒 색깔 자물쇠 문(빨강·파랑·노랑) */ };
   const B_GOLD = 16, B_CRYSTAL = 19, B_RUBY = 40;
   // t: [윗면, 옆면, 아랫면] 무늬 번호
   const INFO = [null,
@@ -86,9 +86,14 @@ window.G = window.G || {};
     ...Array.from({ length: 4 }, () => ({ name: '구슬 길 마당 시작', t: [135, 130, 130] })),
     // 12/25: 🕹 인형뽑기(claw.js) · 🚀 로켓 발사대(rocket.js) 시작 블록 — 값에 마당 방향 4가지
     ...Array.from({ length: 4 }, () => ({ name: '인형뽑기 마당 시작', t: [136, 130, 130] })),
-    ...Array.from({ length: 4 }, () => ({ name: '로켓 발사대 시작', t: [137, 130, 130] }))];
+    ...Array.from({ length: 4 }, () => ({ name: '로켓 발사대 시작', t: [137, 130, 130] })),
+    // 1/2: 🔑 색깔 열쇠 방탈출(escape.js) — 열쇠를 밟아서 줍고, 같은 색 자물쇠 문을 열어요 (무늬 138~143: 아틀라스 마지막 칸들)
+    ...['빨강', '파랑', '노랑'].map((n, i) => ({ name: n + ' 열쇠', t: [138 + i, 138 + i, 138 + i], key: i })),
+    ...['빨강', '파랑', '노랑'].map((n, i) => ({ name: n + ' 자물쇠 문', t: [141 + i, 141 + i, 141 + i], lock: i }))];
   const isColor = v => v >= B.COLOR && v < B.COLOR + 10;
   const isDoor = v => v === B.DOOR || v === B.DOOR_OPEN;
+  const isLock = v => v >= B.LOCK && v <= B.LOCK + 2; // 🔒 자물쇠 문: 열쇠로 열면 비밀 벽처럼 잠깐 지나갈 수 있어요(블록은 그대로)
+  const isKey = v => v >= B.KEY && v <= B.KEY + 2;
   const isTank = v => v >= B.TANK && v <= B.TANKF + 19; // 수족관은 덩어리 그림에서 빼고 twin.js 가 유리·물·물고기로 따로 그려요
 
   let data = new Uint8Array(SX * SY * SZ);
@@ -104,13 +109,13 @@ window.G = window.G || {};
     if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
     if (y >= SY) return false;
     const i = id(x, y, z), v = data[i];
-    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !((v === B.SECRET || v === B.QUIZ) && isOpenSec(i));
+    return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !((v === B.SECRET || v === B.QUIZ || isLock(v)) && isOpenSec(i));
   }
   // 그릴 때·바라볼 때 보이는 블록 (열린 비밀 벽은 빈칸처럼)
-  const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return (v === B.SECRET || v === B.QUIZ) && isOpenSec(i) ? 0 : v; };
+  const look = (x, y, z) => { if (!inB(x, y, z)) return 0; const i = id(x, y, z), v = data[i]; return (v === B.SECRET || v === B.QUIZ || isLock(v)) && isOpenSec(i) ? 0 : v; };
   const opaque = (x, y, z) => { const v = look(x, y, z); return v > 0 && v !== B.WATER && v !== B.DOOR_OPEN && !isTank(v) ? 1 : 0; };
   function setSecret(x, y, z, open) {
-    if (!inB(x, y, z) || (data[id(x, y, z)] !== B.SECRET && data[id(x, y, z)] !== B.QUIZ)) return false;
+    if (!inB(x, y, z) || (data[id(x, y, z)] !== B.SECRET && data[id(x, y, z)] !== B.QUIZ && !isLock(data[id(x, y, z)]))) return false;
     const i = id(x, y, z); if (open === secOpen.has(i)) return false;
     if (open) secOpen.add(i); else secOpen.delete(i);
     touch(x, z); return true;
@@ -238,7 +243,7 @@ window.G = window.G || {};
     if (!inB(x, y, z)) return;
     if (data[id(x, y, z)] === v) return;
     data[id(x, y, z)] = v;
-    if (v !== B.SECRET && v !== B.QUIZ && secOpen.size) secOpen.delete(id(x, y, z));
+    if (v !== B.SECRET && v !== B.QUIZ && !isLock(v) && secOpen.size) secOpen.delete(id(x, y, z));
     const k = x + ',' + y + ',' + z;
     if (track) { const o = edits[k]; if (o >= TRACK0) { const a = track.get(o); if (a) a.delete(k); } if (v >= TRACK0) { let n = track.get(v); if (!n) track.set(v, n = new Set()); n.add(k); } }
     edits[k] = v; editVer++;
@@ -318,7 +323,7 @@ window.G = window.G || {};
     const o = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
     for (let y = 0; y < SY; y++) for (let z = cz * CH; z < cz * CH + CH; z++) for (let x = cx * CH; x < cx * CH + CH; x++) {
       const t = data[id(x, y, z)];
-      if (!t || ((t === B.SECRET || t === B.QUIZ) && isOpenSec(id(x, y, z)))) continue;
+      if (!t || ((t === B.SECRET || t === B.QUIZ || isLock(t)) && isOpenSec(id(x, y, z)))) continue;
       const water = t === B.WATER, inf = INFO[t], A = water ? Wt : S;
       if (t === B.DOOR_OPEN) { openDoor(S, x, y, z); continue; }
       if (isTank(t)) continue;
@@ -383,5 +388,5 @@ window.G = window.G || {};
     return null;
   }
 
-  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, isTank, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty, where, whereIn, editVer: () => editVer };
+  const W = G.W = { SX, SY, SZ, CH, NCX, NCZ, SEA, TOWN, TOWNS, mode: MODE, configure, B, INFO, isDoor, isColor, isTank, isLock, isKey, setSecret, isOpenSecret: (x, y, z) => inB(x, y, z) && isOpenSec(id(x, y, z)), inB, get, solid, ground, topSolid, setBlock, generate, applyEdits, reset, buildChunk, raycast, edits, dirty, where, whereIn, editVer: () => editVer };
 })(window.G);

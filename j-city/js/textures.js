@@ -531,6 +531,24 @@ window.G = window.G || {};
     p(x, y, win ? 0x8fd3ff : nose ? 0xe2453c : fin ? 0xe2453c : body ? 0xf4f0e6 : fire ? ((x + y) % 2 ? 0xffa53b : 0xffe14d) : moon ? 0xfff3b0 : 0x1d2b53, win || nose || fin || body || fire || moon ? 0 : (rnd() < 0.05 ? 0.9 : 0));
   }));
 
+  // ===== 1/2: 🔑 색깔 열쇠(138~140 빨강·파랑·노랑) · 🔒 색깔 자물쇠 문(141~143) — 아틀라스 마지막 칸들 =====
+  // 열쇠: 연한 크림 바탕 + 그 색 열쇠(둥근 머리 · 긴 막대 · 톱니 2개) + 하얀 반짝이 · 테두리는 같은 색을 진하게
+  const KEYC = [[0xe8344a, 0xffe3e6], [0x2f6fd6, 0xdde9ff], [0xf2b400, 0xfff3c4]];
+  KEYC.forEach(([c, bg], i) => T(138 + i, p => each((x, y) => {
+    const edge = x === 0 || y === 0 || x === 15 || y === 15;
+    const d = Math.hypot(x - 4.5, y - 7.5), ring = d < 3.6 && d > 1.4, shaft = y >= 7 && y <= 8 && x >= 7 && x <= 14;
+    const tooth = (x === 11 || x === 13) && y >= 9 && y <= 10, shine = (x === 3 && y === 5) || (x === 4 && y === 5) || (x === 9 && y === 7);
+    p(x, y, shine ? 0xffffff : ring || shaft || tooth ? c : edge ? c : bg, ring || shaft || tooth ? (y <= 7 ? 0.12 : -0.08) : edge ? -0.25 : (rnd() - .5) * .06);
+  })));
+  // 자물쇠 문: 그 색 세로 나무판 + 가운데 금빛 자물쇠(동그란 고리 · 네모 몸통 · 까만 열쇠 구멍)
+  KEYC.forEach(([c], i) => T(141 + i, p => each((x, y) => {
+    const seam = x % 4 === 3, band = y === 2 || y === 13;
+    const shackle = y >= 3 && y <= 7 && Math.abs(Math.hypot(x - 7.5, y - 7) - 2.6) < 0.75 && y <= 7;
+    const body = x >= 4 && x <= 11 && y >= 7 && y <= 12, hole = (x >= 7 && x <= 8 && y === 9) || (x === 7 && y >= 10 && y <= 11) || (x === 8 && y >= 10 && y <= 11);
+    const bodyEdge = body && (x === 4 || x === 11 || y === 7 || y === 12);
+    p(x, y, hole ? 0x1a1008 : body ? (bodyEdge ? 0xb8860b : 0xffd23f) : shackle ? 0xd9dde2 : band ? 0x3b2414 : c, hole || shackle ? 0 : body ? (y === 8 ? 0.15 : 0) : band ? 0 : seam ? -0.3 : (rnd() - .5) * .14);
+  })));
+
   // ================= 32점 아틀라스 (12/26): 16점 그림을 또렷하게 2배로 키우고, 자주 보이는 기본 블록은 32점으로 새로 그려요 =================
   // 칸 번호·순서는 그대로(16칸 × 9줄) → 블록 번호·저장·함께하기와 상관없어요. 화면에 보이는 건 이 큰 캔버스(hv)예요.
   const HS = 32, AW = 512, AH = 288;
